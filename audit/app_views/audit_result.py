@@ -1,0 +1,250 @@
+from django.db.models.aggregates import Count, Max
+
+from audit.models import AuditPlan, AuditRecord
+from core._imports_for_views import *
+
+PERMISSION = "Setting.PI Cycles"
+
+
+@login_required
+def audit_result(request, plan_id):
+    curr_user = request.user
+    context = get_basic_info(request)
+    plant = context["plant_ref"]
+    if not plant:
+        messages.error(request, "No Plant is available in your approved scope.")
+        return redirect("core:home")
+
+    can_act, msg = check_permission(curr_user, plant, PERMISSION)
+    if not can_act:
+        messages.error(request, mark_safe(f"You do NOT have permission to input audit data. {msg}"))
+        return redirect("core:home")
+
+    may_manage, _ = check_permission(curr_user, plant, PERMISSION, True)
+    context["may_manage"] = may_manage
+    audit_plan = AuditPlan.objects.filter(id=plan_id).first()
+    if not audit_plan:
+        messages.error(request, "Audit Plan not found.")
+        return redirect("audit:audit_planning")
+    context["plan"] = audit_plan
+    context["pending_count"] = AuditRecord.objects.filter(plan=audit_plan, selected=True, result_status="Pending").count()
+    context["total_count"] = AuditRecord.objects.filter(plan=audit_plan, selected=True).count()
+    context["completed_count"] = context["total_count"] - context["pending_count"]
+    context["completed_rate"] = (context["completed_count"]) / context["total_count"] * 100 if context["total_count"] > 0 else 0
+    context["correct_count"] = AuditRecord.objects.filter(plan=audit_plan, selected=True, result_status="Correct").count()
+    context["error_count"] = AuditRecord.objects.filter(plan=audit_plan, selected=True, result_status="Error").count()
+    context["audit_accuracy"] = (
+        (
+            context["correct_count"]
+            / AuditRecord.objects.filter(plan=audit_plan, selected=True).exclude(result_status="Pending").count()
+            * 100
+        )
+        if AuditRecord.objects.filter(plan=audit_plan, selected=True).exclude(result_status="Pending").count() > 0
+        else 0
+    )
+
+    page = request.GET.get("page", "1")
+    auditor_number = request.GET.get("auditor_number", "1")
+    auditor_number = request.GET.get("auditor_number", "1")
+    status_filter = request.GET.get("status", "")
+    search = request.GET.get("search", "")
+    page_auditor = request.GET.get("page_auditor", "")
+    if "--" in page_auditor:
+        page, auditor_number = page_auditor.split("--")
+    context["selected_page"] = page
+    context["selected_auditor_number"] = auditor_number
+    context["status_filter"] = status_filter
+    context["search"] = search
+    audit_set = AuditRecord.objects.filter(plan=audit_plan, selected=True, page_number=page, auditor_number=auditor_number).order_by(
+        "id"
+    )
+    if status_filter:
+        audit_set = audit_set.filter(result_status=status_filter)
+    if search:
+        audit_set = audit_set.filter(
+            Q(part_number_snapshot__icontains=search)
+            | Q(tag_number_snapshot__icontains=search)
+            | Q(physical_location_snapshot__icontains=search)
+            | Q(sub_location_snapshot__icontains=search)
+        )
+
+    context["audit_records"] = audit_set
+    page_set = (
+        AuditRecord.objects.filter(plan=audit_plan, selected=True)
+        .values("page_number", "auditor_number")
+        .annotate(
+            complete=Count("id", filter=~Q(result_status="Pending")),
+            total=Count("id"),
+            errors=Count("id", filter=Q(result_status="Error")),
+            any_auditor_name=Max("auditor_name"),
+        )
+        .order_by(
+            "auditor_number",
+            "page_number",
+        )
+    )
+    context["page_set"] = page_set
+    return render(request, "audit/audit_results.html", context)
+
+
+@login_required
+def audit_result_error(request, item_id):
+    curr_user = request.user
+    context = get_basic_info(request)
+    plant = context["plant_ref"]
+    if not plant:
+        messages.error(request, "No Plant is available in your approved scope.")
+        return redirect("core:home")
+
+    can_act, msg = check_permission(curr_user, plant, PERMISSION)
+    if not can_act:
+        messages.error(request, mark_safe(f"You do NOT have permission to input audit data. {msg}"))
+        return redirect("core:home")
+
+    may_manage, _ = check_permission(curr_user, plant, PERMISSION, True)
+    context["may_manage"] = may_manage
+
+    audit_record = AuditRecord.objects.filter(id=item_id).first()
+    if not audit_record:
+        messages.error(request, "Audit Record not found.")
+        return redirect("audit:audit_planning")
+
+    audit_plan = audit_record.plan
+    if not audit_plan:
+        messages.error(request, "Audit Plan not found.")
+        return redirect("audit:audit_result", plan_id=audit_plan.id)
+
+    post_data = request.GET
+    error_type = post_data.get("error_type", "")
+    corrected_part_number = post_data.get("corrected_part_number", "").strip().upper()
+    corrected_count = post_data.get("corrected_count", "0").strip()
+    comment = post_data.get("comment", "").strip()
+
+    if not error_type:
+        messages.error(request, "Error Type is required.")
+        return redirect(
+            f"/audit/audit_result/{audit_plan.id}?page={audit_record.page_number}&auditor_number={audit_record.auditor_number}"
+        )
+
+    if error_type in ["Wrong Part Number", "Wrong PN and Quantity"]:
+        if not corrected_part_number:
+            messages.error(request, "Corrected Part Number is required.")
+            return redirect(
+                f"/audit/audit_result/{audit_plan.id}?page={audit_record.page_number}&auditor_number={audit_record.auditor_number}"
+            )
+
+    if error_type in ["Wrong Quantity", "Wrong PN and Quantity"]:
+        if not corrected_count.isdigit():
+            messages.error(request, "Corrected Count must be a number.")
+            return redirect(
+                f"/audit/audit_result/{audit_plan.id}?page={audit_record.page_number}&auditor_number={audit_record.auditor_number}"
+            )
+        if int(corrected_count) <= 0:
+            messages.error(request, "Corrected Count must be greater than zero.")
+            return redirect(
+                f"/audit/audit_result/{audit_plan.id}?page={audit_record.page_number}&auditor_number={audit_record.auditor_number}"
+            )
+
+    if not comment:
+        messages.error(request, "Comment is required.")
+        return redirect(
+            f"/audit/audit_result/{audit_plan.id}?page={audit_record.page_number}&auditor_number={audit_record.auditor_number}"
+        )
+    audit_correction = []  # Initialize a list to keep track of corrections
+    if error_type in ["Wrong Part Number", "Wrong PN and Quantity"]:
+        audit_record.corrected_part = corrected_part_number
+        audit_correction.append(f"PN: {audit_record.part_number_snapshot} -> {corrected_part_number}")
+    if error_type in ["Wrong Quantity", "Wrong PN and Quantity"]:
+        audit_record.audit_quantity = int(corrected_count)
+        audit_correction.append(f"Qty: {audit_record.count_quantity_snapshot} -> {corrected_count}")
+
+    audit_record.error_type = error_type
+    audit_record.result_comment = comment
+    audit_record.correction = audit_correction
+    audit_record.auditor_name = curr_user.first_name
+    audit_record.updated_by = curr_user
+    audit_record.result_status = "Error"
+    audit_record.save()
+    messages.success(request, "Audit record updated successfully.")
+    return redirect(
+        f"/audit/audit_result/{audit_plan.id}?page={audit_record.page_number}&auditor_number={audit_record.auditor_number}"
+    )
+
+
+@login_required
+def audit_result_correct(request, item_id):
+    curr_user = request.user
+    context = get_basic_info(request)
+    plant = context["plant_ref"]
+    if not plant:
+        messages.error(request, "No Plant is available in your approved scope.")
+        return redirect("core:home")
+
+    can_act, msg = check_permission(curr_user, plant, PERMISSION)
+    if not can_act:
+        messages.error(request, mark_safe(f"You do NOT have permission to input audit data. {msg}"))
+        return redirect("core:home")
+
+    may_manage, _ = check_permission(curr_user, plant, PERMISSION, True)
+    context["may_manage"] = may_manage
+
+    audit_record = AuditRecord.objects.filter(id=item_id).first()
+    if not audit_record:
+        messages.error(request, "Audit Record not found.")
+        return redirect("audit:audit_planning")
+
+    audit_plan = audit_record.plan
+    if not audit_plan:
+        messages.error(request, "Audit Plan not found.")
+        return redirect(
+            f"/audit/audit_result/{audit_plan.id}?page={audit_record.page_number}&auditor_number={audit_record.auditor_number}"
+        )
+
+    audit_record.corrected_part = ""
+    audit_record.audit_quantity = None
+    audit_record.error_type = ""
+    audit_record.result_comment = ""
+    audit_record.correction = []
+    audit_record.auditor_name = curr_user.first_name
+    audit_record.updated_by = curr_user
+    audit_record.result_status = "Correct"
+    audit_record.save()
+    messages.success(request, "Audit record updated successfully.")
+    return redirect(
+        f"/audit/audit_result/{audit_plan.id}?page={audit_record.page_number}&auditor_number={audit_record.auditor_number}"
+    )
+
+
+@login_required
+def audit_result_batch(request, plan_id):
+    curr_user = request.user
+    context = get_basic_info(request)
+    plant = context["plant_ref"]
+    if not plant:
+        messages.error(request, "No Plant is available in your approved scope.")
+        return redirect("core:home")
+
+    can_act, msg = check_permission(curr_user, plant, PERMISSION)
+    if not can_act:
+        messages.error(request, mark_safe(f"You do NOT have permission to input audit data. {msg}"))
+        return redirect("core:home")
+
+    may_manage, _ = check_permission(curr_user, plant, PERMISSION, True)
+    context["may_manage"] = may_manage
+
+    audit_plan = AuditPlan.objects.filter(id=plan_id).first()
+    if not audit_plan:
+        messages.error(request, "Audit Plan not found.")
+        return redirect("audit:audit_planning")
+
+    page_numbers = request.POST.getlist("page_numbers")
+    auditor_name = request.POST.get("auditor_name", "")
+    for page_number_auditor in page_numbers:
+        page_number, auditor_number = page_number_auditor.split("--")
+
+        AuditRecord.objects.filter(plan=audit_plan, page_number=page_number, auditor_number=auditor_number).filter(
+            result_status="Pending"
+        ).update(result_status="Correct", updated_by=curr_user, auditor_name=auditor_name or curr_user.first_name)
+
+    messages.success(request, "Selected pages updated successfully.")
+    return redirect(f"/audit/audit_result/{audit_plan.id}?page=1&auditor_number=1")

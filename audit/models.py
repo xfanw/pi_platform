@@ -112,7 +112,7 @@ class AuditRecord(TimeStampedModel):
     auditor_name = models.CharField(max_length=160, blank=True)
     completed_by = models.ForeignKey(User, null=True, blank=True, on_delete=models.CASCADE, related_name="completed_audit_records")
     completed_at = models.DateTimeField(null=True, blank=True)
-    correction = models.JSONField(max_length=128, blank=True, null=True)
+    correction = models.JSONField(default=list, blank=True)
     # count_correction = models.OneToOneField(
     #     CountCorrection, null=True, blank=True, on_delete=models.CASCADE, related_name="audit_record"
     # )

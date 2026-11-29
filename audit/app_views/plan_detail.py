@@ -162,9 +162,7 @@ def audit_candidate_update(request, candidate_id):
         messages.error(request, "Audit Candidate not found.")
         return redirect("audit:audit_plan_detail")
 
-    print(request.GET)
     record_id_list = request.GET.getlist("selected_record")
-    pprint(record_id_list)
 
     AuditRecord.objects.filter(id__in=record_id_list, candidate_id=candidate_id).update(selected=True, updated_by=curr_user)
     AuditRecord.objects.filter(candidate_id=candidate_id).exclude(id__in=record_id_list).update(selected=False, updated_by=curr_user)
@@ -181,56 +179,3 @@ def audit_candidate_update(request, candidate_id):
     plan_ref.updated_by = curr_user
     plan_ref.save()
     return redirect("audit:audit_plan_detail", plan_id=candidate_ref.plan_id)
-
-
-@login_required
-def audit_plan_finalize(request, plan_id):
-    curr_user = request.user
-    context = get_basic_info(request)
-    plant = context["plant_ref"]
-    if not plant:
-        messages.error(request, "No Plant is available in your approved scope.")
-        return redirect("core:home")
-
-    can_act, msg = check_permission(curr_user, plant, PERMISSION)
-    if not can_act:
-        messages.error(request, mark_safe(f"You do NOT have permission to manage audit plans. {msg}"))
-        return redirect("core:home")
-
-    audit_plan = AuditPlan.objects.filter(id=plan_id).first()
-    if not audit_plan:
-        messages.error(request, "Audit Plan not found.")
-        return redirect("audit:audit_planning")
-
-    record_set = AuditRecord.objects.filter(plan_id=plan_id, selected=True).order_by(
-        "sap_location__inventory_type",
-        "sap_location__department",
-        "sap_location__code",
-        "physical_location_snapshot",
-        "sub_location_snapshot",
-        "tag_number_snapshot",
-    )
-    rows_per_page = audit_plan.rows_per_page
-    page_per_person = audit_plan.pages_per_auditor
-    temp_auditor = 1
-    temp_page = 1
-    temp_row = 1
-    for record in record_set:
-        record.page_number = temp_page
-        record.auditor_number = temp_auditor
-        record.save()
-        temp_row += 1
-        if temp_row > rows_per_page:
-            temp_row = 1
-            temp_page += 1
-            if temp_page > page_per_person:
-                temp_page = 1
-                temp_auditor += 1
-
-    # Update the total number of auditors used in the plan
-    audit_plan.auditor_number = temp_auditor
-    audit_plan.updated_by = curr_user
-    audit_plan.status = "Finalized"
-    audit_plan.save()
-    AuditRecord.objects.bulk_update(record_set, ["page_number", "auditor_number"])
-    return redirect("audit:audit_plan_detail", plan_id=plan_id)

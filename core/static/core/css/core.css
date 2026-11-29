@@ -2557,6 +2557,17 @@ td.desc {
     background: #d9eee8;
     color: #0b5c50;
 }
+.audit-status-complete {
+    text-transform: uppercase;
+    background: #d9eee8;
+    color: #0b5c50;
+}
+.audit-status-partial {
+    text-transform: uppercase;
+    background: #f9ebc9;
+    color: #7a5a12;
+}
+
 .audit-page-tile.partial b em {
     background: #f9ebc9;
     color: #7a5a12;
