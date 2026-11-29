@@ -165,34 +165,3 @@ class CycleTagDetail(TimeStampedModel):
         if not self.count_record and self.exception_record:
             return True
         return False
-
-
-class CountCorrection(TimeStampedModel):
-    count_record = models.ForeignKey(CountRecord, on_delete=models.CASCADE, related_name="corrections")
-    corrected_part = models.ForeignKey(PartMaster, null=True, blank=True, on_delete=models.CASCADE, related_name="count_corrections")
-    corrected_quantity = models.DecimalField(
-        max_digits=QUANTITY_MAX_DIGITS, decimal_places=QUANTITY_DECIMAL_PLACES, null=True, blank=True
-    )
-    reason_code = models.CharField(max_length=80)
-    comment = models.CharField(max_length=500, blank=True)
-    status = models.CharField(max_length=16)  # COUNT_EXCEPTION_STATUS
-    submitted_by = models.ForeignKey(User, on_delete=models.CASCADE, related_name="submitted_count_corrections")
-    submitted_at = models.DateTimeField()
-    reviewed_by = models.ForeignKey(User, null=True, blank=True, on_delete=models.CASCADE, related_name="reviewed_count_corrections")
-    reviewed_at = models.DateTimeField(null=True, blank=True)
-    review_comment = models.CharField(max_length=500, blank=True)
-    applied_by = models.ForeignKey(User, null=True, blank=True, on_delete=models.CASCADE, related_name="applied_count_corrections")
-    effective_at = models.DateTimeField(null=True, blank=True)
-    row_version = models.PositiveBigIntegerField(default=1)
-
-    class Meta:
-        indexes = [
-            models.Index(
-                fields=["count_record", "effective_at"],
-                name="counting_co_count_r_556488_idx",
-            ),
-            models.Index(
-                fields=["status", "submitted_at"],
-                name="count_corr_status_time_idx",
-            ),
-        ]

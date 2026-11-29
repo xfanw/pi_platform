@@ -128,3 +128,40 @@ class AuditRecord(TimeStampedModel):
             models.Index(fields=["plan", "page_number"], name="audit_record_page_idx"),
             models.Index(fields=["plan", "result_status"], name="audit_record_status_idx"),
         ]
+
+
+class AuditCorrection(TimeStampedModel):
+    count_record = models.ForeignKey(CountRecord, on_delete=models.CASCADE, related_name="audit_corrections")
+    original_part = models.ForeignKey(
+        PartMaster, null=True, blank=True, on_delete=models.CASCADE, related_name="original_audit_corrections"
+    )
+    corrected_part = models.ForeignKey(PartMaster, null=True, blank=True, on_delete=models.CASCADE, related_name="audit_corrections")
+    audit_record = models.ForeignKey(AuditRecord, null=True, blank=True, on_delete=models.CASCADE, related_name="audit_corrections")
+    variance = models.ForeignKey(CycleVariance, on_delete=models.CASCADE, related_name="audit_corrections", null=True)
+
+    corrected_quantity = models.DecimalField(
+        max_digits=QUANTITY_MAX_DIGITS, decimal_places=QUANTITY_DECIMAL_PLACES, null=True, blank=True
+    )
+    corrected_part_snapshot = models.CharField(max_length=160, blank=True)
+    reason_code = models.CharField(max_length=80)
+    comment = models.CharField(max_length=500, blank=True)
+    status = models.CharField(max_length=16)  # Submitted,
+    submitted_by = models.ForeignKey(User, on_delete=models.CASCADE, related_name="submitted_audit_corrections")
+    submitted_at = models.DateTimeField()
+    reviewed_by = models.ForeignKey(User, null=True, blank=True, on_delete=models.CASCADE, related_name="reviewed_audit_corrections")
+    reviewed_at = models.DateTimeField(null=True, blank=True)
+    review_comment = models.CharField(max_length=500, blank=True)
+    applied_by = models.ForeignKey(User, null=True, blank=True, on_delete=models.CASCADE, related_name="applied_audit_corrections")
+    effective_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        indexes = [
+            models.Index(
+                fields=["count_record", "effective_at"],
+                name="counting_co_count_r_556488_idx",
+            ),
+            models.Index(
+                fields=["status", "submitted_at"],
+                name="count_corr_status_time_idx",
+            ),
+        ]

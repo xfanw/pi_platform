@@ -61,7 +61,7 @@ def audit_plan_detail(request, plan_id):
         )
 
     context["candidates"] = candidate_set
-    return render(request, "audit/plan_detail.html", context)
+    return render(request, "audit/audit_plan_detail.html", context)
 
 
 @login_required

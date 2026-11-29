@@ -27,13 +27,14 @@
 {% if plan.status == 'Submitted' %}
 <div class="audit-submit-bar locked"><div><b>Audit Results Submitted</b><span>Results are read-only. Audit Corrections remain in their separate approval workflow.</span></div><span class="chip">Locked</span></div>
 {% elif pending_count == 0 %}
-<form method="post" class="audit-submit-bar ready">{% csrf_token %}
-  <input type="hidden" name="action" value="submit"><input type="hidden" name="page" value="{{ selected_page }}"><input type="hidden" name="row_version" value="{{ plan.row_version }}">
+<div class="audit-submit-bar">
   <div><b>All records have a result</b><span>You may submit this plan in batches during entry; final submission locks the complete plan.</span></div>
-  <button type="submit" {% if not may_manage %}disabled{% endif %} onclick="return confirm('Submit and lock all Audit Results for this plan?');">Submit Audit Results</button>
-</form>
+  <button class="btn btn-sm btn-primary" {% if not may_manage %}disabled{% endif %} onclick="location.href='{% url 'audit:audit_result_submit' plan.id %}'">Submit Audit Results</button>
+</div>
 {% else %}
-<div class="audit-submit-bar"><div><b>{{ pending_count }} record(s) still Pending</b><span>Complete pages in batches or save individual exceptions below.</span></div><button type="button" disabled>Submit Audit Results</button></div>
+<div class="audit-submit-bar">
+<div><b>{{ pending_count }} record(s) still Pending</b><span>Complete pages in batches or save individual exceptions below.</span></div>
+<button class="btn btn-sm btn-primary" type="button" disabled>Submit Audit Results</button></div>
 {% endif %}
 
 <section class="card">
@@ -50,20 +51,23 @@
       {% for page in page_set %}
       <div class="col-md-2">
       <label class="row audit-page-tile {% if page.complete == page.total %}complete{% elif page.complete %}partial{% endif %} {% if selected_page == page.page_number|stringformat:'s' and selected_auditor_number == page.auditor_number|stringformat:'s' %}on{% endif %}">
-        <div class='col-md-1'>
+        <div class='col-md-1 p-0'>
         {% if page.complete == page.total %}
         <i class="fa fa-check text-success fw-bold"></i>
         {% else %}
-        <div class='row'>&nbsp;</div>
+        <div class='col-md-12'>&nbsp;</div>
         <input type="checkbox" name="page_numbers" value="{{ page.page_number }}--{{ page.auditor_number }}">
         {% endif %}
         </div>
-        <div class='col-md-8'>
-        <div class='row'><b>Page {{ page.page_number }} - Auditor {{ page.auditor_number }}</b></div>
-        <div class='row'><small>{{ page.complete }}/{{ page.total }} complete{% if page.errors %} · {{ page.errors }} error{% endif %}</small></div>
-        <div class='row'><small class='mut'><small class='audit-status-{% if page.complete == page.total %}complete{% elif page.complete %}partial{% endif %}'>{% if page.complete == page.total %}Complete{% elif page.complete %}Partial{% else %}Not Started{% endif %}</small> {% if page.any_auditor_name %}- {{ page.any_auditor_name }}{% endif %}</small></div>
+        <div class='col-md-8 p-0'>
+        <div class='col-md-12'><b>Page {{ page.page_number }} - Auditor {{ page.auditor_number }}</b></div>
+        <div class='col-md-12'><small>{{ page.complete }}/{{ page.total }} complete{% if page.errors %} · {{ page.errors }} error{% endif %}</small></div>
+        <div class='col-md-12'><small class='mut'><small class='audit-status-{% if page.complete == page.total %}complete{% elif page.complete %}partial{% endif %}'>{% if page.complete == page.total %}Complete{% elif page.complete %}Partial{% else %}Not Started{% endif %}</small> {% if page.any_auditor_name %}- {{ page.any_auditor_name }}{% endif %}</small></div>
         </div>
-        <div class='col-md-2'><div class='row'>&nbsp;</div><a href="?page={{ page.page_number }}&auditor_number={{ page.auditor_number }}">View</a></div>
+        <div class='col-md-2 p-0'>
+        <a href="?page={{ page.page_number }}&auditor_number={{ page.auditor_number }}">View</a>
+        <div class='col-md-12'>&nbsp;</div>
+        </div>
       </label>
       </div>
       {% endfor %}

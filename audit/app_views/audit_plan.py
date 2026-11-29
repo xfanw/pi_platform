@@ -24,7 +24,7 @@ def audit_planning(request):
 
     active_cycle = context["cycle_ref"]
     if not active_cycle:
-        return render(request, "audit/planning.html", context)
+        return render(request, "audit/audit_plan.html", context)
 
     can_act, msg = check_permission(curr_user, plant, PERMISSION, True)
     context["may_create"] = can_act
@@ -54,7 +54,7 @@ def audit_planning(request):
     cycle_plan_count = AuditPlan.objects.filter(cycle=active_cycle).count()
     context["audit_plan_name"] = f"{cycle_name} - Audit {cycle_plan_count + 1}"
     context["plans"] = AuditPlan.objects.filter(cycle=active_cycle).order_by("-id")
-    return render(request, "audit/planning.html", context)
+    return render(request, "audit/audit_plan.html", context)
 
 
 @login_required
@@ -74,7 +74,7 @@ def audit_planning_create(request):
 
     active_cycle = context["cycle_ref"]
     if not active_cycle:
-        return render(request, "audit/planning.html", context)
+        return render(request, "audit/audit_plan.html", context)
 
     post_data = request.POST
 

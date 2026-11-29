@@ -1,7 +1,8 @@
 from django.db.models.aggregates import Count, Max
 
-from audit.models import AuditPlan, AuditRecord
+from audit.models import AuditCorrection, AuditPlan, AuditRecord
 from core._imports_for_views import *
+from cycles.app_models.inventory_models import PartMaster
 
 PERMISSION = "Setting.PI Cycles"
 
@@ -90,6 +91,7 @@ def audit_result(request, plan_id):
 @login_required
 def audit_result_error(request, item_id):
     curr_user = request.user
+    curr_time = datetime.now().astimezone()
     context = get_basic_info(request)
     plant = context["plant_ref"]
     if not plant:
@@ -165,6 +167,21 @@ def audit_result_error(request, item_id):
     audit_record.updated_by = curr_user
     audit_record.result_status = "Error"
     audit_record.save()
+
+    AuditCorrection.objects.create(
+        count_record=audit_record.source_count_record,
+        original_part=audit_record.count_record.part,
+        corrected_part=PartMaster.objects.filter(part_number=corrected_part_number).first() if corrected_part_number else None,
+        corrected_part_snapshot=corrected_part_number if corrected_part_number else "",
+        audit_record=audit_record,
+        variance=audit_record.variance,
+        corrected_quantity=int(corrected_count) if corrected_count else None,
+        reason_code=error_type,
+        comment=comment,
+        status="Pending",
+        submitted_by=curr_user,
+        submitted_at=curr_time,
+    )
     messages.success(request, "Audit record updated successfully.")
     return redirect(
         f"/audit/audit_result/{audit_plan.id}?page={audit_record.page_number}&auditor_number={audit_record.auditor_number}"
@@ -247,4 +264,38 @@ def audit_result_batch(request, plan_id):
         ).update(result_status="Correct", updated_by=curr_user, auditor_name=auditor_name or curr_user.first_name)
 
     messages.success(request, "Selected pages updated successfully.")
-    return redirect(f"/audit/audit_result/{audit_plan.id}?page=1&auditor_number=1")
+    return redirect("audit:audit_result", plan_id=audit_plan.id)
+
+
+@login_required
+def audit_result_submit(request, plan_id):
+    curr_user = request.user
+    context = get_basic_info(request)
+    plant = context["plant_ref"]
+    if not plant:
+        messages.error(request, "No Plant is available in your approved scope.")
+        return redirect("core:home")
+
+    can_act, msg = check_permission(curr_user, plant, PERMISSION)
+    if not can_act:
+        messages.error(request, mark_safe(f"You do NOT have permission to input audit data. {msg}"))
+        return redirect("core:home")
+
+    may_manage, _ = check_permission(curr_user, plant, PERMISSION, True)
+    context["may_manage"] = may_manage
+
+    audit_plan = AuditPlan.objects.filter(id=plan_id).first()
+    if not audit_plan:
+        messages.error(request, "Audit Plan not found.")
+        return redirect("audit:audit_planning")
+
+    if not may_manage:
+        messages.error(request, "You do not have permission to submit audit results.")
+        return redirect("audit:audit_result", plan_id=audit_plan.id)
+
+    AuditRecord.objects.filter(plan=audit_plan, result_status="Pending").update(
+        result_status="Correct",
+        updated_by=curr_user,
+    )
+    messages.success(request, "Audit results submitted successfully.")
+    return redirect("audit:audit_result", plan_id=audit_plan.id)
