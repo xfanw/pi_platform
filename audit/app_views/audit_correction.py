@@ -27,7 +27,6 @@ def audit_correction(request):
 
     audit_plan_set = AuditPlan.objects.filter(cycle=active_cycle)
     if not audit_plan_set.exists():
-        messages.error(request, "Audit Plan not found.")
         return render(request, "audit/audit_correction.html", context)
 
     audit_correction_set = AuditCorrection.objects.filter(plan__in=audit_plan_set)
