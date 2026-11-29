@@ -1,43 +1,58 @@
-{% extends "portal/base.html" %}
+{% extends "core/base.html" %}
+{% load static %}
 {% block title %}Audit Corrections | PI Platform{% endblock %}
 {% block body %}
 <div class="page-heading"><div><h1>Audit Corrections</h1><p class="page-sub">Audit exceptions are reviewed here, separately from Pending Station. Count Results and live variance change only after an approved correction is applied.</p></div></div>
 
 <div class="cards audit-correction-kpis">
-  <a class="kpi" href="?status=SUBMITTED"><div class="lbl">Pending Approval</div><div class="val {% if submitted_count %}warn-text{% endif %}">{{ submitted_count }}</div><div class="sub">Submitted audit exceptions</div></a>
-  <a class="kpi" href="?status=APPROVED"><div class="lbl">Approved / Ready</div><div class="val">{{ approved_count }}</div><div class="sub">Authorized, not yet applied</div></a>
-  <a class="kpi" href="?status=APPLIED"><div class="lbl">Applied</div><div class="val">{{ applied_count }}</div><div class="sub">Count Result updated</div></a>
-  <a class="kpi" href="?status=REJECTED"><div class="lbl">Rejected</div><div class="val {% if rejected_count %}neg{% endif %}">{{ rejected_count }}</div><div class="sub">Not applied</div></a>
+  <a class="kpi" href="?status="><div class="lbl">All Audit Corrections</div><div class="val">{{ all_count }}</div><div class="sub">All Audit Corrections in current Cycle</div></a>
+  <a class="kpi" href="?status=Submitted"><div class="lbl">Pending Approval</div><div class="val {% if submitted_count %}warn-text{% endif %}">{{ submitted_count }}</div><div class="sub">Submitted audit exceptions</div></a>
+  <a class="kpi" href="?status=Applied"><div class="lbl">Applied</div><div class="val">{{ applied_count }}</div><div class="sub">Count Result updated</div></a>
+  <a class="kpi" href="?status=Rejected"><div class="lbl">Rejected</div><div class="val {% if rejected_count %}neg{% endif %}">{{ rejected_count }}</div><div class="sub">Not applied</div></a>
 </div>
 
 <section class="card search-card">
   <div class="search-title">Filter Correction Queue</div>
   <form method="get" class="frow">
-    <div><label>Status</label><select name="status"><option value="">All Statuses</option>{% for value,label in status_choices %}<option value="{{ value }}" {% if status_filter == value %}selected{% endif %}>{{ label }}</option>{% endfor %}</select></div>
+    <div><label>Status</label>
+    <select name="status">
+    <option value="">All Statuses</option>    
+    <option {% if status_filter == "Submitted" %}selected{% endif %}>Submitted</option>
+    <option {% if status_filter == "Applied" %}selected{% endif %}>Applied</option>
+    <option {% if status_filter == "Rejected" %}selected{% endif %}>Rejected</option>
+    </select></div>
     <div class="field-grow"><label>Search</label><input type="search" name="search" value="{{ search }}" placeholder="P/N, corrected P/N, SAP or Audit Plan"></div>
-    <button type="submit">Apply</button>{% if status_filter or search %}<a class="btn ghost" href="{% url 'portal:audit-corrections' %}">Clear</a>{% endif %}
+    <button class='btn btn-sm btn-primary' type="submit">Apply</button><a class="btn btn-sm btn-outline-primary" href="{% url 'audit:audit_correction' %}">Clear</a>
   </form>
 </section>
 
 <section class="card">
   <div class="table-section-head"><div><h2>Correction Queue</h2><span class="mut">Review first, then Apply to use the corrected Count Result. The submitter cannot approve their own request.</span></div></div>
-  <div class="scroll"><table class="audit-correction-table"><thead><tr><th>ID / Status</th><th>Plan / Page</th><th>SAP / Location</th><th>Part Number</th><th class="num">Original</th><th class="num">Audit</th><th>Correction</th><th>Error / Comment</th><th>Submitted</th><th>Review</th><th>Action</th></tr></thead><tbody>
+  <div class="scroll"><table class="audit-correction-table"><thead><tr><th>Status</th><th>Plan / Page</th><th>SAP / Location</th><th>Original Part Number & Qty</th><th class='text-center'>Audit Correction / Comment</th><th>Submitted</th><th>Review</th><th>Action</th></tr></thead><tbody>
   {% for item in rows %}<tr>
-    <td><span class="mono">{{ item.correction_id|stringformat:"s"|slice:":8" }}</span><small><span class="chip {% if item.status == 'REJECTED' %}red{% endif %}">{{ item.get_status_display }}</span></small></td>
-    <td><a href="{% url 'portal:audit-plan' item.audit_record.plan.plan_id %}">{{ item.audit_record.plan.name }}</a><small>Page {{ item.audit_record.page_number }} · Auditor {{ item.audit_record.auditor_number }}</small></td>
+    <td><small><span class="chip {% if item.status == 'Rejected' %}red{% endif %}">{{ item.status }}</span></small></td>
+    <td><a href="{% url 'audit:audit_result' item.plan.id %}?page={{ item.audit_record.page_number }}&auditor_number={{ item.audit_record.auditor_number }}&search={{item.original_part.part_number}}">{{ item.plan.name }}</a><small>Page {{ item.audit_record.page_number }} · Auditor {{ item.audit_record.auditor_number }}</small></td>
     <td><span class="chip">{{ item.count_record.sap_location.code }}</span><small>{{ item.count_record.physical_location.name|default:"—" }} / {{ item.count_record.sub_location.name|default:"—" }} / Tag {{ item.count_record.tag_number|default:"—" }}</small></td>
-    <td><b>{{ item.count_record.part.part_number }}</b><small>{{ item.count_record.part.description }}</small></td>
-    <td class="num">{{ item.count_record.quantity|floatformat:-4 }}</td><td class="num">{{ item.audit_record.audit_quantity|floatformat:-4 }}</td>
-    <td>{% if item.corrected_part and item.corrected_part_id != item.count_record.part_id %}<b>P/N → {{ item.corrected_part.part_number }}</b><small>Qty → {{ item.corrected_quantity|floatformat:-4 }}</small>{% else %}<b>Qty → {{ item.corrected_quantity|floatformat:-4 }}</b>{% endif %}</td>
-    <td>{{ item.reason_code|default:"—" }}<small>{{ item.comment|default:"—" }}</small></td>
+    <td><b>{{ item.original_part.part_number }} <span class="fa fa-rss"></span> QTY: {{ item.count_record.quantity|floatformat:-4 }}</b><small>{{ item.count_record.part.description }}</small></td>
+    <td>
+    <span class="chip audit-adjusted">
+    ERROR: {{ item.reason_code|default:"-- --"}}<br>
+    {% for correction in item.audit_record.correction %}
+    {{ correction }}<br>
+    {% endfor %}
+    Comment: {{ item.comment|default:"-- --"}}
+    </span>
+    </td>
     <td>{{ item.submitted_by.username }}<small>{{ item.submitted_at|date:"Y-m-d H:i" }}</small></td>
     <td>{% if item.reviewed_by %}{{ item.reviewed_by.username }}<small>{{ item.reviewed_at|date:"Y-m-d H:i" }}</small><small>{{ item.review_comment|default:"—" }}</small>{% else %}—{% endif %}</td>
     <td>
-      {% if item.status == 'SUBMITTED' and item.may_review %}
-      <form method="post" class="correction-action">{% csrf_token %}<input type="hidden" name="correction_id" value="{{ item.correction_id }}"><input type="hidden" name="row_version" value="{{ item.row_version }}"><input name="review_comment" placeholder="Review note"><button name="action" value="approve" type="submit">Approve</button><button class="btn danger" name="action" value="reject" type="submit">Reject</button></form>
-      {% elif item.status == 'APPROVED' and item.may_apply %}
-      <form method="post" onsubmit="return confirm('Apply this correction to the Count Result?');">{% csrf_token %}<input type="hidden" name="correction_id" value="{{ item.correction_id }}"><input type="hidden" name="row_version" value="{{ item.row_version }}"><button name="action" value="apply" type="submit">Apply Correction</button></form>
-      {% elif item.status == 'APPLIED' %}<span class="chip corrected">Applied</span><small>{{ item.applied_by.username }} · {{ item.effective_at|date:"Y-m-d H:i" }}</small>
+    <!-- important!!!!! change == to !=   -->
+      {% if item.status == 'Submitted' and may_manage and request.user.first_name == item.submitted_by.first_name %}
+      <button class="btn btn-sm btn-primary" onclick="show_under_developing()">Approve</button>
+      <button class="btn btn-sm btn-danger" onclick="show_under_developing()">Reject</button>
+      {% elif item.status == 'Approved' and may_manage and request.user.first_name == item.submitted_by.first_name %}
+      <button class="btn btn-sm btn-primary" name="action" value="apply" type="submit">Apply Correction</button>
+      {% elif item.status == 'Applied' %}<span class="chip corrected">Applied</span><small>{{ item.applied_by.username }} · {{ item.effective_at|date:"Y-m-d H:i" }}</small>
       {% else %}<span class="mut">No action in your role</span>{% endif %}
     </td>
   </tr>{% empty %}<tr><td colspan="11" class="mut">No Audit Corrections match these filters.</td></tr>{% endfor %}

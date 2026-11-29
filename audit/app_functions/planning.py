@@ -146,7 +146,7 @@ def init_candidates(audit_plan, curr_user):
                 count_records=record_count,
                 location_count=AuditRecord.objects.filter(variance=var_ref).values("physical_location_snapshot").distinct().count(),
                 sub_location_count=AuditRecord.objects.filter(variance=var_ref).values("sub_location_snapshot").distinct().count(),
-                tag_count=AuditRecord.objects.filter(variance=var_ref).values("tag_snapshot").distinct().count(),
+                tag_count=AuditRecord.objects.filter(variance=var_ref).values("tag_number_snapshot").distinct().count(),
                 created_by=curr_user,
                 coverage_pct=0,
             )

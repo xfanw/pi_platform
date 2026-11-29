@@ -215,6 +215,9 @@ def count_tag_update(request):
     part_ref = PartMaster.objects.filter(cycle=active_cycle_ref, part_number=part_number).first()
     if part_ref:
         if count_record:
+            if not count_record.editable:
+                messages.error(request, "This count record is locked for auditing.")
+                return redirect("count:count_tag")
             count_record.part = part_ref
             count_record.quantity = quantity
             count_record.entered_at = curr_time
@@ -241,6 +244,9 @@ def count_tag_update(request):
         messages.success(request, f"Tag Number {tag_number} updated successfully.")
     else:
         if count_record:
+            if not count_record.editable:
+                messages.error(request, "This count record is locked for auditing.")
+                return redirect("count:count_tag")
             tag_ref.count_record = None
             tag_ref.save()
             delete_variance_count(count_record)

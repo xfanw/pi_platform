@@ -133,6 +133,7 @@ def audit_planning_create(request):
 
         # Get filtered count records
         count_records = CountRecord.objects.filter(count_filter)
+        count_records.update(editable=False)
         total_records = count_records.count()
 
         if total_records == 0:
@@ -204,15 +205,17 @@ def audit_plan_finalize(request, plan_id):
     page_per_person = audit_plan.pages_per_auditor
     temp_auditor = 1
     temp_page = 1
+    curr_page = 1
     temp_row = 1
     for record in record_set:
-        record.page_number = temp_page
+        record.page_number = curr_page
         record.auditor_number = temp_auditor
         record.save()
         temp_row += 1
         if temp_row > rows_per_page:
             temp_row = 1
             temp_page += 1
+            curr_page += 1
             if temp_page > page_per_person:
                 temp_page = 1
                 temp_auditor += 1

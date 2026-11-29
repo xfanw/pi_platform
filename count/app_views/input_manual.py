@@ -236,7 +236,9 @@ def count_manual_update(request):
     if not count_record:
         messages.error(request, "Manual key-in part not found.")
         return redirect("count:count_manual")
-
+    if not count_record.editable:
+        messages.error(request, "This count record is locked for auditing.")
+        return redirect("count:count_manual")
     count_record.quantity = quantity
     count_record.entered_by = curr_user
     count_record.entered_at = curr_time
@@ -265,11 +267,16 @@ def count_manual_delete(request, id):
         messages.error(request, "No active cycle is available.")
         return redirect("count:count_manual")
 
-    try:
-        record = CountRecord.objects.get(id=id, cycle=active_cycle_ref)
-        delete_variance_count(record)
-        record.delete()
-        messages.success(request, "Manual key-in part removed successfully.")
-    except CountRecord.DoesNotExist:
+    record = CountRecord.objects.filter(id=id).first()
+    if not record:
         messages.error(request, "Manual key-in part not found.")
+        return redirect("count:count_manual")
+    if not record.editable:
+        messages.error(request, "This count record is locked for auditing.")
+        return redirect("count:count_manual")
+
+    delete_variance_count(record)
+    record.delete()
+    messages.success(request, "Manual key-in part removed successfully.")
+
     return redirect("count:count_manual")

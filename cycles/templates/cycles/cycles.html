@@ -28,7 +28,7 @@
     {% else %}
       <p><b>Close is not ready.</b> Create the 5-Day Final (= Close Final) after clearing every update request. Individual Post / Not Post decisions are not required.</p>
       {% comment %} {% if portal_can_view_captures %}<a class="btn ghost" href="{% url 'captures:history' %}">Open Capture History</a>{% endif %} {% endcomment %}
-      {% if portal_can_view_captures %}<a class="btn ghost" href="{% url 'core:home' %}">Open Capture History</a>{% endif %}
+      {% if portal_can_view_captures %}<a class="btn btn-sm btn-outline-primary" onclick="show_under_developing()">Open Capture History</a>{% endif %}
     {% endif %}
     {% if close_blockers %}<details><summary>{{ close_blockers|length }} close readiness blocker{{ close_blockers|length|pluralize }}</summary><ul>{% for blocker in close_blockers %}<li>{{ blocker }}</li>{% endfor %}</ul></details>{% endif %}
   {% endif %}

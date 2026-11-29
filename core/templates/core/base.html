@@ -119,8 +119,8 @@
       <div class="sec">Audit</div>
       <div class="nav-items">
         {% if "Audit.Audit Planning" in page_access_list %}<a href="{% url 'audit:audit_planning' %}" class="{% if request.resolver_match.url_name == 'audit_planning' or request.resolver_match.url_name == 'audit_plan' or request.resolver_match.url_name == 'audit_result' or request.resolver_match.url_name == 'audit_plan_detail' %}on{% endif %}">Audit Planning</a>{% endif %}
-        {% if "Audit.Audit Correction" in page_access_list %}<a href="{% url 'core:home' %}" class="{% if request.resolver_match.url_name == 'audit-corrections' %}on{% endif %}">Audit Corrections{% if audit_correction_count %}<span class="badge">{{ audit_correction_count }}</span>{% endif %}</a>{% endif %}
-        {% if "Audit.Audit Accuracy" in page_access_list %}<a href="{% url 'core:home' %}" class="{% if request.resolver_match.url_name == 'audit-accuracy' %}on{% endif %}">Audit Accuracy</a>{% endif %}
+        {% if "Audit.Audit Correction" in page_access_list %}<a href="{% url 'audit:audit_correction' %}" class="{% if request.resolver_match.url_name == 'audit_correction' %}on{% endif %}">Audit Corrections{% if audit_correction_count %}<span class="badge">{{ audit_correction_count }}</span>{% endif %}</a>{% endif %}
+        {% if "Audit.Audit Accuracy" in page_access_list %}<a onclick="show_under_developing()" class="{% if request.resolver_match.url_name == 'audit_accuracy' %}on{% endif %}">Audit Accuracy</a>{% endif %}
       </div>
       {% endif %}
   {% endif %}
@@ -137,9 +137,9 @@
     {% if "5-Day Update" in page_access_group %}
     <div class="sec">5-Day Update</div>
     <div class="nav-items">
-      {% if "5-Day Update.Capture History" in page_access_list %}<a href="{% url 'core:home' %}" class="{% if request.resolver_match.namespace == 'captures' %}on{% endif %}">Capture History</a>{% endif %}
-      {% if "5-Day Update.5-Day Update" in page_access_list %}<a href="{% url 'core:home' %}" class="{% if request.resolver_match.namespace == 'five_day' %}on{% endif %}">5-Day Update</a>{% endif %}
-      {% if "5-Day Update.Follow-up Register" in page_access_list %}<a href="{% url 'core:home' %}" class="{% if request.resolver_match.namespace == 'follow_up' %}on{% endif %}">Follow-up Register{% if prior_follow_up_count %}<span class="badge">{{ prior_follow_up_count }}</span>{% endif %}</a>{% endif %}
+      {% if "5-Day Update.Capture History" in page_access_list %}<a onclick="show_under_developing()" class="{% if request.resolver_match.namespace == 'captures' %}on{% endif %}">Capture History</a>{% endif %}
+      {% if "5-Day Update.5-Day Update" in page_access_list %}<a onclick="show_under_developing()" class="{% if request.resolver_match.namespace == 'five_day' %}on{% endif %}">5-Day Update</a>{% endif %}
+      {% if "5-Day Update.Follow-up Register" in page_access_list %}<a onclick="show_under_developing()" class="{% if request.resolver_match.namespace == 'follow_up' %}on{% endif %}">Follow-up Register{% if prior_follow_up_count %}<span class="badge">{{ prior_follow_up_count }}</span>{% endif %}</a>{% endif %}
     </div>
     {% endif %}
 

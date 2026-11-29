@@ -1,5 +1,6 @@
 from django.urls import path
 
+from audit.app_views.audit_correction import audit_correction
 from audit.app_views.audit_result import (
     audit_result,
     audit_result_error,
@@ -14,4 +15,8 @@ urlpatterns = [
     path("audit_result_correct/<int:item_id>", audit_result_correct, name="audit_result_correct"),
     path("audit_result_batch/<int:plan_id>", audit_result_batch, name="audit_result_batch"),
     path("audit_result_submit/<int:plan_id>", audit_result_submit, name="audit_result_submit"),
+]
+
+urlpatterns += [
+    path("audit_correction", audit_correction, name="audit_correction"),
 ]

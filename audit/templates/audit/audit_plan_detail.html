@@ -5,7 +5,7 @@
 {% block body %}
 <div class="audit-title-row"><div><a href="{% url 'audit:audit_planning' %}">← Audit Planning</a><h1>{{ audit_plan.name }}</h1><p class="page-sub">{{ audit_plan.department.name }} · {{ audit_plan.get_status_display }} · generated selection remains editable until Finalize.</p></div>
 <div class="frow">{% if audit_plan.status != 'Draft' %}
-  <a class="btn btn-sm btn-outline-success" href="{% url 'core:home' %}">Audit Sheet Excel</a>
+  <a class="btn btn-sm btn-outline-success" onclick="show_under_developing()">Audit Sheet Excel</a>
   <a class="btn btn-sm btn-primary" href="{% url 'audit:audit_result' audit_plan.id %}">View Audit Results</a>{% endif %}
 </div></div>
 

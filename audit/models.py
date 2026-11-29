@@ -129,8 +129,13 @@ class AuditRecord(TimeStampedModel):
             models.Index(fields=["plan", "result_status"], name="audit_record_status_idx"),
         ]
 
+    @property
+    def editable(self):
+        return not self.audit_corrections.filter(status__in=["Approved", "Applied", "Rejected"]).exists()
+
 
 class AuditCorrection(TimeStampedModel):
+    plan = models.ForeignKey(AuditPlan, on_delete=models.CASCADE, related_name="audit_corrections", null=True, blank=True)
     count_record = models.ForeignKey(CountRecord, on_delete=models.CASCADE, related_name="audit_corrections")
     original_part = models.ForeignKey(
         PartMaster, null=True, blank=True, on_delete=models.CASCADE, related_name="original_audit_corrections"
@@ -145,11 +150,13 @@ class AuditCorrection(TimeStampedModel):
     corrected_part_snapshot = models.CharField(max_length=160, blank=True)
     reason_code = models.CharField(max_length=80)
     comment = models.CharField(max_length=500, blank=True)
-    status = models.CharField(max_length=16)  # Submitted,
+    status = models.CharField(max_length=16)  # Submitted, Approved, Applied, Rejected
     submitted_by = models.ForeignKey(User, on_delete=models.CASCADE, related_name="submitted_audit_corrections")
     submitted_at = models.DateTimeField()
+
     reviewed_by = models.ForeignKey(User, null=True, blank=True, on_delete=models.CASCADE, related_name="reviewed_audit_corrections")
     reviewed_at = models.DateTimeField(null=True, blank=True)
+
     review_comment = models.CharField(max_length=500, blank=True)
     applied_by = models.ForeignKey(User, null=True, blank=True, on_delete=models.CASCADE, related_name="applied_audit_corrections")
     effective_at = models.DateTimeField(null=True, blank=True)

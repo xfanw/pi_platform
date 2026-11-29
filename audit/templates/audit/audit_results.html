@@ -8,8 +8,8 @@
     <p class="page-sub"><a href="{% url 'audit:audit_plan_detail' plan.id %}">{{ plan.name }}</a> · {{ plan.department.name }}</p>
   </div>
   <div class="frow">
-    <a class="btn btn-outline-success" href="{% url 'core:home' %}">Audit Sheet Excel</a>
-    <a class="btn btn-primary" href="{% url 'core:home' %}">Audit Accuracy</a>
+    <a class="btn btn-outline-success" onclick="show_under_developing()">Audit Sheet Excel</a>
+    <a class="btn btn-primary" onclick="show_under_developing()">Audit Accuracy</a>
     {% comment %} <a class="btn ghost" href="{% url 'audit:audit-workbook' plan.plan_id %}">Audit Sheet Excel</a>
     <a class="btn ghost" href="{% url 'audit:audit-accuracy' %}">Audit Accuracy</a> {% endcomment %}
   </div>
@@ -123,17 +123,17 @@
     <td>{{ item.auditor_name|default:item.auditor_number }}</td>
     <td>{{ item.result_comment|default:"-- --" }}</td>
     <td>
-    
     <span class="chip audit-adjusted">
     {{ item.error_type|default:"-- --"}}<br>
     {% for correction in item.correction %}
     {{ correction }}<br>
     {% endfor %}
-    </span></td>
+    </span>
+    </td>
     <td>
-    {% if may_manage and plan.status != 'Submitted' %}
+    {% if may_manage and plan.status != 'Submitted' and item.editable%}
     <a class="btn btn-sm btn-success" type="button" href="{% url 'audit:audit_result_correct' item.id %}">Correct</a>
-    <button class="btn btn-sm btn-danger" type="button" onclick="handle_error('{{ item.id }}', '{{ item.part_number_snapshot }}', '{{ item.count_quantity_snapshot }}')">Error</button>
+    <button class="btn btn-sm btn-danger" type="button" onclick="handle_error('{{ item.id }}', '{{ item.part_number_snapshot }}', '{{ item.count_quantity_snapshot|floatformat:-4 }}')">Error</button>
     {% else %}
     Locked
     </td>
