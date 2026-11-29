@@ -77,12 +77,23 @@
     </div><input name="auditor_name" placeholder="Auditor name (optional)"><button class="btn btn-sm btn-primary"type="submit">Mark Pending Rows Correct</button></div>
   </form>
   {% else %}
-  <div class="audit-page-grid">
+  <div class="row">
     {% for page in page_set %}
-    <a class="audit-page-tile {% if page.complete == page.total %}complete{% elif page.complete %}partial{% endif %} {% if selected_page == page.page_number|stringformat:'s' %}on{% endif %}" href="?page={{ page.page_number }}">
-    <b>Page {{ page.page_number }}</b><span>Auditor {{ page.auditor_number }}</span>
-    <small>{{ page.complete }}/{{ page.total }} complete{% if page.errors %} · {{ page.errors }} error{% endif %}</small>
-    </a>{% endfor %}
+    <div class="col-md-2">
+    <a href="?page={{ page.page_number }}&auditor_number={{ page.auditor_number }}" style="text-decoration: none;">
+      <label class="row audit-page-tile complete {% if selected_page == page.page_number|stringformat:'s' and selected_auditor_number == page.auditor_number|stringformat:'s' %}on{% endif %}">
+        <div class='col-md-1 p-0'>
+        <i class="fa fa-check text-success fw-bold"></i>
+        </div>
+        <div class='col-md-10 p-0'>
+        <div class='col-md-12'><b>Page {{ page.page_number }} - Auditor {{ page.auditor_number }}</b></div>
+        <div class='col-md-12'><small>{{ page.complete }}/{{ page.total }} complete{% if page.errors %} · {{ page.errors }} error{% endif %}</small></div>
+        <div class='col-md-12'><small class='mut'><small class='audit-status-{% if page.complete == page.total %}complete{% elif page.complete %}partial{% endif %}'>{% if page.complete == page.total %}Complete{% elif page.complete %}Partial{% else %}Not Started{% endif %}</small> {% if page.any_auditor_name %}- {{ page.any_auditor_name }}{% endif %}</small></div>
+        </div>
+      </label>
+    </a>
+    </div>
+    {% endfor %}
   </div>
   {% endif %}
 </section>

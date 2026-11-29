@@ -27,8 +27,9 @@ def audit_result(request, plan_id):
     if not audit_plan:
         messages.error(request, "Audit Plan not found.")
         return redirect("audit:audit_planning")
-    audit_plan.status = "In Progress"
-    audit_plan.save()
+    if audit_plan.status == "Draft":
+        audit_plan.status = "In Progress"
+        audit_plan.save()
     context["plan"] = audit_plan
     context["pending_count"] = AuditRecord.objects.filter(plan=audit_plan, selected=True, result_status="Pending").count()
     context["total_count"] = AuditRecord.objects.filter(plan=audit_plan, selected=True).count()
