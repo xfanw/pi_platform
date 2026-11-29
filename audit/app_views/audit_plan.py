@@ -177,6 +177,7 @@ def audit_planning_create(request):
 @login_required
 def audit_plan_finalize(request, plan_id):
     curr_user = request.user
+    curr_time = datetime.now().astimezone()
     context = get_basic_info(request)
     plant = context["plant_ref"]
     if not plant:
@@ -224,6 +225,7 @@ def audit_plan_finalize(request, plan_id):
     audit_plan.auditor_number = temp_auditor
     audit_plan.updated_by = curr_user
     audit_plan.status = "Finalized"
+    audit_plan.finalized_at = curr_time
     audit_plan.save()
     AuditRecord.objects.bulk_update(record_set, ["page_number", "auditor_number"])
     return redirect("audit:audit_plan_detail", plan_id=plan_id)

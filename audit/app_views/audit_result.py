@@ -27,6 +27,8 @@ def audit_result(request, plan_id):
     if not audit_plan:
         messages.error(request, "Audit Plan not found.")
         return redirect("audit:audit_planning")
+    audit_plan.status = "In Progress"
+    audit_plan.save()
     context["plan"] = audit_plan
     context["pending_count"] = AuditRecord.objects.filter(plan=audit_plan, selected=True, result_status="Pending").count()
     context["total_count"] = AuditRecord.objects.filter(plan=audit_plan, selected=True).count()
@@ -294,6 +296,7 @@ def audit_result_batch(request, plan_id):
 @login_required
 def audit_result_submit(request, plan_id):
     curr_user = request.user
+    curr_time = datetime.now().astimezone()
     context = get_basic_info(request)
     plant = context["plant_ref"]
     if not plant:
@@ -316,10 +319,13 @@ def audit_result_submit(request, plan_id):
     if not may_manage:
         messages.error(request, "You do not have permission to submit audit results.")
         return redirect("audit:audit_result", plan_id=audit_plan.id)
-
-    AuditRecord.objects.filter(plan=audit_plan, result_status="Pending").update(
-        result_status="Correct",
-        updated_by=curr_user,
-    )
+    audit_plan = AuditPlan.objects.filter(id=plan_id).first()
+    if not audit_plan:
+        messages.error(request, "Audit Plan not found.")
+        return redirect("audit:audit_planning")
+    audit_plan.updated_by = curr_user
+    audit_plan.status = "Submitted"
+    audit_plan.result_submitted_at = curr_time
+    audit_plan.save()
     messages.success(request, "Audit results submitted successfully.")
     return redirect("audit:audit_result", plan_id=audit_plan.id)
