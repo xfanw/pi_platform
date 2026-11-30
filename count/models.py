@@ -57,7 +57,7 @@ class CountRecord(models.Model):
     part = models.ForeignKey(PartMaster, on_delete=models.CASCADE, related_name="count_records")
     cycle = models.ForeignKey(PICycle, on_delete=models.CASCADE, related_name="count_records")
     batch = models.ForeignKey(CountLoadBatch, null=True, blank=True, on_delete=models.SET_NULL)
-    source = models.CharField(max_length=16)
+    source = models.CharField(max_length=63)
     source_record_key = models.CharField(max_length=160, blank=True)
     sap_location = models.ForeignKey(SAPLocation, on_delete=models.CASCADE, related_name="count_records")
     physical_location = models.ForeignKey(PhysicalLocation, null=True, blank=True, on_delete=models.CASCADE)

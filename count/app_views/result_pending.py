@@ -56,6 +56,7 @@ def pending_station(request):
             | Q(counter_name__icontains=search)
             | Q(physical_location__name__icontains=search)
             | Q(sub_location__name__icontains=search)
+            | Q(source__icontains=search)
         )
     if status_filter:
         has_search = True
