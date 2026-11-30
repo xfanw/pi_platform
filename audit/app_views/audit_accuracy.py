@@ -26,8 +26,8 @@ def audit_accuracy(request):
         return render(request, "audit/audit_plan.html", context)
 
     audit_plan_set = AuditPlan.objects.filter(cycle=active_cycle)
-    if not audit_plan_set.exists():
-        return render(request, "audit/audit_accuracy.html", context)
+    # if not audit_plan_set.exists():
+    #     return render(request, "audit/audit_accuracy.html", context)
     combined_set = AuditRecord.objects.filter(plan__in=audit_plan_set, selected=True)
     context["combined_total"] = combined_set.count()
     context["combined_correct"] = combined_set.filter(result_status="Correct").count()
