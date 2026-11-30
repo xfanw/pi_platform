@@ -120,7 +120,7 @@
       <div class="nav-items">
         {% if "Audit.Audit Planning" in page_access_list %}<a href="{% url 'audit:audit_planning' %}" class="{% if request.resolver_match.url_name == 'audit_planning' or request.resolver_match.url_name == 'audit_plan' or request.resolver_match.url_name == 'audit_result' or request.resolver_match.url_name == 'audit_plan_detail' %}on{% endif %}">Audit Planning</a>{% endif %}
         {% if "Audit.Audit Correction" in page_access_list %}<a href="{% url 'audit:audit_correction' %}" class="{% if request.resolver_match.url_name == 'audit_correction' %}on{% endif %}">Audit Corrections{% if audit_correction_count %}<span class="badge">{{ audit_correction_count }}</span>{% endif %}</a>{% endif %}
-        {% if "Audit.Audit Accuracy" in page_access_list %}<a onclick="show_under_developing()" class="{% if request.resolver_match.url_name == 'audit_accuracy' %}on{% endif %}">Audit Accuracy</a>{% endif %}
+        {% if "Audit.Audit Accuracy" in page_access_list %}<a href="{% url 'audit:audit_accuracy' %}" class="{% if request.resolver_match.url_name == 'audit_accuracy' %}on{% endif %}">Audit Accuracy</a>{% endif %}
       </div>
       {% endif %}
   {% endif %}

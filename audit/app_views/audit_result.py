@@ -4,7 +4,7 @@ from audit.models import AuditCorrection, AuditPlan, AuditRecord
 from core._imports_for_views import *
 from cycles.app_models.inventory_models import PartMaster
 
-PERMISSION = "Setting.PI Cycles"
+PERMISSION = "Audit.Audit Planning"
 
 
 @login_required

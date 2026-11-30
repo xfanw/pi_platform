@@ -4,7 +4,7 @@ from count.models import CountIntakeException, CycleTagDetail
 from cycles.app_models.inventory_models import PartMaster
 from variance.app_functions.variance import delete_variance_count, update_variance_count
 
-PERMISSION = "Setting.PI Cycles"
+PERMISSION = "Audit.Audit Correction"
 
 
 @login_required

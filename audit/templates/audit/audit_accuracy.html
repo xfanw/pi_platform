@@ -1,0 +1,45 @@
+{% extends "core/base.html" %}
+{% block title %}Audit Accuracy | PI Platform{% endblock %}
+{% block body %}
+<div class="page-heading"><div><h1>Audit Accuracy</h1><p class="page-sub">Accuracy of sampled Count Records after audit review. This is <b class='text-danger fw-bold'>NOT</b> Inventory Variance Accuracy, which compares Count Qty against SAP book inventory.</p></div></div>
+
+<div class="cards audit-accuracy-kpis">
+  <div class="kpi"><div class="lbl">Sampled Records</div><div class="val">{{ combined_total }}</div><div class="sub">Frozen across visible plans</div></div>
+  <div class="kpi"><div class="lbl">Reviewed</div><div class="val">{{ combined_correct|add:combined_errors }}</div><div class="sub">Correct + Error</div></div>
+  <div class="kpi"><div class="lbl">Correct</div><div class="val">{{ combined_correct }}</div><div class="sub">Verified count records</div></div>
+  <div class="kpi"><div class="lbl">Errors Found</div><div class="val {% if combined_errors %}neg{% endif %}">{{ combined_errors }}</div><div class="sub">Correction workflow is separate</div></div>
+  <div class="kpi"><div class="lbl">Audit Record Accuracy</div><div class="val">{% if combined_record_accuracy is not None %}{{ combined_record_accuracy|floatformat:2 }}%{% else %}—{% endif %}</div><div class="sub">Correct ÷ (Correct + Error)</div></div>
+</div>
+
+<section class="card">
+  <div class="table-section-head"><div><h2 width='10%'>Accuracy by Audit Plan</h2><span class="mut">Pending and Unable / Not Counted records are excluded from the denominator.</span></div></div>
+  <div class="scroll"><table><thead><tr><th>Audit Plan</th><th>Ownership</th><th>Status</th><th class="num">Sampled</th><th class="num">Reviewed</th><th class="num">Correct</th><th class="num">Errors</th><th class="num">Excluded</th><th class="num">Record Accuracy</th><th>Results</th></tr></thead><tbody>
+  {% for row in rows %}<tr>
+    <td><a href="{% url 'audit:audit_plan_detail' row.plan %}">{{ row.plan_name }}</a></td>
+    <td>{{ row.plan_ownership }}</td>
+    <td><span class="chip">{{ row.plan_status }}</span></td>
+    <td class="num">{{ row.total }}</td>
+    <td class="num">{{ row.total }}</td>
+    <td class="num">{{ row.reviewed }}</td>
+    <td class="num">{{ row.correct }}</td>
+    <td class="num {% if row.errors %}neg{% endif %}">{{ row.errors }}</td>
+    <td class="num"><b>{% if row.record_accuracy is not None %}{{ row.record_accuracy|floatformat:2 }}%{% else %}—{% endif %}</b></td>
+    <td>{% if row.plan_status != 'Draft' %}<a class="btn btn-sm btn-outline-primary" href="{% url 'audit:audit_result' row.plan %}">View</a>{% else %}<span class="mut">Not finalized</span>{% endif %}</td>
+  </tr>{% empty %}<tr><td colspan="11" class="mut">No Audit Plans are available in your approved scope.</td></tr>{% endfor %}
+  {% for row in draft_rows %}<tr>
+    <td><a href="{% url 'audit:audit_plan_detail' row.id %}">{{ row.name }}</a></td>
+    <td>{{ row.department }}</td>
+    <td><span class="chip">{{ row.status }}</span></td>
+    <td class="num">0</td>
+    <td class="num">0</td>
+    <td class="num">0</td>
+    <td class="num">0</td>
+    <td class="num">0</td>
+    <td class="num">—</td>
+    <td><span class="mut">Not finalized</span></td>
+  </tr>{% empty %}{% endfor %}
+  </tbody></table></div>
+</section>
+
+
+{% endblock %}

@@ -2,7 +2,7 @@ from audit.app_functions.planning import regenerate_candidates
 from audit.models import AuditCandidate, AuditPlan, AuditRecord
 from core._imports_for_views import *
 
-PERMISSION = "Setting.PI Cycles"
+PERMISSION = "Audit.Audit Planning"
 
 
 @login_required
@@ -17,7 +17,7 @@ def audit_plan_detail(request, plan_id):
 
     can_act, msg = check_permission(curr_user, plant, PERMISSION)
     if not can_act:
-        messages.error(request, mark_safe(f"You do NOT have permission to create audit planning. {msg}"))
+        messages.error(request, mark_safe(f"You do NOT have permission to view audit plan details. {msg}"))
         return redirect("core:home")
 
     can_act, msg = check_permission(curr_user, plant, PERMISSION, True)

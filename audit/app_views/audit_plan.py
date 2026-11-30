@@ -4,7 +4,7 @@ from core._imports_for_views import *
 from cycles.app_models.cycle_models import CyclePhysicalLocation, CycleSAPLocation
 from count.models import CountRecord
 
-PERMISSION = "Setting.PI Cycles"
+PERMISSION = "Audit.Audit Planning"
 
 
 @login_required
