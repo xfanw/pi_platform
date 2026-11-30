@@ -36,12 +36,11 @@ def audit_plan_detail(request, plan_id):
     context["selected"] = plan_ref.real_total_count
     context["available"] = plan_ref.records.count()
     context["difference"] = plan_ref.real_total_count - plan_ref.target_count
-    context["required_pages"] = (plan_ref.target_count + plan_ref.rows_per_page - 1) // plan_ref.rows_per_page
+    context["required_pages"] = (plan_ref.real_total_count + plan_ref.rows_per_page - 1) // plan_ref.rows_per_page
     get_data = request.GET
     category = get_data.get("show", "selected")
     search_val = get_data.get("search", "")
     candidate_set = AuditCandidate.objects.filter(plan=plan_ref)
-    context["show"] = category
     context["show"] = category
     context["search"] = search_val
     if search_val:

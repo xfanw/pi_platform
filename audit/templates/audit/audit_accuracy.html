@@ -26,18 +26,6 @@
     <td class="num"><b>{% if row.record_accuracy is not None %}{{ row.record_accuracy|floatformat:2 }}%{% else %}—{% endif %}</b></td>
     <td>{% if row.plan_status != 'Draft' %}<a class="btn btn-sm btn-outline-primary" href="{% url 'audit:audit_result' row.plan %}">View</a>{% else %}<span class="mut">Not finalized</span>{% endif %}</td>
   </tr>{% empty %}<tr><td colspan="11" class="mut">No Audit Plans are available in your approved scope.</td></tr>{% endfor %}
-  {% for row in draft_rows %}<tr>
-    <td><a href="{% url 'audit:audit_plan_detail' row.id %}">{{ row.name }}</a></td>
-    <td>{{ row.department }}</td>
-    <td><span class="chip">{{ row.status }}</span></td>
-    <td class="num">0</td>
-    <td class="num">0</td>
-    <td class="num">0</td>
-    <td class="num">0</td>
-    <td class="num">0</td>
-    <td class="num">—</td>
-    <td><span class="mut">Not finalized</span></td>
-  </tr>{% empty %}{% endfor %}
   </tbody></table></div>
 </section>
 

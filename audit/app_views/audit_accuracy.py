@@ -54,8 +54,7 @@ def audit_accuracy(request):
                 When(reviewed__gt=0, then=F("correct") * 100.0 / F("reviewed")), default=0, output_field=FloatField()
             ),
         )
+        .order_by("-plan__created_at")
     )
     context["rows"] = rows
-    draft_rows = audit_plan_set.filter(status="Draft")
-    context["draft_rows"] = draft_rows
     return render(request, "audit/audit_accuracy.html", context)
