@@ -56,3 +56,15 @@ def audit_correction(request):
 
     context["rows"] = audit_correction_set.order_by("submitted_at")
     return render(request, "audit/audit_correction.html", context)
+
+
+@login_required
+def audit_accept(request, correction_id):
+    # Implement the logic for accepting an audit correction
+    pass
+
+
+@login_required
+def audit_reject(request, correction_id):
+    # Implement the logic for rejecting an audit correction
+    pass

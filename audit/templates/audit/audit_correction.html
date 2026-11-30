@@ -28,7 +28,7 @@
 
 <section class="card">
   <div class="table-section-head"><div><h2>Correction Queue</h2><span class="mut">Review first, then Apply to use the corrected Count Result. The submitter cannot approve their own request.</span></div></div>
-  <div class="scroll"><table class="audit-correction-table"><thead><tr><th>Status</th><th>Plan / Page</th><th>SAP / Location</th><th>Original Part Number & Qty</th><th class='text-center'>Audit Correction / Comment</th><th>Submitted</th><th>Review</th><th>Action</th></tr></thead><tbody>
+  <div class="scroll"><table class="audit-correction-table"><thead><tr><th>Status</th><th>Plan / Page</th><th>SAP / Location</th><th>Original Part Number & Qty</th><th>Audit Correction / Comment</th><th>Submitted</th><th>Review</th><th>Action</th></tr></thead><tbody>
   {% for item in rows %}<tr>
     <td><small><span class="chip {% if item.status == 'Rejected' %}red{% endif %}">{{ item.status }}</span></small></td>
     <td><a href="{% url 'audit:audit_result' item.plan.id %}?page={{ item.audit_record.page_number }}&auditor_number={{ item.audit_record.auditor_number }}&search={{item.original_part.part_number}}">{{ item.plan.name }}</a><small>Page {{ item.audit_record.page_number }} · Auditor {{ item.audit_record.auditor_number }}</small></td>
@@ -38,7 +38,7 @@
     <span class="chip audit-adjusted">
     ERROR: {{ item.reason_code|default:"-- --"}}<br>
     {% for correction in item.audit_record.correction %}
-    {{ correction }}<br>
+    {{ correction|safe }}<br>
     {% endfor %}
     Comment: {{ item.comment|default:"-- --"}}
     </span>
@@ -47,15 +47,19 @@
     <td>{% if item.reviewed_by %}{{ item.reviewed_by.username }}<small>{{ item.reviewed_at|date:"Y-m-d H:i" }}</small><small>{{ item.review_comment|default:"—" }}</small>{% else %}—{% endif %}</td>
     <td>
     <!-- important!!!!! change == to !=   -->
-      {% if item.status == 'Submitted' and may_manage and request.user.first_name == item.submitted_by.first_name %}
-      <button class="btn btn-sm btn-primary" onclick="show_under_developing()">Approve</button>
-      <button class="btn btn-sm btn-danger" onclick="show_under_developing()">Reject</button>
-      {% elif item.status == 'Approved' and may_manage and request.user.first_name == item.submitted_by.first_name %}
-      <button class="btn btn-sm btn-primary" name="action" value="apply" type="submit">Apply Correction</button>
-      {% elif item.status == 'Applied' %}<span class="chip corrected">Applied</span><small>{{ item.applied_by.username }} · {{ item.effective_at|date:"Y-m-d H:i" }}</small>
+      {% if item.status == 'Submitted' and may_manage %}
+      {% comment %} {% if item.status == 'Submitted' and may_manage and request.user.first_name != item.submitted_by.first_name %} {% endcomment %}
+      <button class="btn btn-sm btn-primary" onclick="approve_audit_correction()">Approve</button>
+      <button class="btn btn-sm btn-danger" onclick="reject_audit_correction()">Reject</button>
+      {% elif item.status == 'Approved' %}<span class="chip corrected">Applied</span><small>{{ item.applied_by.username }} · {{ item.effective_at|date:"Y-m-d H:i" }}</small>
+      {% elif item.status == 'Rejected' %}<span class="chip text-danger">Rejected</span><small>{{ item.reviewed_by.username }} · {{ item.reviewed_at|date:"Y-m-d H:i" }}</small>
       {% else %}<span class="mut">No action in your role</span>{% endif %}
     </td>
   </tr>{% empty %}<tr><td colspan="11" class="mut">No Audit Corrections match these filters.</td></tr>{% endfor %}
   </tbody></table></div>
 </section>
+{% endblock %}
+
+{% block scripts %}
+<script src="{% static 'audit/audit_correction.js' %}?v=1.0"></script>
 {% endblock %}

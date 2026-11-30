@@ -123,7 +123,7 @@
 
 <section class="card audit-result-card">
   <div class="scroll"><table class="audit-result-table"><thead><tr><th>Page</th><th>SAP</th><th>Location</th><th>Sub Location</th><th>Tag</th><th>Part Number</th>
-  <th class="num">Count Qty</th><th>Audit Result</th><th>Auditor</th><th>Comment</th><th>Correction</th><th>Save</th></tr></thead><tbody>
+  <th class="num">Count Qty</th><th>Audit Result</th><th>Auditor</th><th>Correction</th><th>Save</th></tr></thead><tbody>
   {% for item in audit_records %}
   <tr class="{% if item.result_status == 'Error' %}result-error{% elif item.result_status == 'Correct' %}result-correct{% endif %}">
     <td>{{ item.page_number }}</td>
@@ -132,13 +132,13 @@
     <td><b>{{ item.part_number_snapshot }}</b></td><td class="num">{{ item.count_quantity_snapshot|floatformat:-4 }}</td>
     <td>{{ item.result_status }}</td>
     <td>{{ item.auditor_name|default:item.auditor_number }}</td>
-    <td>{{ item.result_comment|default:"-- --" }}</td>
     <td>
     <span class="chip audit-adjusted">
     {{ item.error_type|default:"-- --"}}<br>
     {% for correction in item.correction %}
-    {{ correction }}<br>
+    {{ correction|safe }}<br>
     {% endfor %}
+    Comment: {{ item.result_comment|default:""}}
     </span>
     </td>
     <td>
