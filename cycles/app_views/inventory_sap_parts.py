@@ -8,7 +8,7 @@ from core.context_processors import get_basic_info
 from core.excel_file_handler.inventory_sap_part import sap_part_batch_upload, sap_part_batch_validate, sap_part_excel_bytes
 from cycles.app_models.cycle_models import CycleSAPLocation
 from cycles.models import BookInventoryLine, PartMaster, TempSAPPartDetail, TempSAPPartMain
-from variance.app_functions.variance import update_variance_sap
+from variance.app_functions.variance import replace_variance_sap, update_variance_sap
 
 PERMISSION = "Book Inventary.SAP Inventary"
 
@@ -319,16 +319,17 @@ def sap_part_batch_confirm(request, batch_id):
         return redirect("cycles:sap_part_batch", batch_id=batch_ref.id)
 
     curr_time = datetime.now().astimezone()
-    detail_set = TempSAPPartDetail.objects.filter(batch=batch_ref, is_valid=True).order_by("id")
+    detail_set = TempSAPPartDetail.objects.filter(batch=batch_ref, is_valid=True).select_related("part", "sap_location").order_by("id")
 
-    new_sap_inv_list = []
     try:
         with transaction.atomic():
-            BookInventoryLine.objects.filter(cycle=active_cycle_ref, sap_location__plant=plant).delete()
+            book_set = BookInventoryLine.objects.filter(cycle=active_cycle_ref, sap_location__plant=plant)
+            old_lines = list(book_set.select_related("sap_location"))
+            book_set.delete()
             new_sap_inv_list = BookInventoryLine.objects.bulk_create(
                 [
                     BookInventoryLine(
-                        cycle=detail.cycle,
+                        cycle_id=detail.cycle_id,
                         sap_location=detail.sap_location,
                         part=detail.part,
                         quantity=detail.quantity,
@@ -338,20 +339,18 @@ def sap_part_batch_confirm(request, batch_id):
                     for detail in detail_set
                 ]
             )
+            replace_variance_sap(active_cycle_ref, plant, old_lines, new_sap_inv_list)
+
+            batch_ref.status = "Imported"
+            batch_ref.imported_count = len(new_sap_inv_list)
+            batch_ref.skipped_row = 0
+            batch_ref.confirmed_at = curr_time
+            batch_ref.confirmed_by = curr_user
+            batch_ref.updated_by = curr_user
+            batch_ref.updated_at = curr_time
+            batch_ref.save()
     except Exception as e:
         messages.error(request, f"Error importing SAP inventory. {clean_errors(e)}")
         return redirect("cycles:sap_part_batch", batch_id=batch_ref.id)
-    if new_sap_inv_list:
-        for sap_inv in new_sap_inv_list:
-            update_variance_sap(sap_inv)
-
-    batch_ref.status = "Imported"
-    batch_ref.imported_count = detail_set.count()
-    batch_ref.skipped_row = 0
-    batch_ref.confirmed_at = curr_time
-    batch_ref.confirmed_by = curr_user
-    batch_ref.updated_by = curr_user
-    batch_ref.updated_at = curr_time
-    batch_ref.save()
     messages.success(request, f"{batch_ref.imported_count} SAP inventory lines imported.")
     return redirect("cycles:sap_part_batch", batch_id=batch_ref.id)
