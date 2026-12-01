@@ -22,7 +22,9 @@ def create_variance(sap_book_ref, count_ref):
         sap_department = sap_location.department if sap_location else None
         sap_inventory_type = sap_location.inventory_type if sap_location else None
     elif count_ref:
-        sap_book_ref = BookInventoryLine.objects.filter(cycle=count_ref.cycle, part=count_ref.part).first()
+        sap_book_ref = BookInventoryLine.objects.filter(
+            cycle=count_ref.cycle, part=count_ref.part, sap_location=count_ref.sap_location
+        ).first()
         sap_location = count_ref.sap_location
         sap_code = sap_location.code if sap_location else None
         sap_department = sap_location.department if sap_location else None
