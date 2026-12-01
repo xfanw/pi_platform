@@ -142,7 +142,7 @@
     </span>
     </td>
     <td>
-    {% if may_manage and plan.status != 'Submitted' and item.editable%}
+    {% if may_manage and plan.status != 'Submitted' and item.is_editable %}
     <a class="btn btn-sm btn-success" type="button" href="{% url 'audit:audit_result_correct' item.id %}">Correct</a>
     <button class="btn btn-sm btn-danger" type="button" onclick="handle_error('{{ item.id }}', '{{ item.part_number_snapshot }}', '{{ item.count_quantity_snapshot|floatformat:-4 }}')">Error</button>
     {% else %}

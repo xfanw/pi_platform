@@ -1,6 +1,7 @@
 from core._imports_for_views import *
 from core.constants import TIME_ZONE_DICT
 from cycles.app_functions.cycle import add_sap_location_to_cycle, remove_sap_location_from_cycle
+from django.db.models import Count
 from site_setting.models import Plant, SAPLocation
 from site_setting.system_setting.sys_settings import SysSet
 
@@ -22,11 +23,19 @@ def plant_setup(request):
         return redirect("core:home")
 
     context["timezone_choices"] = dict(sorted(TIME_ZONE_DICT.items(), key=lambda item: item[1]))
-    context["departments"] = SysSet().get_val("DEPARTMENTS")
-    context["entry_methods"] = SysSet().get_val("SAP_ENTRY_METHOD")
-    context["inventory_types"] = SysSet().get_val("SAP_INVENTORY_TYPE")
+    settings = SysSet()
+    context["departments"] = settings.get_val("DEPARTMENTS")
+    context["entry_methods"] = settings.get_val("SAP_ENTRY_METHOD")
+    context["inventory_types"] = settings.get_val("SAP_INVENTORY_TYPE")
 
-    sap_locations = SAPLocation.objects.filter(plant=plant)
+    sap_locations = SAPLocation.objects.filter(plant=plant).annotate(
+        setup_total_locations=Count("physical_locations", distinct=True),
+        setup_active_locations=Count("physical_locations", filter=Q(physical_locations__is_active=True), distinct=True),
+        setup_total_sub_locations=Count("physical_locations__sub_locations", distinct=True),
+        setup_active_sub_locations=Count(
+            "physical_locations__sub_locations", filter=Q(physical_locations__sub_locations__is_active=True), distinct=True
+        ),
+    )
     context["sap_locations"] = sap_locations
 
     return render(request, "site_setting/plant_setup.html", context)

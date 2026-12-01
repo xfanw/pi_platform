@@ -1,4 +1,5 @@
 from django.db.models.aggregates import Count, Max
+from django.db.models import Exists, OuterRef
 
 from audit.models import AuditCorrection, AuditPlan, AuditRecord
 from core._imports_for_views import *
@@ -31,24 +32,26 @@ def audit_result(request, plan_id):
         audit_plan.status = "In Progress"
         audit_plan.save()
     context["plan"] = audit_plan
-    context["pending_count"] = AuditRecord.objects.filter(plan=audit_plan, selected=True, result_status="Pending").count()
-    context["total_count"] = AuditRecord.objects.filter(plan=audit_plan, selected=True).count()
+    selected_records = AuditRecord.objects.filter(plan=audit_plan, selected=True)
+    counts = selected_records.aggregate(
+        total=Count("id"),
+        pending=Count("id", filter=Q(result_status="Pending")),
+        correct=Count("id", filter=Q(result_status="Correct")),
+        error=Count("id", filter=Q(result_status="Error")),
+    )
+    context["pending_count"] = counts["pending"]
+    context["total_count"] = counts["total"]
     context["completed_count"] = context["total_count"] - context["pending_count"]
     context["completed_rate"] = (context["completed_count"]) / context["total_count"] * 100 if context["total_count"] > 0 else 0
-    context["correct_count"] = AuditRecord.objects.filter(plan=audit_plan, selected=True, result_status="Correct").count()
-    context["error_count"] = AuditRecord.objects.filter(plan=audit_plan, selected=True, result_status="Error").count()
+    context["correct_count"] = counts["correct"]
+    context["error_count"] = counts["error"]
     context["audit_accuracy"] = (
-        (
-            context["correct_count"]
-            / AuditRecord.objects.filter(plan=audit_plan, selected=True).exclude(result_status="Pending").count()
-            * 100
-        )
-        if AuditRecord.objects.filter(plan=audit_plan, selected=True).exclude(result_status="Pending").count() > 0
+        context["correct_count"] / context["completed_count"] * 100
+        if context["completed_count"] > 0
         else 0
     )
 
     page = request.GET.get("page", "1")
-    auditor_number = request.GET.get("auditor_number", "1")
     auditor_number = request.GET.get("auditor_number", "1")
     status_filter = request.GET.get("status", "")
     search = request.GET.get("search", "")
@@ -59,9 +62,12 @@ def audit_result(request, plan_id):
     context["selected_auditor_number"] = auditor_number
     context["status_filter"] = status_filter
     context["search"] = search
-    audit_set = AuditRecord.objects.filter(plan=audit_plan, selected=True, page_number=page, auditor_number=auditor_number).order_by(
-        "id"
-    )
+    audit_set = selected_records.filter(page_number=page, auditor_number=auditor_number).order_by("id")
+    if may_manage and audit_plan.status != "Submitted":
+        locked_corrections = AuditCorrection.objects.filter(
+            audit_record_id=OuterRef("pk"), status__in=["Approved", "Applied", "Rejected"]
+        )
+        audit_set = audit_set.annotate(is_editable=~Exists(locked_corrections))
     if status_filter:
         audit_set = audit_set.filter(result_status=status_filter)
     if search:
@@ -74,7 +80,7 @@ def audit_result(request, plan_id):
 
     context["audit_records"] = audit_set
     page_set = (
-        AuditRecord.objects.filter(plan=audit_plan, selected=True)
+        selected_records
         .values("page_number", "auditor_number")
         .annotate(
             complete=Count("id", filter=~Q(result_status="Pending")),

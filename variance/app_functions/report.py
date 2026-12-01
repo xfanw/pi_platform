@@ -1,4 +1,4 @@
-from django.db.models import F, Sum
+from django.db.models import Count, F, Q, Sum
 from django.db.models.functions import Abs
 
 
@@ -18,11 +18,11 @@ def get_live_var_context(curr_var_set):
         "cs_abs_qty": 0,
     }
 
-    if not curr_var_set:
+    first_variance = curr_var_set.select_related("cycle").first()
+    if first_variance is None:
         return context
-    cycle_name = curr_var_set.first().cycle.name
 
-    context["cycle_name"] = cycle_name
+    context["cycle_name"] = first_variance.cycle.name
     # total_values = curr_var_set.aggregate(
     #     book_value=Sum(F("sap_quantity") * F("map_price")),
     #     net_variance=Sum("variance_value"),
@@ -60,8 +60,9 @@ def get_live_var_context(curr_var_set):
         if tk_book_value and tk_abs_variance
         else 0 if tk_abs_variance else 100
     )
-    context["cs_line_count"] = cs_variances.count()
-    context["cs_abs_qty"] = cs_variances.aggregate(abs_qty=Sum(Abs("variance_quantity")))["abs_qty"] or 0
+    cs_values = cs_variances.aggregate(line_count=Count("id"), abs_qty=Sum(Abs("variance_quantity")))
+    context["cs_line_count"] = cs_values["line_count"]
+    context["cs_abs_qty"] = cs_values["abs_qty"] or 0
 
     accuracy_total = 0
     accuracy_count = 0
@@ -76,37 +77,60 @@ def get_live_var_context(curr_var_set):
 def get_part_sap_matrix(curr_var_set, tk_locations, cs_locations):
     from cycles.app_models.inventory_models import PartMaster
 
+    tk_filter = Q(sap_inventory_type="FII_OWNED")
+    cs_filter = Q(sap_inventory_type="CONSIGNED")
+    parts = list(
+        curr_var_set.values("part__part_number").annotate(
+            tk_count=Count("id", filter=tk_filter),
+            tk_var_qty=Sum("variance_quantity", filter=tk_filter),
+            tk_var_val=Sum(F("variance_quantity") * F("map_price"), filter=tk_filter),
+            cs_count=Count("id", filter=cs_filter),
+            cs_var_qty=Sum("variance_quantity", filter=cs_filter),
+            cs_abs_qty=Sum(Abs("variance_quantity"), filter=cs_filter),
+            cs_book_qty=Sum("sap_quantity", filter=cs_filter),
+        )
+    )
+    if not parts:
+        return {"rows": []}
+
+    part_refs = {}
+    for part in PartMaster.objects.filter(part_number__in=curr_var_set.values("part__part_number")):
+        part_refs.setdefault(part.part_number, part)
+
+    statuses = {}
+    for part_number, status in (
+        curr_var_set.exclude(status="Settled").values_list("part__part_number", "status").distinct()
+    ):
+        if status is not None:
+            statuses.setdefault(part_number, set()).add(status)
+
     lines = []
     part_sap_matrix = {}
-    for var_ref in curr_var_set:
-        key = (var_ref.part.part_number, var_ref.sap_code)
-        part_sap_matrix[key] = var_ref
-    parts = curr_var_set.values_list("part__part_number", flat=True).distinct()
-    for part in parts:
+    for part_number, sap_code, variance_quantity in curr_var_set.values_list(
+        "part__part_number", "sap_code", "variance_quantity"
+    ):
+        part_sap_matrix[(part_number, sap_code)] = variance_quantity
+    for part_values in parts:
+        part = part_values["part__part_number"]
         inventory_type = []
 
-        tk_var_set = curr_var_set.filter(part__part_number=part, sap_inventory_type="FII_OWNED")
-        if tk_var_set.exists():
+        if part_values["tk_count"]:
             inventory_type.append("TK")
-        tk_var_qty = tk_var_set.aggregate(var_qty=Sum("variance_quantity"))["var_qty"] or 0
-        tk_var_val = tk_var_set.aggregate(var_val=Sum(F("variance_quantity") * F("map_price")))["var_val"] or 0
+        tk_var_qty = part_values["tk_var_qty"] or 0
+        tk_var_val = part_values["tk_var_val"] or 0
 
-        cs_var_set = curr_var_set.filter(part__part_number=part, sap_inventory_type="CONSIGNED")
-        if cs_var_set.exists():
+        if part_values["cs_count"]:
             inventory_type.append("CS")
-        cs_var_qty = cs_var_set.aggregate(var_qty=Sum("variance_quantity"))["var_qty"] or 0
-        cs_abs_qty = cs_var_set.aggregate(abs_qty=Sum(Abs("variance_quantity")))["abs_qty"] or 0
-        cs_book_qty = cs_var_set.aggregate(book_qty=Sum("sap_quantity"))["book_qty"] or 0
+        cs_var_qty = part_values["cs_var_qty"] or 0
+        cs_abs_qty = part_values["cs_abs_qty"] or 0
+        cs_book_qty = part_values["cs_book_qty"] or 0
 
         resolution_class = "review"
         if tk_var_qty == 0 and cs_var_qty == 0:
             resolution_status = "Settled"
             resolution_class = "settled"
         else:
-            resolution_status = set(
-                curr_var_set.filter(part__part_number=part).exclude(status="Settled").values_list("status", flat=True)
-            )
-            resolution_status.discard(None)
+            resolution_status = statuses.get(part, set())
             if len(resolution_status) > 1:
                 if "To Post" in resolution_status:
                     resolution_status = "Mixed / Review"
@@ -129,27 +153,19 @@ def get_part_sap_matrix(curr_var_set, tk_locations, cs_locations):
 
         lines.append(
             {
-                "part": PartMaster.objects.filter(part_number=part).first(),
+                "part": part_refs.get(part),
                 "inventory_type": "/".join(inventory_type) if inventory_type else "-- --",
                 "resolution_status": resolution_status,
                 "resolution_class": resolution_class,
                 "tk_cells": [
-                    (
-                        part_sap_matrix.get((part, tk_loc["code"])).variance_quantity
-                        if part_sap_matrix.get((part, tk_loc["code"]))
-                        else "-- --"
-                    )
+                    part_sap_matrix.get((part, tk_loc["code"]), "-- --")
                     for tk_loc in tk_locations
                 ],
                 "tk_var_qty": tk_var_qty,
                 "tk_var_value": tk_var_val,
                 "tk_abs_var": abs(tk_var_val),
                 "cs_cells": [
-                    (
-                        part_sap_matrix.get((part, cs_loc["code"])).variance_quantity
-                        if part_sap_matrix.get((part, cs_loc["code"]))
-                        else "-- --"
-                    )
+                    part_sap_matrix.get((part, cs_loc["code"]), "-- --")
                     for cs_loc in cs_locations
                 ],
                 "cs_var_qty": cs_var_qty,

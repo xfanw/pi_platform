@@ -106,8 +106,8 @@
         <td><select disabled name="inventory_type" id="inventory_type_{{ item.pk }}" form="sap-location-{{ item.pk }}" aria-label="Inventory Type for {{ item.code }}">{% for inventory_type in inventory_types %}<option value="{{ inventory_type }}" {% if item.inventory_type == inventory_type %}selected{% endif %}>{{ inventory_type }}</option>{% endfor %}</select></td>
         <td><div class="count-method-options table-method-options">{% for entry_method in entry_methods %}<label><input disabled type="checkbox" name="count_methods" id="count_methods_{{ item.pk }}_{{ forloop.counter }}" value="{{ entry_method }}" form="sap-location-{{ item.pk }}" {% if entry_method in item.configured_entry_methods %}checked{% endif %}> {{ entry_method }}</label>{% endfor %}</div></td>
         <td><input disabled name="address" id="address_{{ item.pk }}" value="{{ item.address }}" maxlength="160" form="sap-location-{{ item.pk }}" aria-label="Address for {{ item.code }}"></td>
-        <td class="center">{{ item.active_location_count }} / {{ item.total_location_count }}</td>
-        <td class="center">{{ item.active_sub_location_count }} / {{ item.total_sub_location_count }}</td>
+        <td class="center">{{ item.setup_active_locations }} / {{ item.setup_total_locations }}</td>
+        <td class="center">{{ item.setup_active_sub_locations }} / {{ item.setup_total_sub_locations }}</td>
         <td class="center"><input data-readonly type="checkbox" name="is_active" id="is_active_{{ item.pk }}" value="active" form="sap-location-{{ item.pk }}" {% if item.is_active %}checked{% endif %} aria-label="{{ item.code }} active"></td>
         <td><form id="sap-location-{{ item.pk }}" method="post" action="{% url 'site_setting:update_sap_location' sap_loc_id=item.pk %}">{% csrf_token %}
         <button class='btn btn-sm btn-primary' id='edit_button_{{ item.pk }}' type="button" onclick="edit_sap_location({{ item.pk }})">Edit</button>

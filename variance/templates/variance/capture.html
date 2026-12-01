@@ -15,7 +15,7 @@
     <div><h2>Create Capture</h2><p class="mut">Official Captures always cover the complete Plant scope and become immutable evidence.</p></div>
     <span class="cyclechip open">{{ cycle_ref.name }} · Open</span>
   </div>
-  <form method="post" class="capture-form" action="{% url 'variance:capture_create' %}">
+  <form method="post" class="capture-form" action="{% url 'variance:capture_create' %}" onsubmit="show_loader(true)">
     {% csrf_token %}
     <div><label for="capture-name">Capture name</label><input id="capture-name" name="name" maxlength="160" required placeholder="e.g. Baseline - PI Day 3 PM"></div>
     <div><label for="capture-type">Capture type</label>
@@ -56,22 +56,26 @@
       {% for item in captures %}
         <tr>
           <td><b>{{ item.name }}</b>{% if item.note %}<div class="mut">{{ item.note }}</div>{% endif %}</td>
-          <td><span class="chip {% if item.capture_type == 'BASELINE' or item.capture_type == 'FIVE_DAY_FINAL' or item.capture_type == 'CLOSE_FINAL' %}capture-official{% endif %}">{{ item.get_capture_type_display }}</span></td>
+          <td><span class="chip {% if item.capture_type == 'BASELINE' or item.capture_type == 'FIVE_DAY_FINAL' %}capture-official{% endif %}">{{ item.capture_type }}</span></td>
           <td>{{ item.cycle.name }}</td>
           <td class="num">{{ item.variance_line_count }}</td>
           <td class="num">{{ item.count_record_count }}</td>
           <td>{{ item.captured_at|date:"Y-m-d H:i" }}</td>
           <td>{{ item.captured_by.username }}</td>
-          <td class="capture-actions"><a class="btn small ghost" href="{% url 'captures:detail' item.capture_id %}">View</a><a class="btn small" href="{% url 'captures:excel' item.capture_id %}">Variance + Count Excel</a></td>
+          <td class="capture-actions">
+          {% comment %} <a class="btn small ghost" href="{% url 'captures:detail' item.capture_id %}">View</a>
+          <a class="btn small" href="{% url 'captures:excel' item.capture_id %}">Variance + Count Excel</a> {% endcomment %}
+          </td>
         </tr>
       {% endfor %}
       </tbody>
     </table>
   </div>
-  <form method="get" action="{% url 'captures:compare' %}" class="capture-compare-form">
+  <form method="get" action="{% url 'core:home' %}" class="capture-compare-form">
+  {% comment %} <form method="get" action="{% url 'captures:compare' %}" class="capture-compare-form"> {% endcomment %}
     <div><label for="compare-left">Earlier Capture</label><select id="compare-left" name="left" required><option value="">Select</option>{% for item in captures %}<option value="{{ item.capture_id }}">{{ item.cycle.name }} · {{ item.name }}</option>{% endfor %}</select></div>
     <div><label for="compare-right">Later Capture</label><select id="compare-right" name="right" required><option value="">Select</option>{% for item in captures %}<option value="{{ item.capture_id }}">{{ item.cycle.name }} · {{ item.name }}</option>{% endfor %}</select></div>
-    <button type="submit">Compare Captures</button>
+    <button class='btn btn-sm btn-primary' type="submit">Compare Captures</button>
   </form>
   {% else %}<p class="mut">No Capture has been created for this Plant.</p>{% endif %}
 </section>

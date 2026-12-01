@@ -203,26 +203,22 @@ def audit_plan_finalize(request, plan_id):
         "tag_number_snapshot",
     )
     rows_per_page = audit_plan.rows_per_page
-    page_per_person = audit_plan.pages_per_auditor
-    temp_auditor = 1
-    temp_page = 1
-    curr_page = 1
-    temp_row = 1
+    auditor_number = 1
+    page_number = 1
+    row_number = 1
     for record in record_set:
-        record.page_number = curr_page
-        record.auditor_number = temp_auditor
+        record.page_number = page_number
+        record.auditor_number = auditor_number
         record.save()
-        temp_row += 1
-        if temp_row > rows_per_page:
-            temp_row = 1
-            temp_page += 1
-            curr_page += 1
-            if temp_page > page_per_person:
-                temp_page = 1
-                temp_auditor += 1
+        row_number += 1
+        if row_number > rows_per_page:
+            row_number = 1
+            page_number += 1
+            if page_number > auditor_number * audit_plan.pages_per_auditor:
+                auditor_number += 1
 
     # Update the total number of auditors used in the plan
-    audit_plan.auditor_number = temp_auditor
+    audit_plan.auditor_number = auditor_number
     audit_plan.updated_by = curr_user
     audit_plan.status = "Finalized"
     audit_plan.finalized_at = curr_time

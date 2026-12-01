@@ -107,8 +107,8 @@ def variance_live_report(request):
         )
     )
     context["cs_locations"] = cs_locations
-    filtered_var_context = get_live_var_context(curr_var_set)
     if has_search:
+        filtered_var_context = get_live_var_context(curr_var_set)
         context["has_search"] = True
         context["cs_abs_qty_filtered"] = filtered_var_context.get("cs_abs_qty")
         context["cs_avg_acc_filtered"] = filtered_var_context.get("cs_avg_acc")

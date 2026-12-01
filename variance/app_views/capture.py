@@ -29,17 +29,16 @@ def capture_view(request):
     active_cycle = context["cycle_ref"]
     if not active_cycle:
         context["is_closed"] = True
-    else:
-        context["is_closed"] = False
         active_cycle = PICycle.objects.filter(plant=plant, status="CLOSED").order_by("-opened_at").first()
         if not active_cycle:
             return render(request, "variance/capture.html", context)
-
     context["cycle_ref"] = active_cycle
 
     context["one_time_generated"] = list(
         PICapture.objects.filter(cycle=active_cycle).exclude(capture_type="CHECKPOINT").values_list("capture_type", flat=True)
     )
+
+    context["captures"] = PICapture.objects.filter(cycle=active_cycle).select_related("cycle", "captured_by").order_by("-captured_at")
     return render(request, "variance/capture.html", context)
 
 
