@@ -1,3 +1,4 @@
+from access_control.app_functions import is_global_manager, is_plant_manager, is_plant_manager, my_sap_loc
 from access_control.models import CounterOnboardingRow, CounterRoster, UserOnboardingBatch
 from core._imports_for_views import *
 from core.app_functions import get_paginated_obj
@@ -21,8 +22,14 @@ def counter_setup(request):
         messages.error(request, mark_safe(f"You do NOT have permission to view counter roster. {msg}"))
         return redirect("core:home")
 
-    context["departments"] = set(SAPLocation.objects.filter(plant=plant, is_active=True).values_list("department", flat=True))
-    context["sap_locations"] = dict(SAPLocation.objects.filter(plant=plant, is_active=True).values_list("code", "department"))
+    sap_locations = SAPLocation.objects.filter(plant=plant, is_active=True)
+    # Filter from role assignment - only show locations user has access to
+    if not is_global_manager(curr_user) and not is_plant_manager(curr_user, plant):
+        my_sap_list = my_sap_loc(curr_user, plant)
+        sap_locations = sap_locations.filter(code__in=my_sap_list)
+
+    context["departments"] = set(sap_locations.values_list("department", flat=True))
+    context["sap_locations"] = dict(sap_locations.values_list("code", "department"))
 
     roster = CounterRoster.objects.filter(plant=plant).select_related("sap_location", "updated_by").order_by("-id")
 
@@ -35,7 +42,7 @@ def counter_setup(request):
             | Q(department__icontains=search)
             | Q(sap_location__code__icontains=search)
         )
-    
+
     # Bottom Display
     updated_context = get_paginated_obj(roster, request.GET.get("page_num", 1), request.GET.get("per_page_element", 30))
     context["roster_row_count"] = roster.count()
@@ -74,7 +81,13 @@ def counter_create(request):
             messages.error(request, "Selected SAP Location does NOT exist. ")
             return redirect("site_setting:counter_setup")
 
-    curr_roster = CounterRoster.objects.filter(plant=plant, department=department_id, sap_location=sap_location).first()
+    curr_roster = CounterRoster.objects.filter(
+        employee_id=employee_id,
+        display_name=display_name,
+        plant=plant,
+        department=department_id,
+        sap_location=sap_location,
+    ).first()
     if curr_roster:
         messages.error(request, "Current Setup already exists. ")
         return redirect("site_setting:counter_setup")
@@ -84,6 +97,7 @@ def counter_create(request):
         sap_location=sap_location,
         employee_id=employee_id,
         display_name=display_name,
+        department=department_id,
         updated_by=curr_user,
         created_by=curr_user,
     )

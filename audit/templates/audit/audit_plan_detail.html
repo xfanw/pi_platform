@@ -49,7 +49,7 @@
   </form>
   </div>
   <div class="mut">{{ candidate_total }} candidate P/N group(s)</div>
-  <div class="audit-candidate-wrap"><table class="audit-candidate-table thead-sticky"><thead><tr><th>Audit / Total</th><th>SAP</th><th>Part Number</th><th>Description</th><th class="num">Book Value</th><th class="num">Coverage</th><th class="num">MAP$</th><th class="num">Abs Variance</th><th>Record Mix</th><th>Reason</th></tr></thead><tbody>
+  <div class="audit-candidate-wrap"><table class="audit-candidate-table thead-sticky sortable-table"><thead><tr><th>Audit / Total</th><th>SAP</th><th>Part Number</th><th>Description</th><th class="num">Book Value</th><th class="num">Coverage</th><th class="num">MAP$</th><th class="num">Abs Variance</th><th>Record Mix</th><th>Reason</th></tr></thead><tbody>
   {% for item in candidates %}
   <tr class="{% if item.selected_records %}audit-selected{% endif %}">
     <td>{% if audit_plan.status == 'Draft' and may_manage %}
@@ -60,8 +60,10 @@
     <td><span class="chip">{{ item.sap_location.code }}</span></td>
     <td><b>{{ item.part_number_snapshot }}</b></td>
     <td class="desc" title="{{ item.description_snapshot }}">{{ item.description_snapshot }}</td>
-    <td class="num">${{ item.book_value|floatformat:2|intcomma }}</td><td class="num">{{ item.coverage_pct|floatformat:1 }}%</td>
-    <td class="num">${{ item.map_price|floatformat:2|intcomma }}</td><td class="num {% if item.variance_value < 0 %}neg{% endif %}">${{ item.abs_variance|floatformat:2|intcomma }}</td>
+    <td class="num" data-sort="{{ item.book_value|default:0 }}">${{ item.book_value|floatformat:2|intcomma }}</td>
+    <td class="num">{{ item.coverage_pct|floatformat:1 }}%</td>
+    <td class="num" data-sort="{{ item.map_price|default:0 }}">${{ item.map_price|floatformat:2|intcomma }}</td>
+    <td class="num {% if item.variance_value < 0 %}neg{% endif %}" data-sort="{{ item.abs_variance|default:0 }}">${{ item.abs_variance|floatformat:2|intcomma }}</td>
     <td class="audit-mix"><span>{{ item.location_count }} loc</span><span>{{ item.sub_location_count }} sub</span><span>{{ item.tag_count }} tag</span></td>
     <td><span class="chip">{{ item.selection_reason| default:"-- --" }}</span></td>
   </tr>{% empty %}<tr><td colspan="10" class="mut">No candidates match this view.</td></tr>{% endfor %}

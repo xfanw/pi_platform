@@ -273,7 +273,9 @@ def generate_top_80_candidates(plan_ref, target_count, top_80_target, curr_user)
 
 
 def generate_top_variance_candidates(plan_ref, top_variance_target, curr_user):
-    candidate_set = AuditCandidate.objects.filter(plan=plan_ref, records__selected=False).distinct().order_by("-abs_variance")
+    candidate_set = (
+        AuditCandidate.objects.filter(plan=plan_ref, records__selected=False, map_price__gt=100).distinct().order_by("-abs_variance")
+    )
 
     if not candidate_set:
         return 0

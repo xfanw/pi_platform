@@ -6,6 +6,9 @@
 #     remove_role_access
 ################################################################################
 
+
+from django.db.models.aggregates import Max
+
 from core._imports_for_views import *
 from access_control.models import RoleAction, RoleApp, RoleGroup
 from access_control.app_functions import is_global_manager, is_plant_manager
@@ -29,6 +32,44 @@ def role_list(request):
 
     context["role_list"] = RoleGroup.objects.all().order_by("group_order")
     return render(request, "access_control/role_list.html", context)
+
+
+@login_required
+def role_create(request):
+    curr_user = request.user
+    context = get_basic_info(request)
+    plant = context["plant_ref"]
+    if not plant:
+        messages.error(request, "No Plant is available in your approved scope.")
+        return redirect("core:home")
+
+    can_act, msg = check_permission(curr_user, plant, PERMISSION, True)
+    if not can_act:
+        messages.error(request, mark_safe(f"You do NOT have permission to create roles. {msg}"))
+        return redirect("access_control:role_list")
+
+    post_data = request.GET
+    group_name = post_data.get("group_name", "").strip()[:31]
+    holder = post_data.get("role_holder", "").strip()[:63]
+    scope = post_data.get("scope", "").strip()[:63]
+    description = post_data.get("description", "").strip()[:255]
+
+    existing_group = RoleGroup.objects.filter(group_name=group_name).first()
+    if existing_group:
+        messages.error(request, f"Role '{group_name}' already exists.")
+        return redirect("access_control:role_list")
+
+    RoleGroup.objects.create(
+        group_name=group_name,
+        holder=holder,
+        scope=scope,
+        description=description,
+        created_by=curr_user,
+        updated_by=curr_user,
+        group_order=(RoleGroup.objects.aggregate(max_order=Max("group_order"))["max_order"] or 0) + 1,
+    )
+    messages.success(request, f"Role '{group_name}' created successfully.")
+    return redirect("access_control:role_list")
 
 
 @login_required

@@ -4,7 +4,9 @@
 {% block body %}
 <div class="page-head"><div><h1>Roles &amp; Permissions</h1>
 <p class="page-sub">Business roles define actions. Plant, Ownership and SAP Location assignments define data scope.</p></div>
-<div class="page-actions"><a class="btn btn-sm btn-outline-primary" href="{% url 'access_control:user_list' %}">User Management</a></div>
+<div class="page-actions">
+<button class="btn btn-sm btn-primary" type="button" onclick='create_role()'>Create Role</button>
+<a class="btn btn-sm btn-outline-primary" href="{% url 'access_control:user_list' %}">User Management</a></div>
 </div>
 <section class="card role-matrix-card">
   <table class="admin-user-table">
@@ -21,4 +23,8 @@
     </tbody>
   </table>
 </section>
+{% endblock %}
+
+{% block scripts %}
+<script src="{% static 'access_control/role_list.js' %}?v=1.0"></script>
 {% endblock %}

@@ -36,7 +36,7 @@
   <form method="POST" id="assignmentForm" action="{% url 'access_control:assign_user_role' user_id=target.id %}">
     {% csrf_token %}
     <div class="row">
-      <div class='col-md-3'><label><b class='text-danger'>*</b> Role <a href="{% url 'site_setting:sys_set_detail' %}?var_name=BUSINESS_ROLE" rel='noopener noreferrer' target='_blank'><i class='text-primary fa fa-pen-to-square'></i></a></label>
+      <div class='col-md-3'><label><b class='text-danger'>*</b> Role <a href="{% url 'access_control:role_list' %}" rel='noopener noreferrer' target='_blank'><i class='text-primary fa fa-pen-to-square'></i></a></label>
       <select id="role" name="role" required class='form-control' onchange='toggle_admin()'>
       <option value='' disabled selected>-- Select Role --</option>
        {% for role in role_list %}

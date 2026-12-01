@@ -18,6 +18,7 @@ urlpatterns = [
 # Role Management
 urlpatterns += [
     path("role_list", role_list, name="role_list"),
+    path("role_create", role_create, name="role_create"),
     path("role_detail/<int:role_id>", role_detail, name="role_detail"),
     path("save_role_info/<int:role_id>", save_role_info, name="save_role_info"),
     path("add_role_access", add_role_access, name="add_role_access"),

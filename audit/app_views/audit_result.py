@@ -28,7 +28,7 @@ def audit_result(request, plan_id):
     if not audit_plan:
         messages.error(request, "Audit Plan not found.")
         return redirect("audit:audit_planning")
-    if audit_plan.status == "Draft":
+    if audit_plan.status == "Finalized":
         audit_plan.status = "In Progress"
         audit_plan.save()
     context["plan"] = audit_plan

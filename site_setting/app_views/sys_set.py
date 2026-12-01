@@ -125,8 +125,6 @@ def sys_set(request):
         return redirect("core:home")
 
     context["pi_list"] = [
-        SysSet().get_obj("PLANT_VAR_SUM_DEFAULT"),
-        SysSet().get_obj("BUSINESS_ROLE"),
         SysSet().get_obj("SAP_INVENTORY_TYPE"),
         SysSet().get_obj("SAP_ENTRY_METHOD"),
         SysSet().get_obj("BUSINESS_OPTION_CATEGORY"),
@@ -134,7 +132,6 @@ def sys_set(request):
         SysSet().get_obj("CYCLE_STATUS"),
         SysSet().get_obj("ONBOARDING_STATUS"),
         SysSet().get_obj("COUNT_SOURCE"),
-        SysSet().get_obj("COUNT_EXCEPTION_STATUS"),
     ]
 
     return render(request, "site_setting/sys_set_list.html", context)
