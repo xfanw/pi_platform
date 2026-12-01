@@ -137,7 +137,7 @@
     {% if "5-Day Update" in page_access_group %}
     <div class="sec">5-Day Update</div>
     <div class="nav-items">
-      {% if "5-Day Update.Capture History" in page_access_list %}<a onclick="show_under_developing()" class="{% if request.resolver_match.namespace == 'captures' %}on{% endif %}">Capture History</a>{% endif %}
+      {% if "5-Day Update.Capture History" in page_access_list %}<a href="{% url 'variance:capture_view' %}" class="{% if request.resolver_match.url_name == 'capture' or request.resolver_match.url_name == 'capture_detail' %}on{% endif %}">Capture History</a>{% endif %}
       {% if "5-Day Update.5-Day Update" in page_access_list %}<a onclick="show_under_developing()" class="{% if request.resolver_match.namespace == 'five_day' %}on{% endif %}">5-Day Update</a>{% endif %}
       {% if "5-Day Update.Follow-up Register" in page_access_list %}<a onclick="show_under_developing()" class="{% if request.resolver_match.namespace == 'follow_up' %}on{% endif %}">Follow-up Register{% if prior_follow_up_count %}<span class="badge">{{ prior_follow_up_count }}</span>{% endif %}</a>{% endif %}
     </div>

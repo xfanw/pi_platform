@@ -229,7 +229,7 @@ def get_basic_info(request):
     context["portal_role_names"] = role_names
     context["portal_curr_role"] = curr_role
 
-    page_access_list = set(RoleAction.objects.filter(role=curr_role).values_list("access_page", flat=True))
+    page_access_list = set(RoleAction.objects.filter(role__in=role_names).values_list("access_page", flat=True))
     context["page_access_list"] = page_access_list
     context["page_access_group"] = set(page.split(".", 1)[0] for page in page_access_list)
 

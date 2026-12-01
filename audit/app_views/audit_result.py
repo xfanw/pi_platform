@@ -158,7 +158,7 @@ def audit_result_error(request, item_id):
     audit_correction = []  # Initialize a list to keep track of corrections
     if error_type in ["Wrong Part Number", "Wrong PN and Quantity"]:
         audit_record.corrected_part = corrected_part_number
-        audit_correction.append(f"PN: {audit_record.part_number_snapshot.normalize():f} &rarr; {corrected_part_number}")
+        audit_correction.append(f"PN: {audit_record.part_number_snapshot} &rarr; {corrected_part_number}")
     if error_type in ["Wrong Quantity", "Wrong PN and Quantity"]:
         audit_record.audit_quantity = int(corrected_count)
         audit_correction.append(f"Qty: {audit_record.count_quantity_snapshot.normalize():f} &rarr; {corrected_count}")

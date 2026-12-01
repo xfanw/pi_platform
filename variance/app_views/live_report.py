@@ -32,7 +32,6 @@ def variance_live_report(request):
         context["is_closed"] = True
         active_cycle = PICycle.objects.filter(plant=plant, status="CLOSED").order_by("-opened_at").first()
         if not active_cycle:
-            messages.error(request, "No active or closed cycle found for the plant.")
             return render(request, "variance/live_report.html", context)
 
     can_manage, msg = check_permission(curr_user, plant, PERMISSION, True)
@@ -128,7 +127,7 @@ def variance_live_report(request):
     rows = part_sap_matrix_context.get("rows", [])
 
     # Apply pagination using existing function
-    rows_ordered = sorted(rows, key=lambda x: x["part"].part_number)
+    rows_ordered = sorted(rows, key=lambda x: x["tk_abs_var"], reverse=True)
 
     pagination_context = get_paginated_obj(rows_ordered, request.GET.get("page_num", 1), request.GET.get("per_page_element", 30))
 

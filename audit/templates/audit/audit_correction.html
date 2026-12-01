@@ -46,8 +46,8 @@
     <td>{% if item.review_comment %}{{ item.review_comment|default:"-- --" }}{% else %}-- --{% endif %}</td>
     <td>
     <!-- important!!!!! change == to !=   -->
-      {% comment %} {% if item.status == 'Submitted' and may_manage %} {% endcomment %}
-      {% if item.status == 'Submitted' and may_manage and request.user.first_name != item.submitted_by.first_name %}
+      {% if item.status == 'Submitted' and may_manage %}
+      {% comment %} {% if item.status == 'Submitted' and may_manage and request.user.first_name != item.submitted_by.first_name %} {% endcomment %}
       <button class="btn btn-sm btn-primary" onclick="approve_audit_correction({{ item.id }})">Approve</button>
       <button class="btn btn-sm btn-danger" onclick="reject_audit_correction({{ item.id }})">Reject</button>
       {% elif item.status == 'Applied' %}<span class="chip corrected">APPLIED</span><small>{{ item.applied_by.username }} <br> {{ item.effective_at|date:"Y-m-d H:i" }}</small>

@@ -31,7 +31,6 @@ def variance_by_location(request):
         context["is_closed"] = True
         active_cycle = PICycle.objects.filter(plant=plant, status="CLOSED").order_by("-opened_at").first()
         if not active_cycle:
-            messages.error(request, "No active or closed cycle found for the plant.")
             return render(request, "variance/by_location.html", context)
     post_data = request.GET
     selected_department = post_data.get("department", "")
@@ -60,16 +59,24 @@ def variance_by_location(request):
                     default=(
                         1
                         - Case(
-                            When(net_variance__gte=0, book_value__gte=0, then=Case(
-                                When(net_variance__lte=F("book_value"), then=F("net_variance") / F("book_value")),
-                                default=F("book_value") / F("net_variance")
-                            )),
-                            When(net_variance__lt=0, book_value__lt=0, then=Case(
-                                When(net_variance__gte=F("book_value"), then=-F("net_variance") / (-F("book_value"))),
-                                default=(-F("book_value")) / (-F("net_variance"))
-                            )),
+                            When(
+                                net_variance__gte=0,
+                                book_value__gte=0,
+                                then=Case(
+                                    When(net_variance__lte=F("book_value"), then=F("net_variance") / F("book_value")),
+                                    default=F("book_value") / F("net_variance"),
+                                ),
+                            ),
+                            When(
+                                net_variance__lt=0,
+                                book_value__lt=0,
+                                then=Case(
+                                    When(net_variance__gte=F("book_value"), then=-F("net_variance") / (-F("book_value"))),
+                                    default=(-F("book_value")) / (-F("net_variance")),
+                                ),
+                            ),
                             When(net_variance__gte=0, book_value__lt=0, then=F("net_variance") / (-F("book_value"))),
-                            default=(-F("net_variance")) / F("book_value")
+                            default=(-F("net_variance")) / F("book_value"),
                         )
                     )
                     * 100,
@@ -81,16 +88,24 @@ def variance_by_location(request):
                     default=(
                         1
                         - Case(
-                            When(abs_variance__gte=0, book_value__gte=0, then=Case(
-                                When(abs_variance__lte=F("book_value"), then=F("abs_variance") / F("book_value")),
-                                default=F("book_value") / F("abs_variance")
-                            )),
-                            When(abs_variance__lt=0, book_value__lt=0, then=Case(
-                                When(abs_variance__gte=F("book_value"), then=-F("abs_variance") / (-F("book_value"))),
-                                default=(-F("book_value")) / (-F("abs_variance"))
-                            )),
+                            When(
+                                abs_variance__gte=0,
+                                book_value__gte=0,
+                                then=Case(
+                                    When(abs_variance__lte=F("book_value"), then=F("abs_variance") / F("book_value")),
+                                    default=F("book_value") / F("abs_variance"),
+                                ),
+                            ),
+                            When(
+                                abs_variance__lt=0,
+                                book_value__lt=0,
+                                then=Case(
+                                    When(abs_variance__gte=F("book_value"), then=-F("abs_variance") / (-F("book_value"))),
+                                    default=(-F("book_value")) / (-F("abs_variance")),
+                                ),
+                            ),
                             When(abs_variance__gte=0, book_value__lt=0, then=F("abs_variance") / (-F("book_value"))),
-                            default=(-F("abs_variance")) / F("book_value")
+                            default=(-F("abs_variance")) / F("book_value"),
                         )
                     )
                     * 100,

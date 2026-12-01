@@ -1,0 +1,78 @@
+{% extends "core/base.html" %}
+{% block title %}Capture History | PI Platform{% endblock %}
+{% block body %}
+<div class="page-head">
+  <div>
+    <h1>Capture History</h1>
+    <p class="page-sub">Freeze Count Results, Variance Detail and KPI summaries at a named point in time.</p>
+  </div>
+</div>
+
+{% if cycle_ref and can_manage %}
+{% if not is_closed %}
+<section class="card capture-create">
+  <div class="table-section-head">
+    <div><h2>Create Capture</h2><p class="mut">Official Captures always cover the complete Plant scope and become immutable evidence.</p></div>
+    <span class="cyclechip open">{{ cycle_ref.name }} · Open</span>
+  </div>
+  <form method="post" class="capture-form" action="{% url 'variance:capture_create' %}">
+    {% csrf_token %}
+    <div><label for="capture-name">Capture name</label><input id="capture-name" name="name" maxlength="160" required placeholder="e.g. Baseline - PI Day 3 PM"></div>
+    <div><label for="capture-type">Capture type</label>
+    <select id="capture-type" name="capture_type" required>
+    <option value="CHECKPOINT">Checkpoint - Anytime</option>
+    <option value="BASELINE"{% if "BASELINE" in one_time_generated %} disabled class="text-danger"{% endif %}>Baseline - Start of PI {% if "BASELINE" in one_time_generated %} (Already Created){% endif %}</option>
+    <option value="FIVE_DAY_FINAL"{% if "FIVE_DAY_FINAL" in one_time_generated %} disabled class="text-danger"{% endif %}>5-Day Final (= Close Final) {% if "FIVE_DAY_FINAL" in one_time_generated %} (Already Created){% endif %}</option>
+    </select></div>
+    <div class="capture-note"><label for="capture-note">Note (optional)</label><input id="capture-note" name="note" maxlength="500" placeholder="Purpose or review note"></div>
+    <button class="btn btn-sm btn-primary" type="submit">Create Frozen Capture</button>
+  </form>
+  <div class="capture-rule-grid">
+    <div><b>Checkpoint</b><span>May be created at any time during an open PI. Useful for comparison and monitoring.</span></div>
+    <div><b>Baseline / 5-Day Final</b><span>Neither Capture requires every P/N to have a Post / Not Post decision. The 5-Day Final is also the Close Final; unfinished update requests still block it, while undecided non-zero lines become Open Follow-up items when the PI closes.</span></div>
+    <div><b>Frozen content</b><span>Summary + complete Variance Detail + Count Results. It never follows later live changes.</span></div>
+  </div>
+</section>
+{% else %}
+<section class="card capture-create">
+<div class="table-section-head">The PI Cycle {{ cycle_ref.name }} is closed. You may view historical Captures below.<span class="cyclechip closed">{{ cycle_ref.name }} · Closed</span></div>
+</section>
+{% endif %}
+{% elif cycle_ref %}
+<div class="flash warn">You may view Captures, but creating a full-Plant Capture requires Plant Admin or CM access for the complete Plant.</div>
+{% else %}
+<div class="flash warn">There is no open PI Cycle. Historical Captures remain available below.</div>
+{% endif %}
+
+<section class="card">
+  <div class="table-section-head">
+    <div><h2>Frozen Captures</h2><p class="mut">{{ captures|length }} Capture(s) for {{ plant.code }}</p></div>
+  </div>
+  {% if captures %}
+  <div class="scroll">
+    <table class="capture-history-table">
+      <thead><tr><th>Capture</th><th>Type</th><th>PI Cycle</th><th>Variance Lines</th><th>Count Records</th><th>Captured</th><th>By</th><th>Actions</th></tr></thead>
+      <tbody>
+      {% for item in captures %}
+        <tr>
+          <td><b>{{ item.name }}</b>{% if item.note %}<div class="mut">{{ item.note }}</div>{% endif %}</td>
+          <td><span class="chip {% if item.capture_type == 'BASELINE' or item.capture_type == 'FIVE_DAY_FINAL' or item.capture_type == 'CLOSE_FINAL' %}capture-official{% endif %}">{{ item.get_capture_type_display }}</span></td>
+          <td>{{ item.cycle.name }}</td>
+          <td class="num">{{ item.variance_line_count }}</td>
+          <td class="num">{{ item.count_record_count }}</td>
+          <td>{{ item.captured_at|date:"Y-m-d H:i" }}</td>
+          <td>{{ item.captured_by.username }}</td>
+          <td class="capture-actions"><a class="btn small ghost" href="{% url 'captures:detail' item.capture_id %}">View</a><a class="btn small" href="{% url 'captures:excel' item.capture_id %}">Variance + Count Excel</a></td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  <form method="get" action="{% url 'captures:compare' %}" class="capture-compare-form">
+    <div><label for="compare-left">Earlier Capture</label><select id="compare-left" name="left" required><option value="">Select</option>{% for item in captures %}<option value="{{ item.capture_id }}">{{ item.cycle.name }} · {{ item.name }}</option>{% endfor %}</select></div>
+    <div><label for="compare-right">Later Capture</label><select id="compare-right" name="right" required><option value="">Select</option>{% for item in captures %}<option value="{{ item.capture_id }}">{{ item.cycle.name }} · {{ item.name }}</option>{% endfor %}</select></div>
+    <button type="submit">Compare Captures</button>
+  </form>
+  {% else %}<p class="mut">No Capture has been created for this Plant.</p>{% endif %}
+</section>
+{% endblock %}

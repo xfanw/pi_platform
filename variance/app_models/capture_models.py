@@ -1,5 +1,3 @@
-import uuid
-
 from django.contrib.auth.models import User
 from django.core.exceptions import ValidationError
 from django.db import models
@@ -11,18 +9,11 @@ from cycles.models import PICycle, PartMaster
 from site_setting.models import SAPLocation
 from variance.app_models.vairiance_models import CycleVariance
 
-# class CaptureType(models.TextChoices):
-#     CHECKPOINT = "CHECKPOINT", "Checkpoint - Any time"
-#     BASELINE = "BASELINE", "Baseline - PI day"
-#     FIVE_DAY_FINAL = "FIVE_DAY_FINAL", "5-Day Final"
-#     CLOSE_FINAL = "CLOSE_FINAL", "PI Close Final"
-
 
 class PICapture(models.Model):
-    capture_id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     cycle = models.ForeignKey(PICycle, on_delete=models.CASCADE, related_name="captures")
     name = models.CharField(max_length=160)
-    capture_type = models.CharField(max_length=24)  # "CHECKPOINT", "BASELINE", "FIVE_DAY_FINAL", "CLOSE_FINAL"
+    capture_type = models.CharField(max_length=24)  # "CHECKPOINT", "BASELINE", "FIVE_DAY_FINAL"
     note = models.CharField(max_length=500, blank=True)
     captured_at = models.DateTimeField(auto_now_add=True)
     captured_by = models.ForeignKey(User, on_delete=models.CASCADE, related_name="pi_captures_created")
@@ -59,11 +50,6 @@ class PICapture(models.Model):
                 fields=["cycle"],
                 condition=Q(capture_type="FIVE_DAY_FINAL"),
                 name="uq_capture_cycle_5day_final",
-            ),
-            models.UniqueConstraint(
-                fields=["cycle"],
-                condition=Q(capture_type="CLOSE_FINAL"),
-                name="uq_capture_cycle_close_final",
             ),
         ]
         indexes = [models.Index(fields=["cycle", "captured_at"], name="capture_cycle_time_idx")]

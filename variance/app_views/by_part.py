@@ -28,7 +28,6 @@ def variance_by_part(request):
         context["is_closed"] = True
         active_cycle = PICycle.objects.filter(plant=plant, status="CLOSED").order_by("-opened_at").first()
         if not active_cycle:
-            messages.error(request, "No active or closed cycle found for the plant.")
             return render(request, "variance/by_part.html", context)
 
     can_manage, msg = check_permission(curr_user, plant, PERMISSION, True)
@@ -93,9 +92,7 @@ def add_comment(request):
         active_cycle = PICycle.objects.filter(plant=plant, status="CLOSED").order_by("-opened_at").first()
         if not active_cycle:
             messages.error(request, "No active or closed cycle found for the plant.")
-            return redirect(
-                f"/variance/variance_by_part?part_number={variance.part.part_number}&sap_code={variance.sap_code}"
-            )
+            return redirect(f"/variance/variance_by_part?part_number={variance.part.part_number}&sap_code={variance.sap_code}")
 
     if not variance:
         messages.error(request, "Variance not found.")
@@ -143,11 +140,11 @@ def add_decision(request):
     if not decision:
         messages.error(request, "Decision cannot be empty.")
         return redirect(f"/variance/variance_by_part?part_number={variance.part.part_number}&sap_code={variance.sap_code}")
-    
+
     # Update the CycleVariance status
     variance.status = decision
     variance.save()
-    
+
     # Create or update the VarianceResolution and sync status
     resolution, created = VarianceResolution.objects.update_or_create(
         variance=variance,
@@ -157,13 +154,13 @@ def add_decision(request):
             "reason": reason,
             "decided_at": curr_time,
             "decided_by": curr_user,
-        }
+        },
     )
-    
+
     # Ensure both records have consistent status
     if variance.status != resolution.status:
         variance.status = resolution.status
         variance.save()
-    
+
     messages.success(request, "Decision added successfully.")
     return redirect(f"/variance/variance_by_part?part_number={variance.part.part_number}&sap_code={variance.sap_code}")

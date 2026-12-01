@@ -5,7 +5,7 @@ from count.models import CountRecord
 from cycles.app_models.cycle_models import CycleSAPLocation
 from site_setting.system_setting.sys_settings import SysSet
 
-PERMISSION = "Count.Count Result"
+PERMISSION = "Count.Count Results"
 
 
 @login_required
@@ -72,7 +72,9 @@ def count_result(request):
     context["sap_locations"] = sap_locations
 
     # Bottom Display with Pagination
-    count_records_ordered = count_records.order_by("-id").select_related("part", "sap_location", "physical_location", "sub_location", "entered_by")
+    count_records_ordered = count_records.order_by("-id").select_related(
+        "part", "sap_location", "physical_location", "sub_location", "entered_by"
+    )
     updated_context = get_paginated_obj(count_records_ordered, request.GET.get("page_num", 1), request.GET.get("per_page_element", 30))
     context["count_record_row_count"] = count_records_ordered.count()
     context.update(updated_context)

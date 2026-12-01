@@ -27,7 +27,6 @@ def post_batches_view(request):
         context["is_closed"] = True
         active_cycle = PICycle.objects.filter(plant=plant, status="CLOSED").order_by("-opened_at").first()
         if not active_cycle:
-            messages.error(request, "No active or closed cycle found for the plant.")
             return redirect("core:home")
 
     can_manage, msg = check_permission(curr_user, plant, PERMISSION, True)
