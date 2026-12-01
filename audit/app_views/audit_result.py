@@ -45,11 +45,7 @@ def audit_result(request, plan_id):
     context["completed_rate"] = (context["completed_count"]) / context["total_count"] * 100 if context["total_count"] > 0 else 0
     context["correct_count"] = counts["correct"]
     context["error_count"] = counts["error"]
-    context["audit_accuracy"] = (
-        context["correct_count"] / context["completed_count"] * 100
-        if context["completed_count"] > 0
-        else 0
-    )
+    context["audit_accuracy"] = context["correct_count"] / context["completed_count"] * 100 if context["completed_count"] > 0 else 0
 
     page = request.GET.get("page", "1")
     auditor_number = request.GET.get("auditor_number", "1")
@@ -80,8 +76,7 @@ def audit_result(request, plan_id):
 
     context["audit_records"] = audit_set
     page_set = (
-        selected_records
-        .values("page_number", "auditor_number")
+        selected_records.values("page_number", "auditor_number")
         .annotate(
             complete=Count("id", filter=~Q(result_status="Pending")),
             total=Count("id"),
