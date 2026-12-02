@@ -1,11 +1,11 @@
 from django.urls import path
 from variance.app_views.capture import capture_compare, capture_detail, capture_download, capture_view, capture_create
+from variance.app_views.by_sap_location import variance_by_sap_location
 
 from variance.app_views.post_batches import post_batches_view, post_batch_detail, post_batch_confirm
 from variance.app_views.live_report import post_batch_create, variance_export
 from variance.app_views.by_part import add_comment, add_decision, variance_by_part
 from variance.app_views.live_report import get_comment
-from variance.app_views.by_location import variance_by_location
 from variance.app_views.live_report import variance_live_report
 
 app_name = "variance"
@@ -17,7 +17,8 @@ urlpatterns = [
 ]
 
 urlpatterns += [
-    path("variance_by_location", variance_by_location, name="variance_by_location"),
+    # path("variance_by_location", variance_by_location, name="variance_by_location"),  # removed 12.01 see comments in by_location.py
+    path("variance_by_sap_location", variance_by_sap_location, name="variance_by_sap_location"),
 ]
 
 urlpatterns += [
