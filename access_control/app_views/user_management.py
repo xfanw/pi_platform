@@ -21,9 +21,8 @@ from access_control.app_functions import (
     can_manage_target,
 )
 from access_control.forms import PasswordResetForm, UserCreateForm, UserProfileForm
-from access_control.models import RoleAssignment
+from access_control.models import RoleAssignment, RoleGroup
 from site_setting.models import Plant, SAPLocation
-from site_setting.system_setting.sys_settings import SysSet
 
 PERMISSION = "Admin.User Management"
 
@@ -131,8 +130,7 @@ def user_detail(request, user_id):
     plant_list = manageable_plants(curr_user)
     context["plant_list"] = plant_list
 
-    role_list = SysSet().get_val("BUSINESS_ROLE")
-    context["role_list"] = role_list
+    context["role_list"] = list(RoleGroup.objects.values_list("group_name", flat=True).order_by("group_order"))
 
     if not is_global_manager(curr_user):
         context["role_list"].remove("Global Admin")
