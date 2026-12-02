@@ -8,8 +8,8 @@
     <p class="page-sub"><a href="{% url 'audit:audit_plan_detail' plan.id %}">{{ plan.name }}</a> · {{ plan.department.name }}</p>
   </div>
   <div class="frow">
-    <a class="btn btn-outline-success" onclick="show_under_developing()">Audit Sheet Excel</a>
-    <a class="btn btn-primary" onclick="show_under_developing()">Audit Accuracy</a>
+    <button class="btn btn-sm btn-outline-success" onclick="downloadFromBackend('{% url 'audit:audit_workbook' plan.id %}')">Audit Sheet Excel</button>
+    <a class="btn btn-sm btn-primary" href="{% url 'audit:audit_accuracy' %}">Audit Accuracy</a>
     {% comment %} <a class="btn ghost" href="{% url 'audit:audit-workbook' plan.plan_id %}">Audit Sheet Excel</a>
     <a class="btn ghost" href="{% url 'audit:audit-accuracy' %}">Audit Accuracy</a> {% endcomment %}
   </div>

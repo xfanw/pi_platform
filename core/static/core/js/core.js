@@ -274,6 +274,14 @@ async function downloadFromBackend(url) {
     show_loader(true);
     try {
         const response = await fetch(url);
+        const contentType = response.headers.get("Content-Type") || "";
+        if (/^application\/(?:[\w.-]+\+)?json(?:\s*;|$)/i.test(contentType)) {
+            const result = await response.clone().json();
+            if (result.status === "error") {
+                show_top_right_error(result.msg || `Download failed (${response.status})`);
+                return;
+            }
+        }
         if (!response.ok) {
             throw new Error(`Download failed (${response.status})`);
         }

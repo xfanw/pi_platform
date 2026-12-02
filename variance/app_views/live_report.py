@@ -335,13 +335,11 @@ def variance_export(request):
     context = get_basic_info(request)
     plant = context["plant_ref"]
     if not plant:
-        messages.error(request, "No Plant is available in your approved scope.")
-        return redirect("core:home")
+        return json_error("No Plant is available in your approved scope.")
 
     can_act, msg = check_permission(curr_user, plant, PERMISSION)
     if not can_act:
-        messages.error(request, mark_safe(f"You do NOT have permission to create post batches. {msg}"))
-        return redirect("core:home")
+        return json_error(f"You do NOT have permission to create post batches. {msg}")
 
     active_cycle = context["cycle_ref"]
     if not active_cycle:

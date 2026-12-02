@@ -245,19 +245,15 @@ def capture_download(request, capture_id):
     context = get_basic_info(request)
     plant = context["plant_ref"]
     if not plant:
-        messages.error(request, "No Plant is available in your approved scope.")
-        return redirect("core:home")
+        return json_error("No Plant is available in your approved scope.")
 
     can_act, msg = check_permission(curr_user, plant, PERMISSION)
     if not can_act:
-        messages.error(request, mark_safe(f"You do NOT have permission to view capture history. {msg}"))
-        return redirect("core:home")
+        return json_error(f"You do NOT have permission to view capture history. {msg}")
 
     capture = PICapture.objects.filter(pk=capture_id, cycle__plant=plant).select_related("cycle__plant", "captured_by").first()
     if not capture:
-        messages.error(request, "Capture record not found.")
-        return redirect("variance:capture_view")
-
+        return json_error("Capture record not found.")
     return http_excel(capture_export_excel_bytes(capture), f"{plant.code}_Capture_{capture.name}_{capture.capture_type}")
 
 

@@ -1,3 +1,4 @@
+from audit.app_functions.audit_sheet import build_audit_workbook
 from audit.app_functions.planning import generate_audit_records, init_candidates, regenerate_candidates
 from audit.models import AuditPlan, AuditRecord
 from core._imports_for_views import *
@@ -225,3 +226,31 @@ def audit_plan_finalize(request, plan_id):
     audit_plan.save()
     AuditRecord.objects.bulk_update(record_set, ["page_number", "auditor_number"])
     return redirect("audit:audit_plan_detail", plan_id=plan_id)
+
+
+@login_required
+def audit_workbook(request, plan_id):
+    curr_user = request.user
+    curr_time = datetime.now().astimezone()
+    context = get_basic_info(request)
+    plant = context["plant_ref"]
+    if not plant:
+        messages.error(request, "No Plant is available in your approved scope.")
+        return redirect("core:home")
+
+    can_act, msg = check_permission(curr_user, plant, PERMISSION)
+    if not can_act:
+        messages.error(request, mark_safe(f"You do NOT have permission to manage audit plans. {msg}"))
+        return redirect("core:home")
+
+    audit_plan = AuditPlan.objects.filter(id=plan_id).first()
+    if not audit_plan:
+        messages.error(request, "Audit Plan not found.")
+        return redirect("audit:audit_planning")
+
+    if audit_plan.status == "Draft":
+        messages.error(request, "Finalize the Audit Plan before exporting.")
+        return redirect("audit:audit_plan_detail", plan_id=plan_id)
+
+    excel_file = build_audit_workbook(audit_plan)
+    return http_excel(excel_file, f"{plant.code}_Audit_Sheet_{audit_plan.name}")
