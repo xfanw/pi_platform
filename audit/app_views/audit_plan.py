@@ -235,22 +235,18 @@ def audit_workbook(request, plan_id):
     context = get_basic_info(request)
     plant = context["plant_ref"]
     if not plant:
-        messages.error(request, "No Plant is available in your approved scope.")
-        return redirect("core:home")
+        return json_error("No Plant is available in your approved scope.")
 
     can_act, msg = check_permission(curr_user, plant, PERMISSION)
     if not can_act:
-        messages.error(request, mark_safe(f"You do NOT have permission to manage audit plans. {msg}"))
-        return redirect("core:home")
+        return json_error(f"You do NOT have permission to manage audit plans. {msg}")
 
     audit_plan = AuditPlan.objects.filter(id=plan_id).first()
     if not audit_plan:
-        messages.error(request, "Audit Plan not found.")
-        return redirect("audit:audit_planning")
+        return json_error("Audit Plan not found.")
 
     if audit_plan.status == "Draft":
-        messages.error(request, "Finalize the Audit Plan before exporting.")
-        return redirect("audit:audit_plan_detail", plan_id=plan_id)
+        return json_error("Finalize the Audit Plan before exporting.")
 
     excel_file = build_audit_workbook(audit_plan)
     return http_excel(excel_file, f"{plant.code}_Audit_Sheet_{audit_plan.name}")

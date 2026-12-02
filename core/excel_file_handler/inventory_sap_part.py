@@ -16,7 +16,7 @@ from core.excel_file_handler._excel_helper_function import text_val
 MAX_REPORTED_ERRORS = 10
 
 
-def sap_part_excel_bytes(plant):
+def create_sap_part_workbook():
     workbook = Workbook()
     sheet = workbook.active
     sheet.title = "SAP Inventory"
@@ -32,6 +32,11 @@ def sap_part_excel_bytes(plant):
     sheet.freeze_panes = "A2"
     sheet.auto_filter.ref = f"A1:C{sheet.max_row}"
 
+    return workbook
+
+
+def sap_part_excel_bytes(plant):
+    workbook = create_sap_part_workbook()
     output = BytesIO()
     workbook.save(output)
     workbook.close()

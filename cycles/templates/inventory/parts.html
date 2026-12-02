@@ -52,7 +52,7 @@
 </section>
 
 <section class="card">
-  <div class="table-section-head"><h2>Part master</h2><span class="record-count">{{ part_range_row_count }} row{{ part_range_row_count|pluralize }}</span></div>
+  <div class="table-section-head"><h2>Part master</h2><span class="record-count">{{ part_range_row_count }} row{{ part_range_row_count|pluralize }}</span>{% if may_change %}<a class="btn btn-sm btn-outline-success" href="{% url 'cycles:part_export' %}">Export PN List</a>{% endif %}</div>
   <div class="scroll"><table class="book-table">
     <thead><tr><th>P/N</th><th>Description</th><th>BU</th><th class="num">MAP$</th><th>Updated</th>{% if may_change %}<th></th>{% endif %}</tr></thead>
     <tbody>{% for item in current_page_obj.object_list %}
@@ -67,7 +67,7 @@
           <td><input class="cell-wide" form="part-edit-{{ item.pk }}" id='description_{{ item.pk }}' name="description" value="{{ item.description }}" maxlength="500" disabled></td>
           <td><input class="cell-bu" form="part-edit-{{ item.pk }}" id='business_unit_{{item.pk }}' name="business_unit" value="{{ item.business_unit }}" maxlength="80" disabled></td>
           <td class="num"><input class="cell-num" form="part-edit-{{ item.pk }}" id='price_{{item.pk }}' name="price" type="number" min="0" step="0.01" value="{{ item.price|floatformat:2 }}" required disabled></td>
-          <td class="mut">{{ item.updated_at|date:"Y-m-d H:i" }}</td>
+          <td class="mut">{{ item.updated_by }}<br>{{ item.updated_at|date:"Y-m-d H:i" }}</td>
           <td>
         <button class='btn btn-sm btn-primary' id='edit_button_{{ item.pk }}' type="button" onclick="edit_part({{ item.pk }})">Edit</button>
           <button class="btn btn-sm btn-success" id='save_button_{{ item.pk }}' form="part-edit-{{ item.pk }}" type="submit" style="display:none;">Save</button>

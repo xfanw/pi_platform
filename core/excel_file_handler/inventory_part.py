@@ -12,7 +12,7 @@ from core.constants import MAX_FILE_BYTES, PART_HEADERS
 from core.excel_file_handler._excel_helper_function import text_val
 
 
-def part_excel_bytes(plant):
+def create_part_workbook():
     workbook = Workbook()
     sheet = workbook.active
     sheet.title = "PN List"
@@ -29,8 +29,11 @@ def part_excel_bytes(plant):
     sheet.freeze_panes = "A2"
     sheet.auto_filter.ref = f"A1:D{sheet.max_row}"
 
-    workbook.active = 0
+    return workbook
 
+
+def part_excel_bytes(plant):
+    workbook = create_part_workbook()
     output = BytesIO()
     workbook.save(output)
     workbook.close()

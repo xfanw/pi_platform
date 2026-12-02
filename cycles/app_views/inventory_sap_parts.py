@@ -6,6 +6,7 @@ from core._imports_for_views import *
 from core.app_functions import get_paginated_obj
 from core.context_processors import get_basic_info
 from core.excel_file_handler.inventory_sap_part import sap_part_batch_upload, sap_part_batch_validate, sap_part_excel_bytes
+from cycles.app_functions.excel_export import build_sap_part_export_workbook
 from cycles.app_models.cycle_models import CycleSAPLocation
 from cycles.models import BookInventoryLine, PartMaster, TempSAPPartDetail, TempSAPPartMain
 from variance.app_functions.variance import replace_variance_sap, update_variance_sap
@@ -354,3 +355,29 @@ def sap_part_batch_confirm(request, batch_id):
         return redirect("cycles:sap_part_batch", batch_id=batch_ref.id)
     messages.success(request, f"{batch_ref.imported_count} SAP inventory lines imported.")
     return redirect("cycles:sap_part_batch", batch_id=batch_ref.id)
+
+
+@login_required
+def sap_part_export(request):
+    curr_user = request.user
+    context = get_basic_info(request)
+    plant = context["plant_ref"]
+    if not plant:
+        messages.error(request, "No Plant is available in your approved scope.")
+        return redirect("core:home")
+
+    active_cycle_ref = context["cycle_ref"]
+    if not active_cycle_ref:
+        messages.error(request, "No active cycle is available.")
+        return redirect("core:home")
+
+    can_act, msg = check_permission(curr_user, plant, PERMISSION, True)
+    if not can_act:
+        messages.error(request, mark_safe(f"You do NOT have permission to export SAP inventory. {msg}"))
+        return redirect("cycles:sap_part_setup")
+
+    line_set = BookInventoryLine.objects.filter(cycle=active_cycle_ref, sap_location__plant=plant).order_by(
+        "part__part_number", "sap_location__code"
+    )
+    excel_file = build_sap_part_export_workbook(line_set)
+    return http_excel(excel_file, f"{plant.code}_SAP_Inventory_{active_cycle_ref.name}")

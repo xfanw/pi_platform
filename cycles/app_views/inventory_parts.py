@@ -2,6 +2,7 @@ from core._imports_for_views import *
 from core.app_functions import get_paginated_obj
 from core.context_processors import get_basic_info
 from core.excel_file_handler.inventory_part import part_batch_upload, part_batch_validate, part_excel_bytes
+from cycles.app_functions.excel_export import build_part_export_workbook
 from cycles.app_models.inventory_models import TempPartDetail, TempPartMain
 from cycles.models import PartMaster
 
@@ -44,7 +45,7 @@ def part_setup(request):
         )
 
     context["search"] = search
-    
+
     # Bottom Display
     part_range_rows = part_range_set.order_by("-id")
     updated_context = get_paginated_obj(part_range_rows, request.GET.get("page_num", 1), request.GET.get("per_page_element", 30))
@@ -327,3 +328,28 @@ def part_batch_confirm(request, batch_id):
     batch_ref.updated_at = curr_time
     batch_ref.save()
     return redirect("cycles:part_batch", batch_id=batch_ref.id)
+
+
+@login_required
+def part_export(request):
+    curr_user = request.user
+    context = get_basic_info(request)
+    plant = context["plant_ref"]
+    if not plant:
+        messages.error(request, "No Plant is available in your approved scope.")
+        return redirect("core:home")
+
+    active_cycle_ref = context["cycle_ref"]
+    if not active_cycle_ref:
+        messages.error(request, "No active cycle is available.")
+        return redirect("core:home")
+
+    can_act, msg = check_permission(curr_user, plant, PERMISSION, True)
+    if not can_act:
+        messages.error(request, mark_safe(f"You do NOT have permission to create part lists. {msg}"))
+        return redirect("cycles:part_setup")
+
+    #
+    part_set = PartMaster.objects.filter(cycle=active_cycle_ref).order_by("id")
+    excel_file = build_part_export_workbook(part_set)
+    return http_excel(excel_file, f"{plant.code}_Part_List_{active_cycle_ref.name}")

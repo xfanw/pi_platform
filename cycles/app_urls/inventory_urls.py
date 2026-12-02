@@ -8,6 +8,7 @@ from cycles.app_views.inventory_parts import (
     part_file_upload,
     part_batch,
     part_batch_confirm,
+    part_export,
 )
 
 from cycles.app_views.inventory_sap_parts import (
@@ -18,6 +19,7 @@ from cycles.app_views.inventory_sap_parts import (
     sap_part_file_upload,
     sap_part_batch,
     sap_part_batch_confirm,
+    sap_part_export,
 )
 from cycles.app_views.inventory_ex_parts import (
     ex_part_setup,
@@ -34,6 +36,7 @@ urlpatterns = [
     path("part_setup", part_setup, name="part_setup"),
     path("part_create", part_create, name="part_create"),
     path("part_update/<int:part_id>", part_update, name="part_update"),
+    path("part_export", part_export, name="part_export"),
 ]
 
 # Part Master Batch
@@ -49,6 +52,7 @@ urlpatterns += [
     path("sap_part_setup", sap_part_setup, name="sap_part_setup"),
     path("sap_part_create", sap_part_create, name="sap_part_create"),
     path("sap_part_update/<int:line_id>", sap_part_update, name="sap_part_update"),
+    path("sap_part_export", sap_part_export, name="sap_part_export"),
 ]
 
 # SAP Parts Batch
