@@ -8,12 +8,6 @@ from cycles.models import PartMaster, PICycle, CycleTagRange
 from site_setting.models import PhysicalLocation, SAPLocation, SubLocation
 from django.contrib.auth.models import User
 
-# class CorrectionStatus(models.TextChoices):
-#     SUBMITTED = "SUBMITTED", "Submitted"
-#     APPROVED = "APPROVED", "Approved"
-#     APPLIED = "APPLIED", "Applied"
-#     REJECTED = "REJECTED", "Rejected"
-
 
 class CountLoadBatch(TimeStampedModel):
     cycle = models.ForeignKey(PICycle, on_delete=models.CASCADE, related_name="count_batches")

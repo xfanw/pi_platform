@@ -183,21 +183,103 @@ def update_variance_count(count_ref):
             )["total_quantity"]
             or 0
         )
-        var_ref.count_quantity = count_sum
-        var_qty = count_sum - (var_ref.sap_quantity or 0)
-        var_ref.variance_quantity = var_qty
-        if sap_location and sap_location.inventory_type == "CONSIGNED":
-            var_ref.variance_value = 0
-        else:
-            var_ref.variance_value = var_qty * var_ref.map_price
-
-        if var_qty == 0:
-            var_ref.status = "Settled"
-        else:
-            var_ref.status = "Needs Review"
+        _set_variance_count(var_ref, count_sum, sap_location.inventory_type if sap_location else None)
         var_ref.save()
     else:
         create_variance(None, count_ref)
+
+
+def _set_variance_count(variance, quantity, inventory_type):
+    variance.count_quantity = quantity
+    variance.variance_quantity = quantity - (variance.sap_quantity or 0)
+    variance.variance_value = 0 if inventory_type == "CONSIGNED" else variance.variance_quantity * variance.map_price
+    variance.status = "Settled" if variance.variance_quantity == 0 else "Needs Review"
+
+
+def update_variance_counts(count_records, cycle, plant):
+    """Update variances for a newly imported batch inside the caller's transaction."""
+    groups = {}
+    for record in count_records:
+        key = (record.part_id, record.sap_location_id)
+        if key in groups:
+            first_record, record_count = groups[key]
+            groups[key] = (first_record, record_count + 1)
+        else:
+            groups[key] = (record, 1)
+    if not groups:
+        return
+
+    part_ids = {key[0] for key in groups}
+    location_ids = {key[1] for key in groups}
+    sap_codes = {record.sap_location.code for record, _ in groups.values()}
+    totals = {
+        (row["part_id"], row["sap_location_id"]): row["total_quantity"]
+        for row in CountRecord.objects.filter(cycle=cycle, part_id__in=part_ids, sap_location_id__in=location_ids)
+        .order_by()
+        .values("part_id", "sap_location_id")
+        .annotate(total_quantity=Sum("quantity"))
+    }
+    existing = {}
+    for variance in (
+        CycleVariance.objects.select_for_update()
+        .filter(cycle=cycle, plant=plant, part_id__in=part_ids, sap_code__in=sap_codes)
+        .order_by("pk")
+    ):
+        existing.setdefault((variance.part_id, variance.sap_code), variance)
+
+    missing = {
+        key: group for key, group in groups.items()
+        if (key[0], group[0].sap_location.code) not in existing
+    }
+    book_quantities = {}
+    if missing:
+        for book in (
+            BookInventoryLine.objects.filter(
+                cycle=cycle,
+                part_id__in={key[0] for key in missing},
+                sap_location_id__in={key[1] for key in missing},
+            )
+            .order_by("pk")
+            .values("part_id", "sap_location_id", "quantity")
+        ):
+            book_quantities.setdefault((book["part_id"], book["sap_location_id"]), book["quantity"])
+
+    created = []
+    updated = []
+    for key, (record, record_count) in groups.items():
+        location = record.sap_location
+        variance = existing.get((record.part_id, location.code))
+        if variance is not None:
+            _set_variance_count(variance, totals[key], location.inventory_type)
+            updated.append(variance)
+            continue
+
+        book_quantity = book_quantities.get(key, 0)
+        variance_quantity = record.quantity - book_quantity
+        variance = CycleVariance(
+            plant=plant,
+            cycle=cycle,
+            part=record.part,
+            sap_location=location,
+            sap_code=location.code,
+            sap_department=location.department,
+            sap_inventory_type=location.inventory_type or "",
+            sap_quantity=book_quantity,
+            count_quantity=record.quantity,
+            variance_quantity=variance_quantity,
+            variance_value=variance_quantity * record.part.price,
+            map_price=record.part.price,
+        )
+        if record_count > 1:
+            _set_variance_count(variance, totals[key], location.inventory_type)
+        created.append(variance)
+
+    if updated:
+        CycleVariance.objects.bulk_update(
+            updated, ["count_quantity", "variance_quantity", "variance_value", "status"], batch_size=500
+        )
+    if created:
+        CycleVariance.objects.bulk_create(created, batch_size=500)
 
 
 def delete_variance_count(count_ref):
@@ -212,14 +294,42 @@ def delete_variance_count(count_ref):
     ).first()
 
     if var_ref:
-        var_ref.count_quantity -= count_ref.quantity
-        var_ref.variance_quantity -= count_ref.quantity
-        if sap_location and sap_location.inventory_type == "CONSIGNED":
-            var_ref.variance_value = 0
-        else:
-            var_ref.variance_value = var_ref.variance_quantity * var_ref.map_price
-        if var_ref.variance_quantity == 0:
-            var_ref.status = "Settled"
-        else:
-            var_ref.status = "Needs Review"
+        _subtract_variance_count(var_ref, count_ref.quantity, sap_location.inventory_type if sap_location else None)
         var_ref.save()
+
+
+def _subtract_variance_count(variance, quantity, inventory_type):
+    variance.count_quantity -= quantity
+    variance.variance_quantity -= quantity
+    variance.variance_value = 0 if inventory_type == "CONSIGNED" else variance.variance_quantity * variance.map_price
+    variance.status = "Settled" if variance.variance_quantity == 0 else "Needs Review"
+
+
+def delete_variance_counts(count_records, cycle, plant):
+    """Apply grouped count removals inside the caller's transaction."""
+    groups = list(
+        count_records.order_by()
+        .values("part_id", "sap_location__code", "sap_location__inventory_type")
+        .annotate(total_quantity=Sum("quantity"))
+    )
+    if not groups:
+        return
+
+    adjustments = {(group["part_id"], group["sap_location__code"]): group for group in groups}
+    part_ids = {key[0] for key in adjustments}
+    sap_codes = {key[1] for key in adjustments}
+    variances = (
+        CycleVariance.objects.select_for_update()
+        .filter(cycle=cycle, plant=plant, part_id__in=part_ids, sap_code__in=sap_codes)
+        .order_by("pk")
+    )
+    updated = []
+    for variance in variances:
+        group = adjustments.pop((variance.part_id, variance.sap_code), None)
+        if group is not None:
+            _subtract_variance_count(variance, group["total_quantity"], group["sap_location__inventory_type"])
+            updated.append(variance)
+    if updated:
+        CycleVariance.objects.bulk_update(
+            updated, ["count_quantity", "variance_quantity", "variance_value", "status"], batch_size=500
+        )

@@ -1,11 +1,20 @@
-from django.db import transaction
+from django.db import DatabaseError, transaction
+from django.db.models import Exists, OuterRef
 from django.utils import timezone
 
+from access_control.app_functions import is_global_manager, is_plant_manager, my_sap_loc
+from audit.models import AuditCorrection, AuditRecord
 from core._imports_for_views import *
 from core.context_processors import get_basic_info
 from core.excel_file_handler.count_batch import count_batch_upload, count_batch_validate, count_excel_bytes
 from count.models import CountIntakeException, CountRecord, CycleTagDetail, TempCountLoadDetail, CountLoadBatch
-from variance.app_functions.variance import delete_variance_count, update_variance_count
+from cycles.app_models.cycle_models import CycleSAPLocation, CycleSubLocation
+from cycles.app_models.cycle_models import CyclePhysicalLocation
+from cycles.app_models.cycle_tag_models import CycleTagRange
+from variance.app_functions.variance import (
+    delete_variance_counts,
+    update_variance_counts,
+)
 
 PERMISSION = "Count.Count Result Upload"
 
@@ -142,13 +151,112 @@ def count_batch(request, batch_id):
     else:  # "all"
         rows = all_rows
 
+    search = request.GET.get("search", "").strip()
+    if search:
+        rows = rows.filter(
+            Q(raw_part_number__icontains=search)
+            | Q(part__part_number__icontains=search)
+            | Q(part__description__icontains=search)
+            | Q(sap_location__code__icontains=search)
+            | Q(physical_location__name__icontains=search)
+            | Q(sub_location__name__icontains=search)
+            | Q(tag_number__icontains=search)
+            | Q(counter_name__icontains=search)
+        )
+    # Bottom Display
+    location_rows = rows.select_related("part", "sap_location", "physical_location", "sub_location").order_by("id")
+    updated_context = get_paginated_obj(location_rows, request.GET.get("page_num", 1), request.GET.get("per_page_element", 30))
+    context["location_row_count"] = location_rows.count()
+    context.update(updated_context)
+    if batch_ref.status == "Imported" and context["cycle_ref"] and batch_ref.cycle_id == context["cycle_ref"].id:
+        page = context["current_page_obj"]
+        page.object_list = list(page.object_list)
+        row_ids = [str(row.id) for row in page.object_list if row.part_id]
+        records = (
+            CountRecord.objects.filter(batch=batch_ref, cycle=batch_ref.cycle, source=batch_ref.source, source_record_key__in=row_ids)
+            .select_related("part", "sap_location", "physical_location", "sub_location")
+            .annotate(
+                has_audits=Exists(AuditRecord.objects.filter(source_count_record_id=OuterRef("pk")))
+                | Exists(AuditCorrection.objects.filter(count_record_id=OuterRef("pk")))
+            )
+        )
+        records_by_row = {record.source_record_key: record for record in records if not record.has_audits}
+        sap_codes = None
+        if not is_global_manager(curr_user) and not is_plant_manager(curr_user, plant):
+            sap_codes = my_sap_loc(curr_user, plant)
+        for row in page.object_list:
+            record = records_by_row.get(str(row.id))
+            if record and (sap_codes is None or record.sap_location.code in sap_codes):
+                row.imported_record = record
     context["batch"] = batch_ref
-    context["rows"] = rows
     context["filter_type"] = filter_type
+    context["search"] = search
     context["total_count"] = all_rows.count()
     context["ready_count"] = all_rows.filter(is_valid=True).count()
     context["error_count"] = error_count
     return render(request, "count/batch_detail.html", context)
+
+
+@login_required
+def count_batch_edit_imported(request, item_id):
+    curr_user = request.user
+    context = get_basic_info(request)
+    plant = context["plant_ref"]
+    if not plant:
+        messages.error(request, "No Plant is available in your approved scope.")
+        return redirect("core:home")
+
+    can_act, msg = check_permission(curr_user, plant, PERMISSION, True)
+    if not can_act:
+        messages.error(request, mark_safe(f"You do NOT have permission to view counter roster. {msg}"))
+        return redirect("count:count_upload")
+
+    active_cycle_ref = context["cycle_ref"]
+    if not active_cycle_ref:
+        messages.error(request, "No active cycle is available.")
+        return redirect("count:count_upload")
+
+    upload_record = TempCountLoadDetail.objects.filter(pk=item_id).first()
+    if not upload_record:
+        messages.error(request, "The uploaded record was not found.")
+        return redirect("count:count_upload")
+
+    count_record = CountRecord.objects.filter(batch=upload_record.batch, source_record_key=item_id).first()
+    if not count_record:
+        messages.error(request, "The corresponding count record was not found.")
+        return redirect("count:count_batch", batch_id=upload_record.batch.id)
+    post_data = request.GET
+    print(post_data)
+    sap_location = post_data.get("sap_location", "")
+    quantity = post_data.get("quantity", "")
+    sub_location = post_data.get("sub_location", "")
+    tag_number = post_data.get("tag_number", "")
+    physical_location = post_data.get("physical_location", "")
+    if not sap_location or not quantity:
+        messages.error(request, "SAP location and quantity are required.")
+        return redirect("count:count_batch", batch_id=upload_record.batch.id)
+    sap_ref = CycleSAPLocation.objects.filter(plan=plant, cycle=active_cycle_ref, sap_location__code=sap_location).first()
+    if not sap_ref:
+        messages.error(request, f"SAP location '{sap_location}' does not exist in current cycle.")
+        return redirect("count:count_batch", batch_id=upload_record.batch.id)
+    physical_location_ref = CyclePhysicalLocation.objects.filter(
+        plan=plant, cycle=active_cycle_ref, physical_location__name=physical_location
+    ).first()
+    if not physical_location_ref:
+        messages.error(request, f"Physical location '{physical_location}' does not exist in current cycle.")
+        return redirect("count:count_batch", batch_id=upload_record.batch.id)
+    sub_location_ref = CycleSubLocation.objects.filter(plan=plant, cycle=active_cycle_ref, sub_location__name=sub_location).first()
+    if not sub_location_ref:
+        messages.error(request, f"Sub location '{sub_location}' does not exist in current cycle.")
+        return redirect("count:count_batch", batch_id=upload_record.batch.id)
+
+    tag_range = CycleTagRange.objects.filter(plan=plant, cycle=active_cycle_ref, tag_number=tag_number).first()
+    if not tag_range:
+        messages.error(request, f"Tag number '{tag_number}' does not exist in current cycle.")
+        return redirect("count:count_batch", batch_id=upload_record.batch.id)
+
+    # sap_location = SAPLocation.objects.filter(code=).first()
+    return redirect("count:count_batch", batch_id=upload_record.batch.id)
 
 
 @login_required
@@ -183,20 +291,26 @@ def count_batch_confirm(request, batch_id):
                 messages.error(request, "Only a valid preview batch can be confirmed.")
                 return redirect("count:count_batch", batch_id=batch_ref.id)
 
-            count_set = list(TempCountLoadDetail.objects.filter(batch=batch_ref, is_valid=True).order_by("id"))
+            count_set = (
+                TempCountLoadDetail.objects.filter(batch=batch_ref, is_valid=True)
+                .select_related("part", "sap_location")
+                .order_by("id")
+            )
             curr_time = timezone.now()
-            for count_detail in count_set:
-                if count_detail.part:
+            for count_detail in count_set.iterator(chunk_size=1000):
+                if count_detail.cycle_id != active_cycle_ref.id:
+                    raise ValueError("A batch row belongs to a different cycle.")
+                if count_detail.part_id:
                     new_records.append(
                         CountRecord(
                             part=count_detail.part,
-                            cycle=count_detail.cycle,
+                            cycle=active_cycle_ref,
                             batch=batch_ref,
                             source=batch_ref.source,
                             source_record_key=str(count_detail.id),
                             sap_location=count_detail.sap_location,
-                            physical_location=count_detail.physical_location,
-                            sub_location=count_detail.sub_location,
+                            physical_location_id=count_detail.physical_location_id,
+                            sub_location_id=count_detail.sub_location_id,
                             tag_number=count_detail.tag_number,
                             quantity=count_detail.quantity,
                             counter_name=count_detail.counter_name,
@@ -220,8 +334,8 @@ def count_batch_confirm(request, batch_id):
                             quantity=count_detail.quantity,
                             counter_name=count_detail.counter_name,
                             sap_location=count_detail.sap_location,
-                            physical_location=count_detail.physical_location,
-                            sub_location=count_detail.sub_location,
+                            physical_location_id=count_detail.physical_location_id,
+                            sub_location_id=count_detail.sub_location_id,
                             created_at=curr_time,
                             created_by=curr_user,
                             updated_by=curr_user,
@@ -230,28 +344,39 @@ def count_batch_confirm(request, batch_id):
             new_count_record_set = CountRecord.objects.bulk_create(new_records)
             new_count_ex_record_set = CountIntakeException.objects.bulk_create(new_ex_records)
 
+            update_variance_counts(new_count_record_set, active_cycle_ref, plant)
+
+            tag_assignments = {}
+            for record in new_count_record_set:
+                if record.tag_number:
+                    if record.pk is None:
+                        raise DatabaseError("Count record IDs were not returned after import.")
+                    tag_assignments[int(record.tag_number)] = (record.pk, None)
+            for record in new_count_ex_record_set:
+                if record.tag_number:
+                    if record.pk is None:
+                        raise DatabaseError("Count exception IDs were not returned after import.")
+                    tag_assignments[int(record.tag_number)] = (None, record.pk)
+
+            if tag_assignments:
+                tags = CycleTagDetail.objects.select_for_update().in_bulk(tag_assignments, field_name="tag_number")
+                for tag_number, tag in tags.items():
+                    tag.count_record_id, tag.exception_record_id = tag_assignments[tag_number]
+                    tag.is_counted = True
+                    tag.updated_by = curr_user
+                CycleTagDetail.objects.bulk_update(
+                    tags.values(), ["count_record", "exception_record", "is_counted", "updated_by"], batch_size=500
+                )
+
             batch_ref.status = "Imported"
             batch_ref.imported_count = len(new_records) + len(new_ex_records)
             batch_ref.updated_by = curr_user
             batch_ref.updated_at = curr_time
             batch_ref.save(update_fields=["status", "imported_count", "updated_by", "updated_at"])
-    except Exception as e:
+    except (DatabaseError, ValueError) as e:
         messages.error(request, f"Error importing count records. {clean_errors(e)}")
         return redirect("count:count_batch", batch_id=batch_id)
 
-    for record in new_count_record_set:
-        update_variance_count(record)
-
-    for record in new_count_record_set:
-        if record.tag_number:
-            CycleTagDetail.objects.filter(tag_number=record.tag_number).update(
-                count_record=record, exception_record=None, is_counted=True, updated_by=curr_user
-            )
-    for ex_record in new_count_ex_record_set:
-        if ex_record.tag_number:
-            CycleTagDetail.objects.filter(tag_number=ex_record.tag_number).update(
-                count_record=None, exception_record=ex_record, is_counted=True, updated_by=curr_user
-            )
     return redirect("count:count_batch", batch_id=batch_ref.id)
 
 
@@ -275,32 +400,30 @@ def cuount_batch_revoke(request, batch_id):
         messages.error(request, mark_safe(f"You do NOT have permission to create part lists. {msg}"))
         return redirect("count:count_upload")
 
-    batch_ref = CountLoadBatch.objects.filter(id=batch_id).first()
-    if not batch_ref:
-        messages.error(request, "Batch not found.")
-        return redirect("count:count_upload")
+    with transaction.atomic():
+        batch_ref = CountLoadBatch.objects.select_for_update().filter(id=batch_id, cycle=active_cycle_ref, cycle__plant=plant).first()
+        if not batch_ref:
+            messages.error(request, "Batch not found in the active cycle.")
+            return redirect("count:count_upload")
 
-    count_records = CountRecord.objects.filter(batch=batch_ref)
-    new_count_ex_record_set = CountIntakeException.objects.filter(batch=batch_ref)
-    for record in count_records:
-        delete_variance_count(record)
+        count_records = CountRecord.objects.filter(batch=batch_ref)
+        exception_records = CountIntakeException.objects.filter(batch=batch_ref)
+        delete_variance_counts(count_records, active_cycle_ref, plant)
 
-    for record in count_records:
-        if record.tag_number:
-            CycleTagDetail.objects.filter(tag_number=record.tag_number).update(
+        tag_numbers = set()
+        for records in (count_records, exception_records):
+            tag_numbers.update(int(tag) for tag in records.exclude(tag_number="").values_list("tag_number", flat=True))
+        tag_numbers = list(tag_numbers)
+        for index in range(0, len(tag_numbers), 500):
+            CycleTagDetail.objects.filter(tag_number__in=tag_numbers[index : index + 500]).update(
                 count_record=None, exception_record=None, is_counted=False, updated_by=curr_user
             )
-    for ex_record in new_count_ex_record_set:
-        if ex_record.tag_number:
-            CycleTagDetail.objects.filter(tag_number=ex_record.tag_number).update(
-                count_record=None, exception_record=None, is_counted=False, updated_by=curr_user
-            )
-    count_records.delete()
-    new_count_ex_record_set.delete()
-    TempCountLoadDetail.objects.filter(batch=batch_ref).delete()
-    batch_ref.status = "REVERSED"
-    batch_ref.updated_by = curr_user
-    batch_ref.updated_at = curr_time
-    batch_ref.save()
+        count_records.delete()
+        exception_records.delete()
+        TempCountLoadDetail.objects.filter(batch=batch_ref).delete()
+        batch_ref.status = "REVERSED"
+        batch_ref.updated_by = curr_user
+        batch_ref.updated_at = curr_time
+        batch_ref.save(update_fields=["status", "updated_by", "updated_at"])
     messages.success(request, "Batch successfully revoked.")
     return redirect("count:count_upload")

@@ -6,6 +6,7 @@ from count.app_views.input_tag import count_tag, count_tag_create, count_tag_upd
 from count.app_views.input_batches import (
     count_batch,
     count_batch_confirm,
+    count_batch_edit_imported,
     count_upload,
     count_file_upload,
     count_template_download,
@@ -30,5 +31,6 @@ urlpatterns += [
     path("count_file_upload", count_file_upload, name="count_file_upload"),
     path("count_batch/<int:batch_id>", count_batch, name="count_batch"),
     path("count_batch_confirm/<int:batch_id>", count_batch_confirm, name="count_batch_confirm"),
+    path("count_batch_edit_imported/<int:item_id>", count_batch_edit_imported, name="count_batch_edit_imported"),
     path("count_batch_revoke/<int:batch_id>", cuount_batch_revoke, name="count_batch_revoke"),
 ]
