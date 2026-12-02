@@ -1,7 +1,3 @@
-# 2026.11.30 User reqeust to change the logic of this page.
-# This file is deprecated and will not be used anymore.
-# all htmls and / or static files can be removed, url is also removed
-
 from collections import defaultdict
 
 from django.db.models import Case, DecimalField, Value, When

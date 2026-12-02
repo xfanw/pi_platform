@@ -4,7 +4,10 @@
 {% block title %}Variance by Location | PI Platform{% endblock %}
 {% block body %}
 <div class="page-heading">
-  <div><h1>Variance by Location</h1>
+
+  <div>
+  {% comment %} <a class="back-link" href="{% url 'variance:variance_by_location' %}">← Location Summary Page</a> {% endcomment %}
+  <h1>Variance by Location</h1>
     <p class="page-sub">SAP-location summary using the same live calculation and current approved data scope as the Live Variance Report.</p>
   </div>
 </div>
@@ -57,13 +60,19 @@
 <section class="card variance-report-card">
   <div class="table-section-head"><div><h2>SAP Location variance</h2><span class="mut">Target accuracy ≥ 99.0% · red is below target; green has reached target.</span></div></div>
   {% if has_search %}
-  <div class="variance-top-scroll" id="varianceTopScroll"><div></div></div>
   <div class="variance-table-scroll audit-candidate-wrap" id="varianceTableScroll">
   <table class="capture-detail-table sortable-table">
-  <thead><tr><th>P/N</th><th>Description</th><th>BU</th><th>Ownership</th><th>SAP</th><th>Type</th><th class="num">MAP$</th><th class="num">Book Qty</th><th class="num">Count Qty</th><th class="num">Var Qty</th><th class="num">Var Value</th><th class="num">CS Qty Acc.</th></tr></thead>
+  <thead><tr>
+
+  <th>P/N</th><th>Description</th><th>BU</th><th>Ownership</th><th>SAP</th><th>Type</th>
+  <th class="num">MAP$</th><th class="num">Book Qty</th><th class="num">Count Qty</th>
+  <th class="num">Var Qty</th><th class="num">Var Value</th><th class="num">CS Qty Acc.</th>
+  {% if can_decide %}<th>Action</th>{% endif %}
+  </tr></thead>
   <tbody>
   {% for row in variance_rows %}
   <tr>
+
     <td><b>{{ row.part.part_number }}</b></td>
     <td>{{ row.part.description }}</td>
     <td>{{ row.part.business_unit }}</td>
@@ -82,14 +91,17 @@
       {% endif %}
     {% else %}-- --
     {% endif %}</td>
+    {% if can_decide %}<td>
+      <a href="{% url 'variance:generate_recount_sheet' row.id %}" class="btn btn-sm btn-outline-success">Recount</a>
+    </td>{% endif %}
   </tr>
   {% empty %}
   <tr><td colspan="99">No frozen variance lines in your scope.</td></tr>
   {% endfor %}
+  </tbody></table>
   </div>
   {% endif %}
 </section>
-{% if can_decide and not is_closed %}</form>{% endif %}
 
 
 {% endblock %}
@@ -117,7 +129,7 @@ $(function () {
     $body.on('scroll', function () { syncScroll($body, $top); });
     $(window).on('resize', updateScrollWidth);
   }
-  const $checks = $('.variance-row-check:not(:disabled)');
+  const $checks = $('.varianceRowSelect:not(:disabled)');
   const $count = $('#varianceSelectedCount');
   const $header = $('#varianceHeaderSelect');
   const updateSelection = function () {
@@ -134,6 +146,7 @@ $(function () {
   };
 
   $checks.on('change', updateSelection);
+  $header.on('click', function (event) { event.stopPropagation(); });
   $header.on('change', function () { setAll($(this).prop('checked')); });
   $('#varianceSelectAll').on('click', function () { setAll(true); });
   $('#varianceUnselectAll').on('click', function () { setAll(false); });

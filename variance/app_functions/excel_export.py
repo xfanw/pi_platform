@@ -1,8 +1,218 @@
 from io import BytesIO
 from openpyxl import Workbook
+from openpyxl.formatting.rule import Rule
 from openpyxl.styles import Font, Alignment, PatternFill, Border, Side
+from openpyxl.styles.differential import DifferentialStyle
+from openpyxl.styles.numbers import NumberFormat
 from openpyxl.utils import get_column_letter
 from django.utils import timezone
+
+
+def recount_export_excel_bytes(cycle, part, variances, counts):
+    workbook = Workbook()
+    sheet = workbook.active
+    sheet.title = "Recount Sheet"
+    sheet.sheet_view.showGridLines = False
+    sheet.sheet_properties.pageSetUpPr.fitToPage = True
+    sheet.page_setup.orientation = "landscape"
+    sheet.page_setup.fitToWidth = 1
+    sheet.page_setup.fitToHeight = 0
+
+    widths = (20, 25, 20, 18, 19, 23, 19, 20, 21, 19, 20)
+    for index, width in enumerate(widths, 1):
+        sheet.column_dimensions[get_column_letter(index)].width = width
+
+    dark_fill = PatternFill("solid", fgColor="1F4E78")
+    header_fill = PatternFill("solid", fgColor="D9E5F3")
+    input_fill = PatternFill("solid", fgColor="FFF2CC")
+    thin = Side(style="thin", color="B4C6D9")
+    border = Border(left=thin, right=thin, top=thin, bottom=thin)
+    whole_quantity_format = "#,##0;[Red]-#,##0"
+    fractional_quantity_format = "#,##0.####;[Red]-#,##0.####"
+    money_format = "#,##0.00;[Red]-#,##0.00"
+
+    def put(row, column, value):
+        cell = sheet.cell(row, column, value)
+        if isinstance(value, str):
+            cell.data_type = "s"
+        return cell
+
+    def format_quantity(cell, value):
+        cell.number_format = fractional_quantity_format if value is not None and value != int(value) else whole_quantity_format
+
+    def section(row, title):
+        sheet.merge_cells(start_row=row, start_column=1, end_row=row, end_column=11)
+        cell = put(row, 1, title)
+        cell.fill = dark_fill
+        cell.font = Font(bold=True, color="FFFFFF")
+        cell.alignment = Alignment(vertical="center")
+        sheet.row_dimensions[row].height = 21
+
+    def header(row, values):
+        for column, value in enumerate(values, 1):
+            cell = put(row, column, value)
+            cell.font = Font(bold=True)
+            cell.fill = header_fill
+            cell.border = border
+            cell.alignment = Alignment(wrap_text=True, vertical="center")
+        sheet.row_dimensions[row].height = 30
+
+    def accuracy(book, count):
+        if book == 0:
+            return 0 if count else 1
+        denominator = max(book, count)
+        return abs(min(book, count)) / denominator if denominator else None
+
+    sheet.merge_cells("A1:K1")
+    title = put(1, 1, "Recount Sheet")
+    title.font = Font(bold=True, size=16, color="FFFFFF")
+    title.fill = dark_fill
+    title.alignment = Alignment(horizontal="center", vertical="center")
+    sheet.row_dimensions[1].height = 26
+
+    for row, column, value in (
+        (4, 1, "PI Cycle"),
+        (4, 2, cycle.name),
+        (4, 4, "P/N"),
+        (4, 5, part.part_number),
+        (4, 8, "Recount date"),
+        (5, 1, "Plant"),
+        (5, 2, cycle.plant.code),
+        (5, 4, "Description"),
+        (5, 5, part.description),
+        (5, 8, "Recounted by"),
+    ):
+        cell = put(row, column, value)
+        if column in (1, 4, 8):
+            cell.font = Font(bold=True)
+    sheet.merge_cells("E4:G4")
+    sheet.merge_cells("E5:G5")
+    sheet["E5"].alignment = Alignment(wrap_text=True, vertical="center")
+    sheet["I4"].fill = input_fill
+    sheet["I4"].number_format = "yyyy-mm-dd"
+    sheet["I5"].fill = input_fill
+
+    section(8, "1.  SUMMARY BY SAP LOCATION — before recount")
+    header(
+        9,
+        (
+            "SAP Location",
+            "Ownership",
+            "Type (TK/CS)",
+            "Book Qty",
+            "System Count Qty",
+            "Variance Qty",
+            "Variance Value",
+            "Qty Accuracy",
+        ),
+    )
+
+    total_book = total_count = total_variance = total_value = 0
+    row = 10
+    for variance in variances:
+        total_book += variance.sap_quantity
+        total_count += variance.count_quantity
+        total_variance += variance.variance_quantity
+        is_cs = variance.inventory_type == "CS"
+        if not is_cs:
+            total_value += variance.variance_value
+        values = (
+            variance.sap_code,
+            variance.sap_department,
+            variance.inventory_type,
+            variance.sap_quantity,
+            variance.count_quantity,
+            variance.variance_quantity,
+            "-" if is_cs else variance.variance_value,
+            accuracy(variance.sap_quantity, variance.count_quantity),
+        )
+        for column, value in enumerate(values, 1):
+            cell = put(row, column, value)
+            cell.border = border
+            if column in (4, 5, 6):
+                format_quantity(cell, value)
+            elif column == 7:
+                cell.number_format = money_format
+            elif column == 8:
+                cell.number_format = "0.00%;[Red]-0.00%"
+        row += 1
+
+    for column, value in enumerate(
+        ("Total", None, None, total_book, total_count, total_variance, total_value, accuracy(total_book, total_count)), 1
+    ):
+        cell = put(row, column, value)
+        cell.font = Font(bold=True)
+        cell.fill = header_fill
+        cell.border = border
+        if column in (4, 5, 6):
+            format_quantity(cell, value)
+        elif column == 7:
+            cell.number_format = money_format
+        elif column == 8:
+            cell.number_format = "0.00%;[Red]-0.00%"
+
+    row += 3
+    section(row, "2.  COUNT DETAIL — write the recount next to each record")
+    row += 1
+    header(
+        row,
+        (
+            "SAP Location",
+            "Location",
+            "Sub Location",
+            "Tag",
+            "System Qty",
+            "Counter",
+            "Source",
+            "Entered By",
+            "Entered At",
+            "Recount Qty",
+            "Recounted By",
+        ),
+    )
+    first_count_row = row + 1
+    for count in counts:
+        row += 1
+        entered_at = count.entered_at
+        if entered_at and timezone.is_aware(entered_at):
+            entered_at = timezone.localtime(entered_at).replace(tzinfo=None)
+        values = (
+            count.sap_location.code,
+            count.physical_location.name if count.physical_location else "",
+            count.sub_location.name if count.sub_location else "",
+            count.tag_number,
+            count.quantity,
+            count.counter_name,
+            count.source,
+            count.entered_by.username if count.entered_by else "",
+            entered_at,
+            None,
+            None,
+        )
+        for column, value in enumerate(values, 1):
+            cell = put(row, column, value)
+            cell.border = border
+            if column == 5 or column == 10:
+                format_quantity(cell, value)
+            elif column == 9:
+                cell.number_format = "yyyy-mm-dd hh:mm"
+            if column in (10, 11):
+                cell.fill = input_fill
+
+    if row >= first_count_row:
+        sheet.conditional_formatting.add(
+            f"J{first_count_row}:J{row}",
+            Rule(
+                type="expression",
+                formula=[f"AND(ISNUMBER(J{first_count_row}),MOD(J{first_count_row},1)<>0)"],
+                dxf=DifferentialStyle(numFmt=NumberFormat(numFmtId=164, formatCode=fractional_quantity_format)),
+            ),
+        )
+
+    output = BytesIO()
+    workbook.save(output)
+    workbook.close()
+    return output.getvalue()
 
 
 def capture_export_excel_bytes(capture):

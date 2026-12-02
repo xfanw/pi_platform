@@ -3,7 +3,9 @@
 {% block title %}Variance by Location | PI Platform{% endblock %}
 {% block body %}
 <div class="page-heading">
-  <div><h1>Variance by Location</h1>
+  <div>
+  <a class="back-link" href="{% url 'variance:variance_by_sap_location' %}">← SAP Location Detail Page</a>
+  <h1>Variance by Location</h1>
     <p class="page-sub">SAP-location summary using the same live calculation and current approved data scope as the Live Variance Report.</p>
   </div>
 </div>
