@@ -251,3 +251,48 @@ document.addEventListener("DOMContentLoaded", () => {
     // Init once on DOM ready
     initSortableTables();
 });
+
+function getFilenameFromDisposition(headerValue, fallback = "download") {
+    if (!headerValue) return fallback;
+
+    // Prefer RFC 5987 filename*=UTF-8''... if present
+    const utf8Match = headerValue.match(/filename\*=UTF-8''([^;\s]+)/i);
+    if (utf8Match && utf8Match[1]) {
+        return decodeURIComponent(utf8Match[1]);
+    }
+
+    // Standard filename="..." or filename=...
+    const asciiMatch = headerValue.match(/filename="?([^";\n]+)"?/i);
+    if (asciiMatch && asciiMatch[1]) {
+        return asciiMatch[1].trim();
+    }
+
+    return fallback;
+}
+
+async function downloadFromBackend(url) {
+    show_loader(true);
+    try {
+        const response = await fetch(url);
+        if (!response.ok) {
+            throw new Error(`Download failed (${response.status})`);
+        }
+
+        const disposition = response.headers.get("Content-Disposition");
+        const filename = getFilenameFromDisposition(disposition);
+
+        const blob = await response.blob();
+        const objectUrl = URL.createObjectURL(blob);
+
+        const link = document.createElement("a");
+        link.href = objectUrl;
+        link.download = filename;
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+
+        URL.revokeObjectURL(objectUrl);
+    } finally {
+        hide_loader();
+    }
+}

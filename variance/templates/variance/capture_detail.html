@@ -1,34 +1,75 @@
 {% extends "core/base.html" %}
+{% load humanize %}
 {% block title %}{{ capture.name }} | PI Platform{% endblock %}
 {% block body %}
 <div class="page-head">
   <div><a class="back-link" href="{% url 'variance:capture_view' %}">← Capture History</a><h1>{{ capture.name }}</h1><p class="page-sub">{{ capture.cycle.plant.code }} · {{ capture.cycle.name }} · {{ capture.get_capture_type_display }}</p></div>
-  <div class="page-actions"><a class="btn" onclick="show_under_development()">Download Excel</a></div>
+  <div class="page-actions"><button class="btn btn-sm btn-outline-success" type="button" onclick="downloadFromBackend('{% url 'variance:capture_download' capture.id %}');">Download Excel</button></div>
 </div>
 <div class="capture-lock-banner"><b>Frozen evidence</b><span>Captured {{ capture.captured_at|date:"Y-m-d H:i" }} by {{ capture.captured_by.username }}. Later Count, correction or live Variance changes do not alter this Capture.</span>{% if is_scoped %}<em>Your role shows only your approved data scope.</em>{% endif %}</div>
 
 <div class="cards variance-kpis">
-  <div class="kpi"><div class="lbl">TK Book Value</div><div class="val">${{ summary.tk_book_value|floatformat:2 }}</div></div>
-  <div class="kpi green"><div class="lbl">TK Count Value</div><div class="val">${{ summary.tk_count_value|floatformat:2 }}</div></div>
-  <div class="kpi amber"><div class="lbl">TK Variance</div><div class="val {% if summary.tk_variance_value < 0 %}neg{% endif %}">${{ summary.tk_variance_value|floatformat:2 }}</div></div>
-  <div class="kpi"><div class="lbl">TK Variance Accuracy</div><div class="val">{{ summary.tk_variance_accuracy|floatformat:2 }}%</div></div>
-  <div class="kpi"><div class="lbl">TK Abs. Variance</div><div class="val">${{ summary.tk_absolute_variance|floatformat:2 }}</div></div>
-  <div class="kpi"><div class="lbl">TK Abs. Accuracy</div><div class="val">{{ summary.tk_absolute_variance_accuracy|floatformat:2 }}%</div></div>
-  <div class="kpi cs-kpi"><div class="lbl">CS Avg P/N Qty Accuracy</div><div class="val">{% if summary.cs_average_pn_quantity_accuracy is None %}—{% else %}{{ summary.cs_average_pn_quantity_accuracy|floatformat:2 }}%{% endif %}</div></div>
-  <div class="kpi cs-kpi"><div class="lbl">CS Abs Qty Variance</div><div class="val">{{ summary.cs_absolute_quantity_variance|floatformat:4 }}</div></div>
+  <div class="kpi"><div class="lbl">TK Book Value</div><div class="val">${{ capture.tk_book_value|floatformat:2|intcomma }}</div></div>
+  <div class="kpi green"><div class="lbl">TK Count Value</div><div class="val">${{ capture.tk_count_value|floatformat:2|intcomma }}</div></div>
+  <div class="kpi amber"><div class="lbl">TK Variance</div><div class="val {% if capture.tk_variance_value < 0 %}neg{% endif %}">${{ capture.tk_variance_value|floatformat:2|intcomma }}</div></div>
+  <div class="kpi"><div class="lbl">TK Variance Accuracy</div><div class="val">{{ capture.tk_variance_accuracy|floatformat:2 }}%</div></div>
+  <div class="kpi"><div class="lbl">TK Abs. Variance</div><div class="val">${{ capture.tk_absolute_variance|floatformat:2|intcomma }}</div></div>
+  <div class="kpi"><div class="lbl">TK Abs. Accuracy</div><div class="val">{{ capture.tk_absolute_variance_accuracy|floatformat:2 }}%</div></div>
+  <div class="kpi cs-kpi"><div class="lbl">CS Avg P/N Qty Accuracy</div><div class="val">{% if capture.cs_average_pn_quantity_accuracy is None %}—{% else %}{{ capture.cs_average_pn_quantity_accuracy|floatformat:2 }}%{% endif %}</div></div>
+  <div class="kpi cs-kpi"><div class="lbl">CS Abs Qty Variance</div><div class="val">{{ capture.cs_absolute_quantity_variance|floatformat:4 }}</div></div>
 </div>
 
 <section class="card capture-table-card">
   <div class="table-section-head"><div><h2>Frozen Variance Detail</h2><p class="mut">{{ variance_lines|length }} P/N × SAP Location line(s)</p></div></div>
-  <div class="scroll capture-table-scroll"><table class="capture-detail-table"><thead><tr><th>P/N</th><th>Description</th><th>BU</th><th>Ownership</th><th>SAP</th><th>Type</th><th class="num">MAP$</th><th class="num">Book Qty</th><th class="num">Count Qty</th><th class="num">Var Qty</th><th class="num">Var Value</th><th class="num">CS Qty Acc.</th><th>Resolution</th></tr></thead><tbody>
-  {% for row in variance_lines %}<tr><td><b>{{ row.part_number }}</b></td><td>{{ row.description }}</td><td>{{ row.business_unit }}</td><td>{{ row.department }}</td><td><span class="chip">{{ row.sap_location }}</span></td><td>{{ row.inventory_type }}</td><td class="num">${{ row.moving_average_price|floatformat:2 }}</td><td class="num">{{ row.book_quantity|floatformat:4 }}</td><td class="num">{{ row.count_quantity|floatformat:4 }}</td><td class="num {% if row.variance_quantity < 0 %}neg{% endif %}">{{ row.variance_quantity|floatformat:4 }}</td><td class="num {% if row.variance_value < 0 %}neg{% endif %}">${{ row.variance_value|floatformat:2 }}</td><td class="num">{% if row.quantity_accuracy is None %}—{% else %}{{ row.quantity_accuracy|floatformat:2 }}%{% endif %}</td><td>{{ row.resolution_status|default:"—" }}</td></tr>{% empty %}<tr><td colspan="13">No frozen variance lines in your scope.</td></tr>{% endfor %}
+  <div class="scroll capture-table-scroll">
+  <table class="capture-detail-table sortable-table">
+  <thead><tr><th>P/N</th><th>Description</th><th>BU</th><th>Ownership</th><th>SAP</th><th>Type</th><th class="num">MAP$</th><th class="num">Book Qty</th><th class="num">Count Qty</th><th class="num">Var Qty</th><th class="num">Var Value</th><th class="num">CS Qty Acc.</th><th>Resolution</th></tr></thead>
+  <tbody>
+  {% for row in variance_lines %}
+  <tr>
+    <td><b>{{ row.part_number }}</b></td>
+    <td>{{ row.description }}</td>
+    <td>{{ row.business_unit }}</td>
+    <td>{{ row.department }}</td>
+    <td><span class="chip">{{ row.sap_location }}</span></td>
+    <td>{{ row.inventory_type }}</td>
+    <td class="num" data-sort="{{ row.moving_average_price|default:0 }}">${{ row.moving_average_price|floatformat:2|intcomma }}</td>
+    <td class="num">{{ row.book_quantity|floatformat:-4|intcomma }}</td>
+    <td class="num ">{{ row.count_quantity|floatformat:-4|intcomma }}</td>
+    <td class="num {% if row.variance_quantity < 0 %}neg{% endif %}" data-sort="{{ row.variance_quantity_abs|default:0 }}">{{ row.variance_quantity|floatformat:-2|intcomma }}</td>
+    <td class="num {% if row.variance_value < 0 %}neg{% endif %}" data-sort="{{ row.variance_value_abs|default:0 }}">${{ row.variance_value|floatformat:2|intcomma }}</td>
+    <td class="num">{% if row.quantity_accuracy is None %}—{% else %}{{ row.quantity_accuracy|floatformat:-2|intcomma }}%{% endif %}</td>
+    <td>{{ row.resolution_status|default:"—" }}</td>
+  </tr>
+  {% empty %}
+  <tr><td colspan="13">No frozen variance lines in your scope.</td></tr>
+  {% endfor %}
   </tbody></table></div>
 </section>
 
 <section class="card capture-table-card">
   <div class="table-section-head"><div><h2>Frozen Count Results</h2><p class="mut">Count Result at the Capture time; source record identity is retained.</p></div></div>
-  <div class="scroll capture-table-scroll"><table class="capture-detail-table"><thead><tr><th>Record ID</th><th>Source</th><th>SAP</th><th>Location</th><th>Sub Location</th><th>Tag</th><th>P/N</th><th class="num">Qty</th><th>Counter</th><th>Entered</th><th>Corrected</th></tr></thead><tbody>
-  {% for row in count_records %}<tr><td class="capture-id">{{ row.source_count_record_id }}</td><td>{{ row.source }}</td><td><span class="chip">{{ row.sap_location }}</span></td><td>{{ row.physical_location|default:"—" }}</td><td>{{ row.sub_location|default:"—" }}</td><td>{{ row.tag_number|default:"—" }}</td><td><b>{{ row.effective_part_number }}</b></td><td class="num">{{ row.effective_quantity|floatformat:4 }}</td><td>{{ row.counter_name|default:"—" }}</td><td>{{ row.entered_at|date:"Y-m-d H:i" }}</td><td>{% if row.has_applied_correction %}<span class="chip red">Yes</span>{% else %}No{% endif %}</td></tr>{% empty %}<tr><td colspan="11">No frozen Count Results in your scope.</td></tr>{% endfor %}
+  <div class="scroll capture-table-scroll">
+  <table class="capture-detail-table sortable-table">
+  <thead><tr><th>Record ID</th><th>Source</th><th>SAP</th><th>Location</th><th>Sub Location</th><th>Tag</th><th>P/N</th><th class="num">Qty</th><th>Counter</th><th>Entered</th><th>Corrected</th></tr></thead>
+  <tbody>
+  {% for row in count_records %}
+  <tr>
+    <td class="capture-id">{{ row.source_count_record_id }}</td>
+    <td>{{ row.source }}</td>
+    <td><span class="chip">{{ row.sap_location }}</span></td>
+    <td>{{ row.physical_location|default:"—" }}</td>
+    <td>{{ row.sub_location|default:"—" }}</td>
+    <td>{{ row.tag_number|default:"—" }}</td>
+    <td><b>{{ row.effective_part_number }}</b></td>
+    <td class="num">{{ row.effective_quantity|floatformat:-4|intcomma }}</td>
+    <td>{{ row.counter_name|default:"—" }}</td>
+    <td>{{ row.entered_at|date:"Y-m-d H:i" }}</td>
+    <td>{% if row.has_applied_correction %}<span class="chip red">Yes</span>{% else %}No{% endif %}</td>
+  </tr>
+  {% empty %}
+  <tr><td colspan="11">No frozen Count Results in your scope.</td></tr>
+  {% endfor %}
   </tbody></table></div>
 </section>
 {% endblock %}

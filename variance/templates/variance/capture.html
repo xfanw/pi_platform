@@ -1,5 +1,6 @@
 {% extends "core/base.html" %}
 {% block title %}Capture History | PI Platform{% endblock %}
+{% load humanize %}
 {% block body %}
 <div class="page-head">
   <div>
@@ -50,7 +51,7 @@
   </div>
   {% if captures %}
   <div class="scroll">
-    <table class="capture-history-table">
+    <table class="capture-history-table sortable-table">
       <thead><tr><th>Capture</th><th>Type</th><th>PI Cycle</th><th>Variance Lines</th><th>Count Records</th><th>Captured</th><th>By</th><th>Actions</th></tr></thead>
       <tbody>
       {% for item in captures %}
@@ -63,18 +64,17 @@
           <td>{{ item.captured_at|date:"Y-m-d H:i" }}</td>
           <td>{{ item.captured_by.username }}</td>
           <td class="capture-actions">
-          {% comment %} <a class="btn small ghost" href="{% url 'captures:detail' item.capture_id %}">View</a>
-          <a class="btn small" href="{% url 'captures:excel' item.capture_id %}">Variance + Count Excel</a> {% endcomment %}
+          <a class="btn btn-sm btn-primary" href="{% url 'variance:capture_detail' item.id %}">View</a>
+          <button class="btn btn-sm btn-outline-success" type="button" onclick="downloadFromBackend('{% url 'variance:capture_download' item.id %}');">Variance + Count Excel</button>
           </td>
         </tr>
       {% endfor %}
       </tbody>
     </table>
   </div>
-  <form method="get" action="{% url 'core:home' %}" class="capture-compare-form">
-  {% comment %} <form method="get" action="{% url 'captures:compare' %}" class="capture-compare-form"> {% endcomment %}
-    <div><label for="compare-left">Earlier Capture</label><select id="compare-left" name="left" required><option value="">Select</option>{% for item in captures %}<option value="{{ item.capture_id }}">{{ item.cycle.name }} · {{ item.name }}</option>{% endfor %}</select></div>
-    <div><label for="compare-right">Later Capture</label><select id="compare-right" name="right" required><option value="">Select</option>{% for item in captures %}<option value="{{ item.capture_id }}">{{ item.cycle.name }} · {{ item.name }}</option>{% endfor %}</select></div>
+  <form method="get" action="{% url 'variance:capture_compare' %}" class="capture-compare-form">
+    <div><label for="compare-left">Earlier Capture</label><select id="compare-left" name="left" required><option value="">Select</option>{% for item in captures %}<option value="{{ item.id }}">{{ item.cycle.name }} · {{ item.name }}</option>{% endfor %}</select></div>
+    <div><label for="compare-right">Later Capture</label><select id="compare-right" name="right" required><option value="">Select</option>{% for item in captures %}<option value="{{ item.id }}">{{ item.cycle.name }} · {{ item.name }}</option>{% endfor %}</select></div>
     <button class='btn btn-sm btn-primary' type="submit">Compare Captures</button>
   </form>
   {% else %}<p class="mut">No Capture has been created for this Plant.</p>{% endif %}

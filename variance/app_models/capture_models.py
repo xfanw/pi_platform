@@ -117,7 +117,7 @@ class CaptureCountRecord(models.Model):
     counter_employee_id = models.CharField(max_length=80, blank=True)
     entered_by = models.CharField(max_length=150, blank=True)
     entered_at = models.DateTimeField()
-    accepted_at = models.DateTimeField()
+    accepted_at = models.DateTimeField(null=True, blank=True)
     has_applied_correction = models.BooleanField(default=False)
 
     class Meta:

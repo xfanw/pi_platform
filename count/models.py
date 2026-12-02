@@ -105,7 +105,9 @@ class CountIntakeException(TimeStampedModel):
     raw_part_number = models.CharField(max_length=80)
     quantity = models.DecimalField(max_digits=QUANTITY_MAX_DIGITS, decimal_places=QUANTITY_DECIMAL_PLACES)
     counter_name = models.CharField(max_length=160, blank=True)
-    status = models.CharField(max_length=24, blank=True, null=True)
+    status = models.CharField(
+        max_length=24, blank=True, null=True
+    )  # COUNT_EXCEPTION_STATUS: "Pending", "Approved New Part", "Mapped to Existing Part", "Rejected"
     disposition_part = models.ForeignKey(
         PartMaster, null=True, blank=True, on_delete=models.CASCADE, related_name="mapped_count_exceptions"
     )

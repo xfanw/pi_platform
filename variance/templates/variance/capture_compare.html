@@ -1,0 +1,31 @@
+{% extends "core/base.html" %}
+{% load humanize %}
+{% block title %}Compare Captures | PI Platform{% endblock %}
+{% block body %}
+<div class="page-head"><div><a class="back-link" href="{% url 'variance:capture_view' %}">← Capture History</a><h1>Capture Comparison</h1><p class="page-sub">{{ left_capture.cycle.plant.code }} · {{ left_capture.cycle.name }}{% if left_capture.cycle_id != right_capture.cycle_id %} → {{ right_capture.cycle.name }}{% endif %}</p></div></div>
+<div class="capture-compare-head">
+  <div><span>Earlier</span><b>{{ left_capture.name }}</b><small>{{ left_capture.captured_at|date:"Y-m-d H:i" }}</small></div>
+  <div class="capture-compare-arrow">→</div>
+  <div><span>Later</span><b>{{ right_capture.name }}</b><small>{{ right_capture.captured_at|date:"Y-m-d H:i" }}</small></div>
+</div>
+<div class="cards capture-compare-kpis">
+  <div class="kpi"><div class="lbl">TK Variance · Earlier</div><div class="val {% if left_summary.tk_variance_value < 0 %}neg{% endif %}">${{ left_summary.tk_variance_value|floatformat:2|intcomma }}</div></div>
+  <div class="kpi"><div class="lbl">TK Variance · Later</div><div class="val {% if right_summary.tk_variance_value < 0 %}neg{% endif %}">${{ right_summary.tk_variance_value|floatformat:2|intcomma }}</div></div>
+  <div class="kpi"><div class="lbl">TK Abs Var · Earlier</div><div class="val">${{ left_summary.tk_absolute_variance|floatformat:2|intcomma }}</div></div>
+  <div class="kpi"><div class="lbl">TK Abs Var · Later</div><div class="val">${{ right_summary.tk_absolute_variance|floatformat:2|intcomma }}</div></div>
+  <div class="kpi cs-kpi"><div class="lbl">CS Abs Qty · Earlier</div><div class="val">{{ left_summary.cs_absolute_quantity_variance|floatformat:4|intcomma }}</div></div>
+  <div class="kpi cs-kpi"><div class="lbl">CS Abs Qty · Later</div><div class="val">{{ right_summary.cs_absolute_quantity_variance|floatformat:4|intcomma }}</div></div>
+</div>
+<section class="card capture-table-card">
+  <div class="table-section-head"><div><h2>Variance Movement</h2><p class="mut">Every P/N × SAP Location grain present in either Capture</p></div></div>
+  <div class="scroll capture-table-scroll"><table class='sortable-table'><thead><tr><th>P/N</th><th>Description</th><th>SAP</th><th>Type</th><th class="num">Earlier Var Qty</th><th class="num">Later Var Qty</th><th class="num">Qty Change</th><th class="num">Earlier Var Value</th><th class="num">Later Var Value</th><th class="num">Value Change</th></tr></thead><tbody>
+  {% for row in rows %}<tr><td><b>{{ row.part_number }}</b></td><td>{{ row.description }}</td><td><span class="chip">{{ row.sap_location }}</span></td><td>{{ row.inventory_type }}</td>
+  <td class="num {% if row.before_qty < 0 %}neg{% endif %}" data-sort="{{ row.before_qty_abs }}">{% if row.before_qty is not None %}{{ row.before_qty|floatformat:-4|intcomma }}{% endif %}</td>
+  <td class="num {% if row.after_qty < 0 %}neg{% endif %}" data-sort="{{ row.after_qty_abs }}">{% if row.after_qty is not None %}{{ row.after_qty|floatformat:-4|intcomma }}{% endif %}</td>
+  <td class="num {% if row.qty_change < 0 %}neg{% endif %}" data-sort="{{ row.qty_change_abs }}">{% if row.qty_change is not None %}{{ row.qty_change|floatformat:-4|intcomma }}{% endif %}</td>
+  <td class="num {% if row.before_value < 0 %}neg{% endif %}" data-sort="{{ row.before_value_abs }}">{% if row.before_value is not None %}${{ row.before_value|floatformat:2|intcomma }}{% endif %}</td>
+  <td class="num {% if row.after_value < 0 %}neg{% endif %}" data-sort="{{ row.after_value_abs }}">{% if row.after_value is not None %}${{ row.after_value|floatformat:2|intcomma }}{% endif %}</td>
+  <td class="num {% if row.value_change < 0 %}neg{% endif %}" data-sort="{{ row.value_change_abs }}">{% if row.value_change is not None %}${{ row.value_change|floatformat:2|intcomma }}{% endif %}</td></tr>{% empty %}<tr><td colspan="10">No variance lines are available in this scope.</td></tr>{% endfor %}
+  </tbody></table></div>
+</section>
+{% endblock %}

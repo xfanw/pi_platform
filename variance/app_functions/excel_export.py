@@ -1,6 +1,155 @@
 from io import BytesIO
 from openpyxl import Workbook
 from openpyxl.styles import Font, Alignment, PatternFill, Border, Side
+from openpyxl.utils import get_column_letter
+from django.utils import timezone
+
+
+def capture_export_excel_bytes(capture):
+    workbook = Workbook()
+    summary = workbook.active
+    summary.title = "Summary"
+
+    def append_row(sheet, values):
+        sheet.append(values)
+        for cell, value in zip(sheet[sheet.max_row], values):
+            if isinstance(value, str):
+                cell.data_type = "s"
+
+    captured_at = capture.captured_at
+    if timezone.is_aware(captured_at):
+        captured_at = timezone.localtime(captured_at).replace(tzinfo=None)
+    summary.merge_cells("A1:B1")
+    summary["A1"] = f"Capture {capture.name}: {capture.cycle.name}"
+    summary["A1"].font = Font(bold=True, size=14)
+    summary["A1"].alignment = Alignment(horizontal="center", vertical="center")
+    border = Border(left=Side(style="thin"), right=Side(style="thin"), top=Side(style="thin"), bottom=Side(style="thin"))
+
+    sections = (
+        (
+            "Capture Details",
+            (
+                ("Capture", capture.name),
+                ("Type", capture.capture_type),
+                ("Plant", capture.cycle.plant.code),
+                ("PI Cycle", capture.cycle.name),
+                ("Captured", captured_at),
+                ("Captured By", capture.captured_by.username),
+                ("Note", capture.note),
+            ),
+        ),
+        (
+            "FII_OWNED (TK) Inventory",
+            (
+                ("Book Value", capture.tk_book_value),
+                ("Count Value", capture.tk_count_value),
+                ("Net Variance", capture.tk_variance_value),
+                ("Variance Accuracy", capture.tk_variance_accuracy),
+                ("Absolute Variance", capture.tk_absolute_variance),
+                ("Absolute Variance Accuracy", capture.tk_absolute_variance_accuracy),
+            ),
+        ),
+        (
+            "CONSIGNED Inventory",
+            (
+                ("Average P/N Quantity Accuracy", capture.cs_average_pn_quantity_accuracy),
+                ("Absolute Quantity Variance", capture.cs_absolute_quantity_variance),
+            ),
+        ),
+    )
+    row_number = 3
+    for heading, rows in sections:
+        summary.merge_cells(start_row=row_number, start_column=1, end_row=row_number, end_column=2)
+        heading_cell = summary.cell(row_number, 1, heading)
+        heading_cell.font = Font(bold=True, size=11)
+        heading_cell.fill = PatternFill(start_color="B4C7E7", end_color="B4C7E7", fill_type="solid")
+        row_number += 1
+        for label, value in rows:
+            _add_summary_row(summary, row_number, label, value, border)
+            value_cell = summary.cell(row_number, 2)
+            if isinstance(value, str):
+                value_cell.data_type = "s"
+            if "Accuracy" in label and value is not None:
+                value_cell.number_format = '0.00"%"'
+            elif label == "Captured":
+                value_cell.number_format = "yyyy-mm-dd hh:mm"
+            row_number += 1
+        row_number += 1
+    summary.column_dimensions["A"].width = 35
+    summary.column_dimensions["B"].width = 40
+
+    variance_sheet = workbook.create_sheet("Variance Detail")
+    variance_fields = (
+        ("P/N", "part_number"),
+        ("Description", "description"),
+        ("BU", "business_unit"),
+        ("Ownership", "department"),
+        ("SAP", "sap_location"),
+        ("Type", "inventory_type"),
+        ("MAP$", "moving_average_price"),
+        ("Book Qty", "book_quantity"),
+        ("Count Qty", "count_quantity"),
+        ("Variance Qty", "variance_quantity"),
+        ("Book Value", "book_value"),
+        ("Count Value", "count_value"),
+        ("Variance Value", "variance_value"),
+        ("CS Qty Acc. (%)", "quantity_accuracy"),
+        ("Resolution", "resolution_status"),
+    )
+    count_sheet = workbook.create_sheet("Count Results")
+    count_fields = (
+        ("Record ID", "source_count_record_id"),
+        ("Source", "source"),
+        ("SAP", "sap_location"),
+        ("Location", "physical_location"),
+        ("Sub Location", "sub_location"),
+        ("Tag", "tag_number"),
+        ("OriginalP/N", "original_part_number"),
+        ("Current P/N", "effective_part_number"),
+        ("Description", "description"),
+        ("Original Qty", "original_quantity"),
+        ("Current Qty", "effective_quantity"),
+        ("Counter", "counter_name"),
+        ("Entered By", "entered_by"),
+        ("Entered At", "entered_at"),
+        ("Corrected", "has_applied_correction"),
+    )
+    entered_index = next(index for index, (_, field) in enumerate(count_fields) if field == "entered_at")
+    corrected_index = next(index for index, (_, field) in enumerate(count_fields) if field == "has_applied_correction")
+    inventory_type_index = next(index for index, (_, field) in enumerate(variance_fields) if field == "inventory_type")
+    accuracy_index = next(index for index, (_, field) in enumerate(variance_fields) if field == "quantity_accuracy")
+    for sheet, fields, records in (
+        (variance_sheet, variance_fields, capture.capture_lines),
+        (count_sheet, count_fields, capture.capture_records),
+    ):
+        append_row(sheet, [heading for heading, _ in fields])
+        for cell in sheet[1]:
+            cell.font = Font(bold=True, color="FFFFFF")
+            cell.fill = PatternFill(start_color="366092", end_color="366092", fill_type="solid")
+        for row in records.values_list(*(field for _, field in fields)).iterator():
+            values = list(row)
+            if sheet is variance_sheet and values[inventory_type_index] == "TK":
+                values[accuracy_index] = None
+            elif sheet is variance_sheet and values[inventory_type_index] == "CS" and values[accuracy_index] is not None:
+                values[accuracy_index] = round(values[accuracy_index], 2)
+            elif sheet is count_sheet:
+                if values[entered_index] is not None and timezone.is_aware(values[entered_index]):
+                    values[entered_index] = timezone.localtime(values[entered_index]).replace(tzinfo=None)
+                values[corrected_index] = "Yes" if values[corrected_index] else "No"
+            append_row(sheet, values)
+            if sheet is variance_sheet and values[inventory_type_index] == "CS":
+                sheet.cell(sheet.max_row, accuracy_index + 1).number_format = "0.00"
+            elif sheet is count_sheet:
+                sheet.cell(sheet.max_row, entered_index + 1).number_format = "yyyy-mm-dd hh:mm"
+        sheet.freeze_panes = "A2"
+        sheet.auto_filter.ref = sheet.dimensions
+        for index in range(1, len(fields) + 1):
+            sheet.column_dimensions[get_column_letter(index)].width = 18
+
+    output = BytesIO()
+    workbook.save(output)
+    workbook.close()
+    return output.getvalue()
 
 
 def variance_export_excel_bytes(excel_context, curr_var_set, tk_locations, cs_locations):

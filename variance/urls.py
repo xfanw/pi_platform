@@ -1,5 +1,5 @@
 from django.urls import path
-from variance.app_views.capture import capture_view, capture_create
+from variance.app_views.capture import capture_compare, capture_detail, capture_download, capture_view, capture_create
 
 from variance.app_views.post_batches import post_batches_view, post_batch_detail, post_batch_confirm
 from variance.app_views.live_report import post_batch_create, variance_export
@@ -35,4 +35,7 @@ urlpatterns += [
 urlpatterns += [
     path("capture_view", capture_view, name="capture_view"),
     path("capture/create", capture_create, name="capture_create"),
+    path("capture_detail/<int:capture_id>", capture_detail, name="capture_detail"),
+    path("capture_download/<int:capture_id>", capture_download, name="capture_download"),
+    path("capture_compare", capture_compare, name="capture_compare"),
 ]

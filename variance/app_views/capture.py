@@ -1,8 +1,13 @@
+from django.db.models.functions import Abs
+
+from audit.models import AuditCorrection
 from core._imports_for_views import *
+from core.app_functions import http_excel
 from core.context_processors import get_basic_info
-from count.models import CountRecord
+from count.models import CountIntakeException, CountRecord
 from cycles.models import PICycle
 from variance.app_functions.report import get_live_var_context
+from variance.app_functions.excel_export import capture_export_excel_bytes
 
 from variance.models import CycleVariance, CaptureCountRecord, CaptureVarianceLine, PICapture
 
@@ -63,7 +68,24 @@ def capture_create(request):
         if not active_cycle:
             return redirect("variance:capture_view")
 
-    pprint(request.POST)
+    if CountIntakeException.objects.filter(cycle=active_cycle, status="Pending").exists():
+        messages.error(
+            request,
+            mark_safe(
+                "There are unresolved count intake exceptions for this cycle. <br><br>GO TO: <a href='/count/intake_exceptions'>Count: Pending Station</a> to resolve pending records."
+            ),
+        )
+        return redirect("variance:capture_view")
+
+    if AuditCorrection.objects.filter(plan__cycle=active_cycle, status="Submitted").exists():
+        messages.error(
+            request,
+            mark_safe(
+                "There are unresolved audit corrections for this cycle. <br><br>GO TO: <a href='/audit/audit_correction'>Audit Corrections</a> to resolve pending records. "
+            ),
+        )
+        return redirect("variance:capture_view")
+
     capture_type = request.POST.get("capture_type")
     name = request.POST.get("name").strip()
     note = request.POST.get("note", "").strip()
@@ -122,6 +144,7 @@ def capture_create(request):
                 business_unit=item.part.business_unit,
                 sap_location=item.sap_code,
                 inventory_type=item.inventory_type,
+                department=item.sap_location.department if item.sap_location else "",
                 moving_average_price=item.map_price,
                 book_quantity=item.sap_quantity,
                 book_value=item.sap_quantity * item.map_price if item.inventory_type == "TK" else 0,
@@ -130,7 +153,7 @@ def capture_create(request):
                 variance_quantity=item.variance_quantity,
                 variance_value=item.variance_value,
                 quantity_accuracy=(
-                    (1 - abs(min(item.sap_quantity, item.count_quantity)) / max(item.sap_quantity, item.count_quantity)) * 100
+                    abs(min(item.sap_quantity, item.count_quantity)) / max(item.sap_quantity, item.count_quantity) * 100
                     if item.sap_quantity
                     else 0 if item.count_quantity else 100
                 ),
@@ -177,3 +200,145 @@ def capture_create(request):
 
     messages.success(request, "Capture record created successfully.")
     return redirect("variance:capture_view")
+
+
+def capture_detail(request, capture_id):
+    curr_user = request.user
+    context = get_basic_info(request)
+    plant = context["plant_ref"]
+    if not plant:
+        messages.error(request, "No Plant is available in your approved scope.")
+        return redirect("core:home")
+
+    can_act, msg = check_permission(curr_user, plant, PERMISSION)
+    if not can_act:
+        messages.error(request, mark_safe(f"You do NOT have permission to view capture history. {msg}"))
+        return redirect("core:home")
+
+    can_manage, msg = check_permission(curr_user, plant, PERMISSION, True)
+    context["can_manage"] = can_manage
+
+    active_cycle = context["cycle_ref"]
+    if not active_cycle:
+        context["is_closed"] = True
+        active_cycle = PICycle.objects.filter(plant=plant, status="CLOSED").order_by("-opened_at").first()
+        if not active_cycle:
+            return render(request, "variance/capture.html", context)
+    context["cycle_ref"] = active_cycle
+
+    capture = PICapture.objects.filter(pk=capture_id).first()
+    if not capture:
+        messages.error(request, "Capture record not found.")
+        return redirect("variance:capture_view")
+
+    context["capture"] = capture
+    context["variance_lines"] = CaptureVarianceLine.objects.filter(capture=capture).annotate(
+        variance_value_abs=Abs("variance_value"), variance_quantity_abs=Abs("variance_quantity")
+    )
+    context["count_records"] = CaptureCountRecord.objects.filter(capture=capture)
+    return render(request, "variance/capture_detail.html", context)
+
+
+@login_required
+def capture_download(request, capture_id):
+    curr_user = request.user
+    context = get_basic_info(request)
+    plant = context["plant_ref"]
+    if not plant:
+        messages.error(request, "No Plant is available in your approved scope.")
+        return redirect("core:home")
+
+    can_act, msg = check_permission(curr_user, plant, PERMISSION)
+    if not can_act:
+        messages.error(request, mark_safe(f"You do NOT have permission to view capture history. {msg}"))
+        return redirect("core:home")
+
+    capture = PICapture.objects.filter(pk=capture_id, cycle__plant=plant).select_related("cycle__plant", "captured_by").first()
+    if not capture:
+        messages.error(request, "Capture record not found.")
+        return redirect("variance:capture_view")
+
+    return http_excel(capture_export_excel_bytes(capture), f"{plant.code}_Capture_{capture.name}_{capture.capture_type}")
+
+
+@login_required
+def capture_compare(request):
+    curr_user = request.user
+    context = get_basic_info(request)
+    plant = context["plant_ref"]
+    if not plant:
+        messages.error(request, "No Plant is available in your approved scope.")
+        return redirect("core:home")
+
+    can_act, msg = check_permission(curr_user, plant, PERMISSION)
+    if not can_act:
+        messages.error(request, mark_safe(f"You do NOT have permission to view capture history. {msg}"))
+        return redirect("core:home")
+
+    left_id = request.GET.get("left", "")
+    right_id = request.GET.get("right", "")
+    if not left_id or not right_id:
+        messages.error(request, "Select two valid captures to compare.")
+        return redirect("variance:capture_view")
+
+    if left_id == right_id:
+        messages.error(request, "Select two different captures to compare.")
+        return redirect("variance:capture_view")
+
+    captures = PICapture.objects.filter(pk__in=[left_id, right_id], cycle__plant=plant).select_related("cycle__plant")
+    captures_by_id = {capture.pk: capture for capture in captures}
+    left_capture = captures_by_id.get(int(left_id))
+    right_capture = captures_by_id.get(int(right_id))
+    if not left_capture or not right_capture:
+        messages.error(request, "One or both captures not found.")
+        return redirect("variance:capture_view")
+
+    context["left_capture"] = left_capture
+    context["right_capture"] = right_capture
+    context["left_summary"] = left_capture
+    context["right_summary"] = right_capture
+
+    lines_by_capture = {left_capture.pk: {}, right_capture.pk: {}}
+    lines = CaptureVarianceLine.objects.filter(capture_id__in=lines_by_capture).values(
+        "capture_id", "part_number", "description", "sap_location", "inventory_type", "variance_quantity", "variance_value"
+    )
+    for line in lines:
+        lines_by_capture[line["capture_id"]][(line["part_number"], line["sap_location"])] = line
+
+    earlier = lines_by_capture[left_capture.pk]
+    later = lines_by_capture[right_capture.pk]
+    rows = []
+    for key in sorted(earlier.keys() | later.keys()):
+        before = earlier.get(key)
+        after = later.get(key)
+        line = after if after is not None else before
+        rows.append(
+            {
+                "part_number": line["part_number"],
+                "description": line["description"],
+                "sap_location": line["sap_location"],
+                "inventory_type": line["inventory_type"],
+                "before_qty": before["variance_quantity"] if before is not None else None,
+                "before_qty_abs": abs(before["variance_quantity"]) if before is not None else None,
+                "after_qty": after["variance_quantity"] if after is not None else None,
+                "after_qty_abs": abs(after["variance_quantity"]) if after is not None else None,
+                "qty_change": (
+                    after["variance_quantity"] - before["variance_quantity"] if before is not None and after is not None else None
+                ),
+                "qty_change_abs": (
+                    abs(after["variance_quantity"] - before["variance_quantity"]) if before is not None and after is not None else None
+                ),
+                "before_value": before["variance_value"] if before is not None else None,
+                "before_value_abs": abs(before["variance_value"]) if before is not None else None,
+                "after_value": after["variance_value"] if after is not None else None,
+                "after_value_abs": abs(after["variance_value"]) if after is not None else None,
+                "value_change": (
+                    after["variance_value"] - before["variance_value"] if before is not None and after is not None else None
+                ),
+                "value_change_abs": (
+                    abs(after["variance_value"] - before["variance_value"]) if before is not None and after is not None else None
+                ),
+            }
+        )
+    context["rows"] = rows
+    return render(request, "variance/capture_compare.html", context)
