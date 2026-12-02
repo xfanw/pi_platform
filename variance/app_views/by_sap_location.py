@@ -1,10 +1,11 @@
+from access_control.app_functions import is_global_manager, is_plant_manager, my_sap_loc
 from core._imports_for_views import *
-from core.app_functions import get_paginated_obj
 from core.context_processors import get_basic_info
-from django.db.models import F
+from django.db.models import F, FloatField
+from django.db.models.functions import Abs, Cast, Greatest, Least, NullIf
 from cycles.app_models.cycle_models import CycleSAPLocation
 from cycles.models import PICycle
-from variance.app_functions.report import get_live_var_context, get_part_sap_matrix
+from variance.app_functions.report import get_live_var_context
 from variance.models import CycleVariance
 
 PERMISSION = "Variance.Variance by Location"
@@ -34,32 +35,27 @@ def variance_by_sap_location(request):
     can_manage, msg = check_permission(curr_user, plant, PERMISSION, True)
     context["can_decide"] = can_manage
 
-    cycle_sap_locations = list(
-        CycleSAPLocation.objects.filter(cycle=active_cycle, is_active=True)
-        .values(code=F("sap_location__code"), department=F("sap_location__department"))
-        .order_by("sap_location__department", "sap_location__code")
-    )
-    context["department_list"] = sorted(set({dept["department"] for dept in cycle_sap_locations}))
-    context["sap_list"] = cycle_sap_locations
-    context["bu_list"] = sorted(
-        CycleVariance.objects.filter(cycle=active_cycle, plant=plant).values_list("part__business_unit", flat=True).distinct()
+    sap_locations = CycleSAPLocation.objects.filter(cycle=active_cycle, is_active=True)
+
+    # Filter from role assignment - only show count records user has access to
+    if not is_global_manager(curr_user) and not is_plant_manager(curr_user, plant):
+        my_sap_list = my_sap_loc(curr_user, plant)
+        sap_locations = sap_locations.filter(code__in=my_sap_list)
+
+    context["department_list"] = sorted(set(sap_locations.values_list("sap_location__department", flat=True)))
+    context["sap_list"] = sap_locations.values(code=F("sap_location__code"), department=F("sap_location__department")).order_by(
+        "sap_location__department", "sap_location__code"
     )
 
     post_data = request.GET
     selected_department = post_data.get("department", "").strip()
     selected_sap = post_data.get("sap_location", "").strip().upper()
-    selected_bu = post_data.get("business_unit", "").strip()
-    selected_type = post_data.get("inventory_type", "").strip().upper()
     search = post_data.get("search", "").strip()
-    show_var_only = post_data.get("show", "")
+    show_var_only = post_data.get("show", "all")
     has_search = False
 
     curr_var_set = CycleVariance.objects.filter(cycle=active_cycle, plant=plant)
 
-    tk_set = CycleSAPLocation.objects.filter(cycle=active_cycle, is_active=True, sap_location__inventory_type="FII_OWNED")
-
-    cs_set = CycleSAPLocation.objects.filter(cycle=active_cycle, is_active=True, sap_location__inventory_type="CONSIGNED")
-    context.update(get_live_var_context(curr_var_set))
     if search:
         has_search = True
         curr_var_set = curr_var_set.filter(Q(part__part_number__icontains=search) | Q(part__description__icontains=search))
@@ -67,43 +63,22 @@ def variance_by_sap_location(request):
     if selected_department:
         has_search = True
         curr_var_set = curr_var_set.filter(sap_department__icontains=selected_department)
-        tk_set = tk_set.filter(sap_location__department__icontains=selected_department)
-        cs_set = cs_set.filter(sap_location__department__icontains=selected_department)
         context["selected_department"] = selected_department
     if selected_sap:
         has_search = True
         curr_var_set = curr_var_set.filter(sap_code__icontains=selected_sap)
-        tk_set = tk_set.filter(sap_location__code__icontains=selected_sap)
-        cs_set = cs_set.filter(sap_location__code__icontains=selected_sap)
         context["selected_sap"] = selected_sap
-    if selected_bu:
-        has_search = True
-        curr_var_set = curr_var_set.filter(part__business_unit__icontains=selected_bu)
-        context["selected_bu"] = selected_bu
-    if selected_type:
-        has_search = True
-        curr_var_set = curr_var_set.filter(sap_inventory_type__icontains=selected_type)
-        context["selected_type"] = selected_type
+
     if show_var_only != "all":
-        has_search = True
         curr_var_set = curr_var_set.exclude(variance_quantity=0)
         context["show_all"] = False
     else:
         context["show_all"] = True
 
-    tk_locations = list(
-        tk_set.values(code=F("sap_location__code"), department=F("sap_location__department")).order_by(
-            "sap_location__department", "sap_location__code"
-        )
-    )
-    context["tk_locations"] = tk_locations
+    if has_search and not curr_var_set.exists():
+        messages.error(request, "No matching part found.")
+        return render(request, "variance/by_sap_location.html", context)
 
-    cs_locations = list(
-        cs_set.values(code=F("sap_location__code"), department=F("sap_location__department")).order_by(
-            "sap_location__department", "sap_location__code"
-        )
-    )
-    context["cs_locations"] = cs_locations
     if has_search:
         filtered_var_context = get_live_var_context(curr_var_set)
         context["has_search"] = True
@@ -115,21 +90,19 @@ def variance_by_sap_location(request):
         context["tk_net_val_filtered"] = filtered_var_context.get("tk_net_val")
         context["tk_count_value_filtered"] = filtered_var_context.get("tk_count_value")
         context["tk_book_value_filtered"] = filtered_var_context.get("tk_book_value")
-    if has_search and not curr_var_set.exists():
-        messages.error(request, "No matching part found.")
-        return render(request, "variance/by_sap_location.html", context)
-
-    # Paginate variance results
-    part_sap_matrix_context = get_part_sap_matrix(curr_var_set, tk_locations, cs_locations)
-    rows = part_sap_matrix_context.get("rows", [])
-
-    # Apply pagination using existing function
-    rows_ordered = sorted(rows, key=lambda x: x["tk_abs_var"], reverse=True)
-
-    pagination_context = get_paginated_obj(rows_ordered, request.GET.get("page_num", 1), request.GET.get("per_page_element", 30))
-
-    context["variance_row_count"] = len(rows_ordered)
-    context.update(pagination_context)
-    context.update(part_sap_matrix_context)
+        context["variance_rows"] = curr_var_set.annotate(
+            cs_qty_accuracy=Case(
+                When(sap_quantity=0, count_quantity=0, then=Value(100.0)),
+                When(sap_quantity=0, then=Value(0.0)),
+                default=(
+                    Cast(Abs(Least("sap_quantity", "count_quantity")), FloatField())
+                    / NullIf(Greatest("sap_quantity", "count_quantity"), Value(0))
+                    * 100
+                ),
+                output_field=FloatField(),
+            ),
+            variance_quantity_abs=Abs("variance_quantity"),
+            variance_value_abs=Abs("variance_value"),
+        )
 
     return render(request, "variance/by_sap_location.html", context)

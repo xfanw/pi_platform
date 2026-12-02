@@ -23,53 +23,53 @@ def get_live_var_context(curr_var_set):
         return context
 
     context["cycle_name"] = first_variance.cycle.name
-    # total_values = curr_var_set.aggregate(
-    #     book_value=Sum(F("sap_quantity") * F("map_price")),
-    #     net_variance=Sum("variance_value"),
-    # )
-    tk_values = curr_var_set.filter(sap_inventory_type="FII_OWNED").aggregate(
-        book_value=Sum(F("sap_quantity") * F("map_price")),
-        book_quantity=Sum("sap_quantity"),
-        count_value=Sum(F("count_quantity") * F("map_price")),
-        count_quantity=Sum("count_quantity"),
-        net_variance=Sum("variance_value"),
-        abs_variance=Sum(Abs("variance_value")),
-    )
+
+    tk_variances = curr_var_set.filter(sap_inventory_type="FII_OWNED")
+    if tk_variances.exists():
+        tk_values = tk_variances.aggregate(
+            book_value=Sum(F("sap_quantity") * F("map_price")),
+            book_quantity=Sum("sap_quantity"),
+            count_value=Sum(F("count_quantity") * F("map_price")),
+            count_quantity=Sum("count_quantity"),
+            net_variance=Sum("variance_value"),
+            abs_variance=Sum(Abs("variance_value")),
+        )
+
+        tk_book_value = tk_values["book_value"] or 0
+        tk_book_quantity = tk_values["book_quantity"] or 0
+        tk_count_value = tk_values["count_value"] or 0
+        tk_count_quantity = tk_values["count_quantity"] or 0
+        tk_net_variance = tk_values["net_variance"] or 0
+        tk_abs_variance = tk_values["abs_variance"] or 0
+
+        context["tk_book_value"] = tk_book_value
+        context["tk_book_quantity"] = tk_book_quantity
+        context["tk_count_value"] = tk_count_value
+        context["tk_count_quantity"] = tk_count_quantity
+        context["tk_net_val"] = tk_net_variance
+        context["tk_net_acc"] = (
+            (1 - min(abs(tk_net_variance), abs(tk_book_value)) / max(abs(tk_net_variance), abs(tk_book_value))) * 100
+            if tk_book_value and tk_net_variance
+            else 0 if tk_count_value else 100
+        )
+        context["tk_abs_val"] = tk_abs_variance
+        context["tk_abs_acc"] = (
+            (1 - min(tk_abs_variance, abs(tk_book_value)) / max(tk_abs_variance, abs(tk_book_value))) * 100
+            if tk_book_value and tk_abs_variance
+            else 0 if tk_abs_variance else 100
+        )
     cs_variances = curr_var_set.filter(sap_inventory_type="CONSIGNED")
+    if cs_variances.exists():
+        cs_values = cs_variances.aggregate(line_count=Count("id"), abs_qty=Sum(Abs("variance_quantity")))
+        context["cs_line_count"] = cs_values["line_count"]
+        context["cs_abs_qty"] = cs_values["abs_qty"] or 0
 
-    tk_book_value = tk_values["book_value"] or 0
-    tk_book_quantity = tk_values["book_quantity"] or 0
-    tk_count_value = tk_values["count_value"] or 0
-    tk_count_quantity = tk_values["count_quantity"] or 0
-    tk_net_variance = tk_values["net_variance"] or 0
-    tk_abs_variance = tk_values["abs_variance"] or 0
-
-    context["tk_book_value"] = tk_book_value
-    context["tk_book_quantity"] = tk_book_quantity
-    context["tk_count_value"] = tk_count_value
-    context["tk_count_quantity"] = tk_count_quantity
-    context["tk_net_val"] = tk_net_variance
-    context["tk_net_acc"] = (
-        (1 - min(abs(tk_net_variance), abs(tk_book_value)) / max(abs(tk_net_variance), abs(tk_book_value))) * 100
-        if tk_book_value and tk_net_variance
-        else 0 if tk_count_value else 100
-    )
-    context["tk_abs_val"] = tk_abs_variance
-    context["tk_abs_acc"] = (
-        (1 - min(tk_abs_variance, abs(tk_book_value)) / max(tk_abs_variance, abs(tk_book_value))) * 100
-        if tk_book_value and tk_abs_variance
-        else 0 if tk_abs_variance else 100
-    )
-    cs_values = cs_variances.aggregate(line_count=Count("id"), abs_qty=Sum(Abs("variance_quantity")))
-    context["cs_line_count"] = cs_values["line_count"]
-    context["cs_abs_qty"] = cs_values["abs_qty"] or 0
-
-    accuracy_total = 0
-    accuracy_count = 0
-    for variance in cs_variances.only("sap_quantity", "count_quantity").iterator():
-        accuracy_total += variance.qty_accuracy
-        accuracy_count += 1
-    context["cs_avg_acc"] = accuracy_total / accuracy_count if accuracy_count else 0
+        accuracy_total = 0
+        accuracy_count = 0
+        for variance in cs_variances.only("sap_quantity", "count_quantity").iterator():
+            accuracy_total += variance.qty_accuracy
+            accuracy_count += 1
+        context["cs_avg_acc"] = accuracy_total / accuracy_count if accuracy_count else 0
 
     return context
 
@@ -98,17 +98,13 @@ def get_part_sap_matrix(curr_var_set, tk_locations, cs_locations):
         part_refs.setdefault(part.part_number, part)
 
     statuses = {}
-    for part_number, status in (
-        curr_var_set.exclude(status="Settled").values_list("part__part_number", "status").distinct()
-    ):
+    for part_number, status in curr_var_set.exclude(status="Settled").values_list("part__part_number", "status").distinct():
         if status is not None:
             statuses.setdefault(part_number, set()).add(status)
 
     lines = []
     part_sap_matrix = {}
-    for part_number, sap_code, variance_quantity in curr_var_set.values_list(
-        "part__part_number", "sap_code", "variance_quantity"
-    ):
+    for part_number, sap_code, variance_quantity in curr_var_set.values_list("part__part_number", "sap_code", "variance_quantity"):
         part_sap_matrix[(part_number, sap_code)] = variance_quantity
     for part_values in parts:
         part = part_values["part__part_number"]
@@ -157,17 +153,11 @@ def get_part_sap_matrix(curr_var_set, tk_locations, cs_locations):
                 "inventory_type": "/".join(inventory_type) if inventory_type else "-- --",
                 "resolution_status": resolution_status,
                 "resolution_class": resolution_class,
-                "tk_cells": [
-                    part_sap_matrix.get((part, tk_loc["code"]), "-- --")
-                    for tk_loc in tk_locations
-                ],
+                "tk_cells": [part_sap_matrix.get((part, tk_loc["code"]), "-- --") for tk_loc in tk_locations],
                 "tk_var_qty": tk_var_qty,
                 "tk_var_value": tk_var_val,
                 "tk_abs_var": abs(tk_var_val),
-                "cs_cells": [
-                    part_sap_matrix.get((part, cs_loc["code"]), "-- --")
-                    for cs_loc in cs_locations
-                ],
+                "cs_cells": [part_sap_matrix.get((part, cs_loc["code"]), "-- --") for cs_loc in cs_locations],
                 "cs_var_qty": cs_var_qty,
                 "cs_abs_qty": cs_abs_qty,
                 "cs_accuracy": cs_var_qty / cs_book_qty * 100 if cs_book_qty else 0 if cs_var_qty else 100,

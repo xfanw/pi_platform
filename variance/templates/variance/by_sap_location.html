@@ -1,29 +1,15 @@
 {% extends "core/base.html" %}
 {% load humanize %}
 {% load static %}
-{% block title %}Live Variance Report | PI Platform{% endblock %}
+{% block title %}Variance by Location | PI Platform{% endblock %}
 {% block body %}
-<div class="page-heading"><div><h1>Live Variance Report</h1><p class="page-sub">Live variance compares Count Results with SAP Book Inventory. Audit corrections change this report only after approval and application.</p></div>
-  {% comment %} <div class="page-actions"><a class="btn btn-sm btn-outline-primary" href="{% url 'portal:post-batches' %}">Post Batches</a><a class="btn btn-sm btn-outline-primary" href="{% url 'portal:variance-export' %}?{{ request.GET.urlencode }}">Export to Excel</a></div> {% endcomment %}
-  <div class="page-actions"><a class="btn btn-sm btn-outline-primary" href="{% url 'variance:post_batches' %}">Post Batches</a>
-  <button class="btn btn-sm btn-outline-success"  onclick="downloadFromBackend('{% url 'variance:variance_export' %}?{{ request.GET.urlencode }}')">Export to Excel</button></div>
+<div class="page-heading">
+  <div><h1>Variance by Location</h1>
+    <p class="page-sub">SAP-location summary using the same live calculation and current approved data scope as the Live Variance Report.</p>
+  </div>
 </div>
-{% if is_closed %}<div class="flash warn">Closed PI · Read-only historical position. Count and variance remain available for review.</div>{% endif %}
-
-<div class="cards variance-kpis" id="varianceKpiCards">
-  <div class="kpi"><div class="lbl">TK Book Value</div><div class="val">${{ tk_book_value|floatformat:0|intcomma }}</div></div>
-  <div class="kpi green"><div class="lbl">TK Count Value</div><div class="val">${{ tk_count_value|floatformat:0|intcomma }}</div></div>
-  <div class="kpi amber"><div class="lbl">TK Net Variance</div><div class="val {% if tk_net_val < 0 %}neg{% endif %}">${{ tk_net_val|floatformat:0|intcomma }}</div></div>
-  <div class="kpi"><div class="lbl">TK Variance Accuracy</div><div class="val">{{ tk_net_acc|floatformat:1 }}%</div></div>
-  <div class="kpi"><div class="lbl">TK Abs. Variance</div><div class="val">${{ tk_abs_val|floatformat:0|intcomma }}</div></div>
-  <div class="kpi"><div class="lbl">TK Abs. Variance Accuracy</div><div class="val">{{ tk_abs_acc|floatformat:1 }}%</div></div>
-  <div class="kpi cs-kpi"><div class="lbl">CS Avg P/N Qty Accuracy</div><div class="val">{% if cs_avg_acc is not None %}{{ cs_avg_acc|floatformat:1 }}%{% else %}—{% endif %}</div></div>
-  <div class="kpi amber"><div class="lbl">CS Abs. Qty Variance</div><div class="val">{{ cs_abs_qty|floatformat:-4|intcomma }}</div></div>
-</div>
-
-<section class="card search-card variance-filter-card">
-  <div class="search-title">Filter Variance</div>
-  <form method="get" class="variance-filters">
+<section class="card search-card">
+<form method="get" class="frow">
     <div><label>Ownership</label>
       <select name="department" onchange="filter_by_department(this.value)">
         <option value="">All</option>
@@ -33,178 +19,86 @@
       </select>
     </div>
     <div><label>SAP Location</label>
-    <select name="sap_location">
-    <option value="">All</option>
-    {% for item in sap_list %}
-      <option value="{{ item.code }}" {% if selected_sap == item.code %}selected{% endif %}>{{ item.code }} · {{ item.department }}</option>
-    {% endfor %}
-    </select>
-    </div>
-    <div><label>BU</label>
-    <select name="business_unit">
+      <select name="sap_location">
       <option value="">All</option>
-      {% for item in bu_list %}
-        <option value="{{ item }}" {% if selected_bu == item %}selected{% endif %}>{{ item }}</option>
+      {% for item in sap_list %}
+        <option value="{{ item.code }}" {% if selected_sap == item.code %}selected{% endif %}>{{ item.code }} · {{ item.department }}</option>
       {% endfor %}
-    </select>
+      </select>
     </div>
-    <div><label>Inventory Type</label>
-    <select name="inventory_type">
-      <option value="">All</option>
-      <option value="FII_OWNED" {% if selected_type == 'FII_OWNED' %}selected{% endif %}>TK · FII Owned</option>
-      <option value="CONSIGNED" {% if selected_type == 'CONSIGNED' %}selected{% endif %}>CS · Consigned</option>
-    </select>
+    <div class="field-grow">
+      <label>P/N contains</label><input type="search" name="search" value="{{ search }}" placeholder="P/N, description or SAP">
     </div>
-    <div class="field-grow"><label>P/N contains</label><input type="search" name="search" value="{{ search }}" placeholder="P/N, description or SAP"></div>
     <div><label>Rows</label>
-    <select name="show">
-      <option value="variance" {% if not show_all %}selected{% endif %}>Variance P/Ns</option>
-      <option value="all" {% if show_all %}selected{% endif %}>All P/Ns</option>
-    </select>
+      <select name="show">
+        <option value="variance" {% if not show_all %}selected{% endif %}>Variance P/Ns</option>
+        <option value="all" {% if show_all %}selected{% endif %}>All P/Ns</option>
+      </select>
     </div>
-    <button class='btn btn-sm btn-primary' type="submit">Apply</button>
-    <a class="btn btn-sm btn-outline-primary" href="{% url 'variance:variance_live_report' %}">Clear</a>
-  </form>
-  {% if has_search %}
-    <h2 class='mt-2'>Filtered Results</h2>
-    <div class="cards variance-kpis" id="varianceKpiCards">
-      <div class="kpi"><div class="lbl">TK Book Value</div><div class="val">${{ tk_book_value_filtered|floatformat:0|intcomma }}</div></div>
-      <div class="kpi green"><div class="lbl">TK Count Value</div><div class="val">${{ tk_count_value_filtered|floatformat:0|intcomma }}</div></div>
-      <div class="kpi amber"><div class="lbl">TK Net Variance</div><div class="val {% if tk_net_val_filtered < 0 %}neg{% endif %}">${{ tk_net_val_filtered|floatformat:0|intcomma }}</div></div>
-      <div class="kpi"><div class="lbl">TK Variance Accuracy</div><div class="val">{{ tk_net_acc_filtered|floatformat:1 }}%</div></div>
-      <div class="kpi"><div class="lbl">TK Abs. Variance</div><div class="val">${{ tk_abs_val_filtered|floatformat:0|intcomma }}</div></div>
-      <div class="kpi"><div class="lbl">TK Abs. Variance Accuracy</div><div class="val">{{ tk_abs_acc_filtered|floatformat:1 }}%</div></div>
-      <div class="kpi cs-kpi"><div class="lbl">CS Avg P/N Qty Accuracy</div><div class="val">{% if cs_avg_acc_filtered is not None %}{{ cs_avg_acc_filtered|floatformat:1 }}%{% else %}—{% endif %}</div></div>
-      <div class="kpi amber"><div class="lbl">CS Abs. Qty Variance</div><div class="val">{{ cs_abs_qty_filtered|floatformat:-4|intcomma }}</div></div>
+    <div>
+  <button class='btn btn-sm btn-primary' type="submit">Apply</button><a class="btn btn-sm btn-outline-primary" href="{% url 'variance:variance_by_sap_location' %}">Clear</a>
     </div>
-{% endif %}
-</section>
+</form></section>
 
-
-{% if can_decide and not is_closed %}
-{% comment %} <form method="post" action="{% url 'portal:variance-submit-post' %}" id="varianceDecisionForm"> {% endcomment %}
-<form method="post" action="{% url 'variance:post_batch_create' %}" id="varianceDecisionForm">
-  {% csrf_token %}
-  <section class="card variance-action-card">
-    <div class="variance-action-title"><div><span class="section-kicker">Post Review</span><b><span id="varianceSelectedCount">0</span> P/N line(s) selected</b></div></div>
-    <div class="variance-action-fields">
-      <div class="field-grow"><label>Decision reason</label><input name="reason" maxlength="240" placeholder="Why these variances should be posted"></div>
-      <div><label>Post Batch name</label><input name="batch_name" maxlength="160" required placeholder="e.g. WIP Posting 1"></div>
-      <div class="field-grow"><label>Batch note</label><input name="batch_note" maxlength="500" placeholder="Scope or CM handoff detail"></div>
-      <div class="variance-select-actions">
-        <button type="button" class="btn btn-sm btn-outline-primary" id="varianceSelectAll">Select all</button>
-        <button type="button" class="btn btn-sm btn-outline-primary" id="varianceUnselectAll">Unselect all</button>
-        <button type="submit"  class='btn btn-sm btn-primary'>Create Draft Post Batch</button>
-      </div>
-    </div>
-    <p class="mut variance-action-note">A selected P/N adds every non-zero SAP-location variance inside your approved scope to one Draft Batch. CM reviews the Draft and records the SAP 901/902 posting document in Open Batches.</p>
-  </section>
+{% if has_search %}
+<div class="cards variance-kpis" id="varianceKpiCards">
+  <div class="kpi"><div class="lbl">TK Book Value</div><div class="val">${{ tk_book_value_filtered|floatformat:0|intcomma }}</div></div>
+  <div class="kpi green"><div class="lbl">TK Count Value</div><div class="val">${{ tk_count_value_filtered|floatformat:0|intcomma }}</div></div>
+  <div class="kpi amber"><div class="lbl">TK Net Variance</div><div class="val {% if tk_net_val_filtered < 0 %}neg{% endif %}">${{ tk_net_val_filtered|floatformat:0|intcomma }}</div></div>
+  <div class="kpi"><div class="lbl">TK Variance Accuracy</div><div class="val">{{ tk_net_acc_filtered|floatformat:1 }}%</div></div>
+  <div class="kpi"><div class="lbl">TK Abs. Variance</div><div class="val">${{ tk_abs_val_filtered|floatformat:0|intcomma }}</div></div>
+  <div class="kpi"><div class="lbl">TK Abs. Variance Accuracy</div><div class="val">{{ tk_abs_acc_filtered|floatformat:1 }}%</div></div>
+  <div class="kpi cs-kpi"><div class="lbl">CS Avg P/N Qty Accuracy</div><div class="val">{% if cs_avg_acc_filtered is not None %}{{ cs_avg_acc_filtered|floatformat:1 }}%{% else %}—{% endif %}</div></div>
+  <div class="kpi amber"><div class="lbl">CS Abs. Qty Variance</div><div class="val">{{ cs_abs_qty_filtered|floatformat:-4|intcomma }}</div></div>
+</div>
 {% endif %}
+
 
 <section class="card variance-report-card">
-  <div class="table-section-head"><div><h2>Variance Detail</h2><span class="mut">{{ variance_row_count }} P/N(s) · all matching rows shown · <b>·</b> means a record exists with zero variance · <b>—</b> means no record</span></div></div>
+  <div class="table-section-head"><div><h2>SAP Location variance</h2><span class="mut">Target accuracy ≥ 99.0% · red is below target; green has reached target.</span></div></div>
+  {% if has_search %}
   <div class="variance-top-scroll" id="varianceTopScroll"><div></div></div>
   <div class="variance-table-scroll audit-candidate-wrap" id="varianceTableScroll">
-  <table class="variance-pivot thead-sticky" id="variancePivot">
-    <thead><tr>
-      {% if can_decide and not is_closed %}
-      <th class="select-col"><input type="checkbox" id="varianceHeaderSelect" aria-label="Select all P/Ns"></th>
-      {% endif %}<th class="sticky-pn">P/N</th><th>Description</th><th>BU</th><th class="num">MAP$</th><th>Type</th>      
-      
-      {% for location in tk_locations %}<th class="num sap-head">{{ location.code }}<small>{{ location.department }} · TK</small></th>{% endfor %}
-      {% if tk_locations %}<th class="num total-col">TK Var Qty</th><th class="num total-col">TK Var Value</th><th class="num total-col">TK Abs Var</th>{% endif %} 
-      {% for location in cs_locations %}<th class="num sap-head cs-head">{{ location.code }}<small>{{ location.department }} · CS</small></th>{% endfor %}
-      {% if cs_locations %}<th class="num total-col cs-total">CS Var Qty</th><th class="num total-col cs-total">CS Abs Qty</th><th class="num total-col cs-total">CS Qty Accuracy</th>{% endif %}
-      <th>Resolution</th><th class="comment-col">Comments</th>
-    </tr></thead>
-    <tbody>{% for row in current_page_obj %}
-    <tr>
-      {% if can_decide and not is_closed %}
-      <td class="select-col"><input class="variance-row-check" type="checkbox" name="part_number" value="{{ row.part.part_number }}" {% if row.tk_var_qty == 0 and row.cs_var_qty == 0 %}disabled{% endif %} aria-label="Select {{ row.part.part_number }}"></td>
+  <table class="capture-detail-table sortable-table">
+  <thead><tr><th>P/N</th><th>Description</th><th>BU</th><th>Ownership</th><th>SAP</th><th>Type</th><th class="num">MAP$</th><th class="num">Book Qty</th><th class="num">Count Qty</th><th class="num">Var Qty</th><th class="num">Var Value</th><th class="num">CS Qty Acc.</th></tr></thead>
+  <tbody>
+  {% for row in variance_rows %}
+  <tr>
+    <td><b>{{ row.part.part_number }}</b></td>
+    <td>{{ row.part.description }}</td>
+    <td>{{ row.part.business_unit }}</td>
+    <td>{{ row.sap_location.department }}</td>
+    <td><span class="chip">{{ row.sap_location.code }}</span></td>
+    <td>{{ row.inventory_type }}</td>
+    <td class="num" data-sort="{{ row.map_price|default:0 }}">${{ row.map_price|floatformat:2|intcomma }}</td>
+    <td class="num">{{ row.sap_quantity|floatformat:-4|intcomma }}</td>
+    <td class="num ">{{ row.count_quantity|floatformat:-4|intcomma }}</td>
+    <td class="num {% if row.variance_quantity < 0 %}neg{% endif %}" data-sort="{{ row.variance_quantity_abs|default:0 }}">{{ row.variance_quantity|floatformat:-2|intcomma }}</td>
+    <td class="num {% if row.variance_value < 0 %}neg{% endif %}" data-sort="{{ row.variance_value_abs|default:0 }}">${{ row.variance_value|floatformat:2|intcomma }}</td>
+    <td class="num">
+    {% if row.inventory_type == 'CS' %}
+      {% if row.cs_qty_accuracy is None %}-- --
+      {% else %}{{ row.cs_qty_accuracy|floatformat:-2|intcomma }}%
       {% endif %}
-      <td class="sticky-pn"><div class="variance-pn-cell">
-        <a href="{% url 'variance:variance_by_part' %}?part_number={{ row.part.part_number|urlencode }}"><b>{{ row.part.part_number }}</b></a>
-        {% if row.previous_pi_history %}
-        <button type="button" class="variance-history-toggle" data-history-row="varianceHistory{{ row.part_id }}" aria-expanded="false" aria-label="Show previous PI history for {{ row.part.part_number }}" title="Previous PI history">
-        <span aria-hidden="true">▸</span></button>{% endif %}</div>
-      </td>
-      <td class="desc" title="{{ row.part.description }}">{{ row.part.description }}</td><td>{{ row.part.business_unit|default:'-- --' }}</td><td class="num">${{ row.part.price|floatformat:2|intcomma }}</td><td><span class="chip">{{ row.inventory_type }}</span></td>
-      
-      {% for cell in row.tk_cells %}
-        <td class="num">
-        {% if cell == "-- --" %}
-          <span class="blank">{{cell}}</span>
-        {% else %}
-          {% if cell == 0 %}<span class="zero"><i class='fa fa-check text-success'></i></span>
-          {% elif cell < 0 %}<span class="neg">{{ cell|floatformat:-4 }}</span>
-          {% else %}<span class="pos">+{{ cell|floatformat:-4 }}</span>
-          {% endif %}
-        {% endif %}
-        </td>
-      {% endfor %}
-      {% if tk_locations %}
-      <td class="num total-col {% if row.tk_var_qty < 0 %}neg{% elif row.tk_var_qty > 0 %}pos{% endif %}">{{ row.tk_var_qty|floatformat:-4 }}</td>
-      <td class="num total-col {% if row.tk_var_value < 0 %}neg{% elif row.tk_var_value > 0 %}pos{% endif %}">${{ row.tk_var_value|floatformat:2|intcomma }}</td>
-      <td class="num total-col">${{ row.tk_abs_var|floatformat:2|intcomma }}</td>
-      {% endif %}
-      {% for cell in row.cs_cells %}
-        <td class="num">
-        {% if cell == "-- --" %}
-          <span class="blank">{{cell}}</span>
-        {% else %}
-          {% if cell == 0 %}<span class="zero"><i class='fa fa-check text-success'></i></span>
-          {% elif cell < 0 %}<span class="neg">{{ cell|floatformat:-4 }}</span>
-          {% else %}<span class="pos">+{{ cell|floatformat:-4 }}</span>
-          {% endif %}
-        {% endif %}</td>
-      {% endfor %}
-      {% if cs_locations %}
-      <td class="num total-col cs-total {% if row.cs_var_qty < 0 %}neg{% elif row.cs_var_qty > 0 %}pos{% endif %}">{{ row.cs_var_qty|floatformat:-4 }}</td>
-      <td class="num total-col cs-total">{{ row.cs_abs_qty|floatformat:-4 }}</td>
-      <td class="num total-col cs-total">{% if row.cs_accuracy is not None %}{{ row.cs_accuracy|floatformat:1 }}%{% else %}—{% endif %}</td>
-      {% endif %}
-      <td><a class="resolution-chip {{ row.resolution_class }}" href="{% url 'variance:variance_by_part' %}?part_number={{ row.part.part_number|urlencode }}">{{ row.resolution_status }}</a></td>
-      <td class="comment-col"><button type="button" class="variance-comment-bubble" title="View comments" onclick='show_comments("{{ row.part.part_number }}")'>💬</button></td>
-    </tr>
-    {% if row.previous_pi_history %}
-    <tr class="variance-history-row" id="varianceHistory{{ row.part_id }}" hidden>
-      <td colspan="{{ variance_colspan }}">
-        <div class="variance-history-panel">
-          <div class="variance-history-heading">
-            <div><span>Previous PI history</span><b>{{ row.previous_pi_history.cycle.name }}</b></div>
-            <small>{{ row.previous_pi_history.capture.name }} · frozen {{ row.previous_pi_history.capture.captured_at|date:'Y-m-d H:i' }}</small>
-          </div>
-          <div class="scroll">
-            <table class="variance-history-table">
-              <thead><tr><th>SAP Location</th><th class="num">Variance Qty</th><th class="num">Variance Amount</th><th>Status</th><th>SAP Document</th></tr></thead>
-              <tbody>
-                {% for item in row.previous_pi_history.lines %}
-                <tr>
-                  <td><b>{{ item.sap_location }}</b><small>{{ item.department }}</small></td>
-                  <td class="num {% if item.variance_quantity < 0 %}neg{% elif item.variance_quantity > 0 %}pos{% endif %}">{{ item.variance_quantity|floatformat:-4|intcomma }}</td>
-                  <td class="num {% if item.variance_value < 0 %}neg{% elif item.variance_value > 0 %}pos{% endif %}">${{ item.variance_value|floatformat:2|intcomma }}</td>
-                  <td><span class="history-status">{{ item.history_status_label }}</span></td><td>{{ item.sap_document_number|default:'—' }}</td>
-                </tr>
-                {% endfor %}
-              </tbody>
-            </table>
-          </div>
-        </div>
-      </td>
-    </tr>{% endif %}{% empty %}<tr><td colspan="99" class="mut">No P/Ns match these filters. Choose “All P/Ns” to include zero-variance records.</td></tr>{% endfor %}
-    </tbody>
-  </table>
+    {% else %}-- --
+    {% endif %}</td>
+  </tr>
+  {% empty %}
+  <tr><td colspan="99">No frozen variance lines in your scope.</td></tr>
+  {% endfor %}
   </div>
+  {% endif %}
 </section>
 {% if can_decide and not is_closed %}</form>{% endif %}
 
 
 {% endblock %}
-{% block scripts %}<script>
+{% block scripts %}
+<script>
 $(function () {
   const $top = $('#varianceTopScroll');
   const $body = $('#varianceTableScroll');
-  const $table = $('#variancePivot');
+  const $table = $('.capture-detail-table');
 
   if ($top.length && $body.length && $table.length) {
     const updateScrollWidth = function () {
@@ -282,5 +176,5 @@ $(function () {
 
 
 </script>
-<script src="{% static 'variance/live_report.js' %}?v=1.0"></script>
+<script src="{% static 'variance/live_report.js' %}?v=1.0"></script> 
 {% endblock %}
