@@ -1,9 +1,5 @@
 from django.urls import path
-from cycles.app_views.cycles import (
-    cycles,
-    create_cycle,
-    review_cycle,
-)
+from cycles.app_views.cycles import cycles, create_cycle, review_cycle, close_cycle
 from cycles.app_views.cycle_tags import (
     tag_setup,
     tag_create,
@@ -18,6 +14,7 @@ urlpatterns = [
     path("", cycles, name="cycles"),
     path("review_cycle", review_cycle, name="review_cycle"),
     path("create_cycle", create_cycle, name="create_cycle"),
+    path("close_cycle/<int:cycle_id>", close_cycle, name="close_cycle"),
 ]
 
 

@@ -10,7 +10,7 @@
 
 {% if not cycle_ref %}
 <section class="tag-range-context disabled row">
-  <div class='col-md-4'><span>Current PI only</span><h2>No Open PI Cycle</h2></div>
+  <div class='col-md-4'><span>Current PI only</span><h2>No Open PI Cycle for Plant {{plant_ref.code}}</h2></div>
   <div class='col-md-7'>
     <h6 class='fw-bold text-danger'>Create or open a <a class='btn btn-sm btn-danger fw-bold' href='{% url "cycles:cycles" %}'>PI Cycle</a> to enable Count:Tag Key-in. </h6>
   </div>
@@ -20,6 +20,7 @@
   <div class='col-md-4'><span>Current PI only</span><h2>{{ cycle_ref.name }}</h2></div>
 </section>
 
+{% if active_cycle_can_modify_counts %}
 <section class="card channel-entry-card">
   <div class="pane-title">Enter count</div>
   <form method="post" class="count-entry-grid" id="count-entry-form" action="{% url 'count:count_tag_create' %}">
@@ -57,6 +58,7 @@
     <div><label>Action</label><button class='btn btn-primary' type="submit">Submit Count</button></div>
   </form>
 </section>
+{% endif %}
 
 <section class="card channel-filter-card">
   <form method="get" class="inline filter-form">
@@ -82,7 +84,13 @@
         <td class="mono">{{ item.tag_number }}</td>
         <td>{{ item.tag_range.sap_location.code }}</td>
         <td>{{ item.tag_range.physical_location.name }}</td>
-      <td><button type="button" class="btn btn-sm btn-primary" onclick="search_tag('{{ item.tag_number }}')">Count</button></td>
+      <td>
+      {% if active_cycle_can_modify_counts %}
+      <button type="button" class="btn btn-sm btn-primary" onclick="search_tag('{{ item.tag_number }}')">Count</button>
+      {% else %}
+      <span class="mut">Locked</span>
+      {% endif %}
+      </td>
       </tr>
       {% empty %}<tr><td colspan="5" class="mut">No blank tags match the current filter.</td></tr>{% endfor %}
     </tbody></table></div>
@@ -102,7 +110,12 @@
       </td>
       <td class="num">{{ item.quantity }}</td>
       <td>{{ item.counter_name|default:"—" }}</td>
-      <td><button type="button" class="btn btn-sm btn-primary" onclick="edit_tag_part('{{ item.tag_number }}', '{{item.part_number}}', '{{item.quantity|floatformat:-4}}')">Edit</button>
+      <td>
+      {% if active_cycle_can_modify_counts %}
+      <button type="button" class="btn btn-sm btn-primary" onclick="edit_tag_part('{{ item.tag_number }}', '{{item.part_number}}', '{{item.quantity|floatformat:-4}}')">Edit</button>
+      {% else %}
+      <span class="mut">Locked</span>
+      {% endif %}
       </td>
       {% empty %}<tr><td colspan="6" class="mut">No counted tags match the current filter.</td></tr>{% endfor %}
     </tbody></table></div>

@@ -1,6 +1,6 @@
 from django.db.models.functions import Abs
 
-from audit.models import AuditCorrection
+from audit.models import AuditCorrection, AuditPlan
 from core._imports_for_views import *
 from core.app_functions import http_excel
 from core.context_processors import get_basic_info
@@ -72,7 +72,7 @@ def capture_create(request):
         messages.error(
             request,
             mark_safe(
-                "There are unresolved count intake exceptions for this cycle. <br><br>GO TO: <a href='/count/intake_exceptions'>Count: Pending Station</a> to resolve pending records."
+                "There are unresolved count intake exceptions for this cycle. <br><br>GO TO: <a href='/count/pending_station'>Count: Pending Station</a> to resolve pending records."
             ),
         )
         return redirect("variance:capture_view")
@@ -101,6 +101,34 @@ def capture_create(request):
         existing_capture = PICapture.objects.filter(cycle=active_cycle, capture_type=capture_type).first()
         if existing_capture:
             messages.warning(request, f"A capture record already exists for this cycle and capture type: {capture_type}.")
+            return redirect("variance:capture_view")
+
+    if capture_type == "FIVE_DAY_FINAL":
+        existing_capture = PICapture.objects.filter(cycle=active_cycle, capture_type="BASELINE").first()
+        if not existing_capture:
+            messages.warning(
+                request, "A FIVE_DAY_FINAL capture record cannot be created without an existing BASELINE capture for this cycle."
+            )
+            return redirect("variance:capture_view")
+
+    if capture_type in ["BASELINE", "FIVE_DAY_FINAL"]:
+        audit_plans = AuditPlan.objects.filter(cycle=active_cycle)
+        if not audit_plans.exists():
+            messages.error(
+                request,
+                mark_safe(
+                    "No audit plans for this cycle. <br><br>GO TO: <a href='/audit/audit_planning'>Audit Plans</a> to resolve pending records."
+                ),
+            )
+            return redirect("variance:capture_view")
+
+        elif audit_plans.exclude(status="Submitted").exists():
+            messages.error(
+                request,
+                mark_safe(
+                    "All Audit Plans must have result submitted. <br><br>GO TO: <a href='/audit/audit_planning'>Audit Plans</a> to resolve pending records."
+                ),
+            )
             return redirect("variance:capture_view")
 
     curr_var_set = CycleVariance.objects.filter(cycle=active_cycle, plant=plant)

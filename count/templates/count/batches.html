@@ -10,7 +10,7 @@
 
 {% if not cycle_ref %}
 <section class="tag-range-context disabled row">
-  <div class='col-md-4'><span>Current PI only</span><h2>No Open PI Cycle</h2></div>
+  <div class='col-md-4'><span>Current PI only</span><h2>No Open PI Cycle for Plant {{plant_ref.code}}</h2></div>
   <div class='col-md-7'>
     <h6 class='fw-bold text-danger'>Create or open a <a class='btn btn-sm btn-danger fw-bold' href='{% url "cycles:cycles" %}'>PI Cycle</a> to enable Count Result Upload. </h6>
   </div>
@@ -20,6 +20,7 @@
   <div class='col-md-4'><span>Current PI only</span><h2>{{ cycle_ref.name }}</h2></div>
 </section>
 
+{% if active_cycle_can_modify_counts %}
 <section class="card channel-upload-card">
   <div class="pane-title">Upload Completed Count Template</div>
   <form method="post" enctype="multipart/form-data" class="channel-upload-form" action="{% url 'count:count_file_upload' %}" onsubmit="show_loader(true)">{% csrf_token %}
@@ -30,6 +31,7 @@
   </form>
   <p class="mut">Every accepted row receives its own Count Record ID. Unknown P/Ns go to Pending Station. Loading the same file again creates a new batch, so <b class="text-danger fw-bold">REVERSE</b> an incorrect batch before reloading it.</p>
 </section>
+{% endif %}
 <section class="card">
   <div class="table-section-head"><div><h2>Batch History</h2><span class="mut">Latest 50 {{ page_title }} batches. Open a batch to inspect rows and edit results, or reverse it here.</span></div></div>
   <div class="scroll"><table class="count-batch-history"><thead><tr><th>File / Note</th><th>Status</th><th class="num">Rows</th><th class="num">Ready</th><th class="num">Errors</th><th>Created</th><th>Actions</th></tr></thead><tbody>
@@ -48,7 +50,11 @@
       {% else %}
         <a class="btn btn-sm btn-outline-primary" href="{% url 'count:count_batch' item.id %}">Open Detail</a>
         {% if item.status == 'Imported' %}
-        <button class="btn btn-sm btn-outline-danger" onclick='confirm_reverse({{ item.id }})'>Reverse</button>
+          {% if active_cycle_can_modify_counts %}
+          <button class="btn btn-sm btn-outline-danger" onclick='confirm_reverse({{ item.id }})'>Reverse</button>
+          {% else %}
+          <span class="mut">Locked</span>
+          {% endif %}
         {% endif %}
       {% endif %}
       </div></td>

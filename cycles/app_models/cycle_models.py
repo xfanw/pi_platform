@@ -37,6 +37,12 @@ class PICycle(TimeStampedModel):
     def __str__(self):
         return f"{self.plant.code} / {self.name}"
 
+    @property
+    def final_capture(self):
+        from variance.app_models.capture_models import PICapture
+
+        return PICapture.objects.filter(cycle=self, capture_type="FIVE_DAY_FINAL").first()
+
 
 class CycleSAPLocation(ActiveModel):
     plant = models.ForeignKey(Plant, on_delete=models.CASCADE, related_name="sap_location_scope")

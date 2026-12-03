@@ -2,6 +2,7 @@ from core._imports_for_views import *
 from cycles.app_functions.cycle import gen_cycle_name
 from cycles.models import CyclePhysicalLocation, CycleSAPLocation, CycleSubLocation, PICycle
 from site_setting.models import PhysicalLocation, SAPLocation, SubLocation
+from variance.app_models.capture_models import PICapture
 
 PERMISSION = "Setting.PI Cycles"
 
@@ -49,112 +50,18 @@ def cycles(request):
     else:
         context["open_cycle"] = active_cycle
     context["cycle_history"] = PICycle.objects.filter(plant=plant).order_by("-id")
+    final_capture = PICapture.objects.filter(cycle=active_cycle, capture_type="FIVE_DAY_FINAL").first()
+    context["close_final_capture"] = True if final_capture else False
+
+    can_view_captures, _ = check_permission(curr_user, plant, "5-Day Update.Capture History")
+    context["can_view_captures"] = can_view_captures
+
     context.update(
         {
-            # "cycle_history": cycle_history,
-            # "form": form,
-            "portal_can_view_captures": True,
-            # "preview": True,
-            # "may_manage": True,
-            "may_close": True,
-            "close_final_capture": False,
-            "close_blockers": ["a", "b"],
+            # "close_blockers": ["a", "b"],
         }
     )
-    # may_manage = user_has_scoped_action(request.user, "cycles.add_picycle", plant_id=plant.pk)
-    # may_close = user_has_scoped_action(request.user, "cycles.close_picycle", plant_id=plant.pk)
-    # open_cycle = PICycle.objects.filter(plant=plant, status=CycleStatus.OPEN).first()
 
-    # if request.method == "POST":
-    #     action = request.POST.get("action")
-    #     if action == "close":
-    #         if not may_close:
-    #             raise PermissionDenied("Your role cannot close this PI Cycle.")
-    #         if open_cycle is None or str(open_cycle.pk) != request.POST.get("cycle_id"):
-    #             messages.error(request, "That open PI Cycle is no longer available. Refresh and try again.")
-    #             return redirect("portal:cycles")
-    #         try:
-    #             closed = close_cycle(
-    #                 cycle_id=open_cycle.pk,
-    #                 closed_by=request.user,
-    #                 blocker_checks=(lambda cycle: " ".join(cycle_close_readiness(cycle)) or None,),
-    #             )
-    #             messages.success(
-    #                 request,
-    #                 f"{closed.name} closed. {closed.follow_up_created_count} unresolved P/N × SAP Location item(s) were carried to Follow-up.",
-    #             )
-    #             return redirect("portal:cycles")
-    #         except ValidationError as exc:
-    #             messages.error(request, " ".join(exc.messages))
-    #         form = CycleCreateForm(plant=plant)
-    #     else:
-    #         if not may_manage:
-    #             raise PermissionDenied("Your role cannot create a PI Cycle for this Plant.")
-    #         form = CycleCreateForm(request.POST, plant=plant)
-    #     if action != "close" and form.is_valid():
-    #         if action == "preview":
-    #             preview = form.cleaned_data
-    #         elif action == "create":
-    #             try:
-    #                 cycle = create_open_cycle(
-    #                     plant_id=plant.pk,
-    #                     name=form.cleaned_data["name"],
-    #                     opened_by=request.user,
-    #                     sap_location_ids=form.cleaned_data["sap_location_ids"],
-    #                     physical_location_ids=form.cleaned_data["physical_location_ids"],
-    #                     sub_location_ids=form.cleaned_data["sub_location_ids"],
-    #                 )
-    #                 messages.success(request, f"{cycle.name} created and opened.")
-    #                 return redirect("portal:cycles")
-    #             except ValidationError as exc:
-    #                 messages.error(request, " ".join(exc.messages))
-    #     elif action != "close":
-    #         messages.error(request, "Please complete the required PI name and SAP Location scope.")
-    # else:
-    #     form = CycleCreateForm(plant=plant)
-
-    # close_final_capture = None
-    # close_blockers = []
-    # if open_cycle:
-    #     close_final_capture = (
-    #         PICapture.objects.filter(
-    #             cycle=open_cycle,
-    #             capture_type__in=[CaptureType.FIVE_DAY_FINAL, CaptureType.CLOSE_FINAL],
-    #         )
-    #         .order_by("-captured_at")
-    #         .first()
-    #     )
-    #     close_blockers = cycle_close_readiness(open_cycle)
-
-    # cycle_history = list(
-    #     PICycle.objects.filter(plant=plant)
-    #     .select_related("opened_by", "closed_by")
-    #     .prefetch_related(
-    #         Prefetch(
-    #             "captures",
-    #             queryset=PICapture.objects.filter(
-    #                 capture_type__in=[
-    #                     CaptureType.FIVE_DAY_FINAL,
-    #                     CaptureType.CLOSE_FINAL,
-    #                 ]
-    #             ).order_by("-captured_at"),
-    #             to_attr="final_captures",
-    #         )
-    #     )
-    #     .annotate(
-    #         follow_up_count=Count("follow_up_items", distinct=True),
-    #         follow_up_open_count=Count(
-    #             "follow_up_items",
-    #             filter=~Q(follow_up_items__status__in=TERMINAL_FOLLOW_UP_STATUSES),
-    #             distinct=True,
-    #         ),
-    #     )
-    # )
-    # for item in cycle_history:
-    #     item.final_capture = next(
-    #         (capture for capture in item.final_captures if capture.capture_type == CaptureType.FIVE_DAY_FINAL),
-    #         item.final_captures[0] if item.final_captures else None,
-    #     )
     return render(request, "cycles/cycles.html", context)
 
 
@@ -287,4 +194,32 @@ def create_cycle(request):
         return redirect("cycles:cycles")
 
     messages.success(request, f"Cycle {cycle_name} created and opened.")
+    return redirect("cycles:cycles")
+
+
+@login_required
+def close_cycle(request, cycle_id):
+    curr_user = request.user
+    context = get_basic_info(request)
+    plant = context["plant_ref"]
+    if not plant:
+        messages.error(request, "No Plant is available in your approved scope.")
+        return redirect("core:home")
+
+    can_act, msg = check_permission(curr_user, plant, PERMISSION, True)
+    if not can_act:
+        messages.error(request, mark_safe(f"You do NOT have permission to view PI Cycles. {msg}"))
+        return redirect("core:home")
+
+    curr_time = datetime.now().astimezone()
+
+    PICycle.objects.filter(id=cycle_id).update(
+        status="CLOSED",
+        closed_at=curr_time,
+        closed_by=curr_user,
+        updated_at=curr_time,
+        updated_by=curr_user,
+    )
+
+    messages.success(request, f"Cycle closed successfully.")
     return redirect("cycles:cycles")

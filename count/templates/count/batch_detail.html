@@ -14,7 +14,8 @@
     <form method="post" action="{% url 'count:count_batch_confirm' batch_id=batch.id %}" onsubmit="show_loader(true)">
       {% csrf_token %}<button class='btn btn-primary' type="submit">Confirm Import</button>
     </form>
-    {% else %}
+    {% endif %}
+    {% if batch.status == 'Imported' and active_cycle_can_modify_counts %}
       <button class='btn btn-sm btn-primary' type='button' onclick='show_under_developing()'>Create Record</button>
     {% endif %}
   </div>
@@ -80,7 +81,13 @@
         <td>{% if row.is_valid %}<span class="positive"><b>Ready</b></span>{% else %}<span class="negative"><b>Fix required</b></span>{% for error in row.validation_errors %}<small>{{ error }}</small>{% endfor %}{% endif %}</td>
         {% if batch.status == 'Imported' %}
         {% comment %} <td><button type='button' class='btn btn-sm btn-primary' onclick="edit_imported_record('{{ row.id }}', '{{ row.part.part_number|default:"" }}', '{{ row.quantity|floatformat:-2|default:"" }}', '{{ row.sap_location.code|default:"" }}', '{{ row.physical_location.name|default:"" }}', '{{ row.sub_location.name|default:"" }}', '{{ row.tag_number|default:"" }}')">Edit</button></td> {% endcomment %}
-        <td><button type='button' class='btn btn-sm btn-primary' onclick="show_under_developing()">Edit</button></td>
+        <td>
+        {% if active_cycle_can_modify_counts %}
+        <button type='button' class='btn btn-sm btn-primary' onclick="show_under_developing()">Edit</button>
+        {% else %}
+        <span class="mut">Locked</span>
+        {% endif %}
+        </td>
         {% endif %}
       </tr>
     {% empty %}

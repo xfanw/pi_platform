@@ -11,7 +11,7 @@
 
 {% if not cycle_ref %}
 <section class="tag-range-context disabled row">
-  <div class='col-md-4'><span>Current PI only</span><h2>No Open PI Cycle</h2></div>
+  <div class='col-md-4'><span>Current PI only</span><h2>No Open PI Cycle for Plant {{plant_ref.code}}</h2></div>
   <div class='col-md-7'>
     <h6 class='fw-bold text-danger'>Create or open a <a class='btn btn-sm btn-danger fw-bold' href='{% url "cycles:cycles" %}'>PI Cycle</a> to enable Count:Manual Key-In. </h6>
   </div>
@@ -21,6 +21,7 @@
   <div class='col-md-4'><span>Current PI only</span><h2>{{ cycle_ref.name }}</h2></div>
 </section>
 
+{% if active_cycle_can_modify_counts %}
 <section class="card channel-entry-card">
   <div class="pane-title">Enter count</div>
   <form method="post" class="row" id="count-entry-form" action="{% url 'count:count_manual_create' %}">
@@ -52,6 +53,7 @@
     </div>
   </form>
 </section>
+{% endif %}
 
 <section class="card channel-filter-card">
   <form method="get" class="inline filter-form" action="{% url 'count:count_manual' %}">
@@ -80,8 +82,12 @@
       <td class="num">{{ item.quantity }}</td>
       <td>{{ item.counter_name|default:"—" }}</td>
       <td>
+      {% if active_cycle_can_modify_counts %}
       <button class='btn btn-sm btn-primary' onclick="edit_manual_part('{{ item.id }}', '{{ item.part.part_number }}', '{{ item.quantity|floatformat:-4 }}')">Edit</button>
       <button class='btn btn-sm btn-danger' onclick="remove_manual_part('{{ item.id }}')">Remove</button>
+      {% else %}
+      <span class="mut">Locked</span>
+      {% endif %}
       </td>
       {% empty %}<tr><td colspan="7" class="mut">No counted tags match the current filter.</td></tr>{% endfor %}
     </tbody></table></div>

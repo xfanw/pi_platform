@@ -5,7 +5,7 @@
 <div class="page-heading"><div><h1>Pending Station</h1><p class="page-sub">Unknown P/N count entries remain outside Count Results and variance until an authorized reviewer approves, maps or rejects them.</p></div></div>
 {% if not cycle_ref %}
 <section class="tag-range-context disabled row">
-  <div class='col-md-4'><span>Current PI only</span><h2>No Open PI Cycle</h2></div>
+  <div class='col-md-4'><span>Current PI only</span><h2>No Open PI Cycle for Plant {{plant_ref.code}}</h2></div>
   <div class='col-md-7'>
     <h6 class='fw-bold text-danger'>Create or open a <a class='btn btn-sm btn-danger fw-bold' href='{% url "cycles:cycles" %}'>PI Cycle</a> to enable Pending Station. </h6>
   </div>

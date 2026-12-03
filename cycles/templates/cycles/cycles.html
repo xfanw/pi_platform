@@ -19,18 +19,16 @@
   {% if may_manage_cycles %}
     {% if close_final_capture %}
       <p><b>5-Day Final (= Close Final) ready:</b> {{ close_final_capture.name }}. Undecided non-zero lines will open automatically in Follow-up.</p>
-      {% if may_close %}
-        <form method="post" onsubmit="return confirm('Close this PI? Count, Audit and Variance become read-only, and unresolved Close Final lines move to Follow-up.');">
-        {% csrf_token %}<input type="hidden" name="action" value="close"><input type="hidden" name="cycle_id" value="{{ open_cycle.pk }}">
+        <form method="post" action="{% url 'cycles:close_cycle' open_cycle.pk %}">
+        {% comment %} <form method="post" action="{% url 'cycles:close_cycle' open_cycle.pk %}" onsubmit="return confirm('Close this PI? Count, Audit and Variance become read-only, and unresolved Close Final lines move to Follow-up.');"> {% endcomment %}
+        {% csrf_token %}
         <button type="submit" class="btn btn-sm btn-outline-danger">Close this PI</button>
         </form>
-      {% endif %}
     {% else %}
       <p><b>Close is not ready.</b> Create the 5-Day Final (= Close Final) after clearing every update request. Individual Post / Not Post decisions are not required.</p>
-      {% comment %} {% if portal_can_view_captures %}<a class="btn ghost" href="{% url 'captures:history' %}">Open Capture History</a>{% endif %} {% endcomment %}
-      {% if portal_can_view_captures %}<a class="btn btn-sm btn-outline-primary" onclick="show_under_developing()">Open Capture History</a>{% endif %}
+      {% if can_view_captures %}<a class="btn btn-sm btn-outline-primary" href="{% url 'variance:capture_view' %}">Open Capture History</a>{% endif %}
     {% endif %}
-    {% if close_blockers %}<details><summary>{{ close_blockers|length }} close readiness blocker{{ close_blockers|length|pluralize }}</summary><ul>{% for blocker in close_blockers %}<li>{{ blocker }}</li>{% endfor %}</ul></details>{% endif %}
+    {% comment %} {% if close_blockers %}<details><summary>{{ close_blockers|length }} close readiness blocker{{ close_blockers|length|pluralize }}</summary><ul>{% for blocker in close_blockers %}<li>{{ blocker }}</li>{% endfor %}</ul></details>{% endif %} {% endcomment %}
   {% endif %}
   </div>
 </section>
@@ -91,7 +89,11 @@
       <td class="mut">{{ item.closed_at|date:'Y-m-d H:i'|default:'-- --' }}</td>
       <td class="center">{{ item.sap_location_scope.count }}</td>
       <td class="center">{{ item.physical_location_scope.count }}</td>
-      <td>{% if item.status == 'CLOSED' %}{% if item.final_capture and portal_can_view_captures %}<a href="{% url 'captures:detail' item.final_capture.capture_id %}">View Final Capture</a> · <a href="{% url 'captures:excel' item.final_capture.capture_id %}">Download Variance + Count Excel</a>{% else %}<span class="mut">Archived reports unavailable</span>{% endif %}{% if portal_can_view_follow_up and item.follow_up_count %} · <a href="{% url 'follow_up:dashboard' %}?cycle={{ item.pk }}">Follow-up {{ item.follow_up_open_count }}/{{ item.follow_up_count }} open</a>{% endif %}{% else %}<span class="mut">Available after close</span>{% endif %}</td></tr>
+      <td>{% if item.status == 'CLOSED' %}
+      {% if item.final_capture and can_view_captures %}
+      <a class='btn btn-sm btn-primary' href="{% url 'variance:capture_detail' item.final_capture.id %}">View Final Capture</a> · <button class="btn btn-sm btn-outline-success" type="button" onclick="downloadFromBackend('{% url 'variance:capture_download' item.final_capture.id %}');">Download Variance + Count Excel</button>{% else %}<span class="mut">Archived reports unavailable</span>{% endif %}
+      {% if portal_can_view_follow_up and item.follow_up_count %} · <a href="{% url 'follow_up:dashboard' %}?cycle={{ item.pk }}">Follow-up {{ item.follow_up_open_count }}/{{ item.follow_up_count }} open</a>{% endif %}{% else %}<span class="mut">Available after close</span>{% endif %}</td>
+      </tr>
     {% empty %}<tr><td colspan="7" class="mut">No PI Cycles yet.</td>
     </tr>
     {% endfor %}</tbody>

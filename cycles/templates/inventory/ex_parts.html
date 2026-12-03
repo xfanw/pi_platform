@@ -7,7 +7,7 @@
 
 {% if not cycle_ref %}
   <section class="tag-range-context row disabled">
-    <div class='col-md-4'><span>Current PI only</span><h2>No Open PI Cycle</h2></div>
+    <div class='col-md-4'><span>Current PI only</span><h2>No Open PI Cycle for Plant {{plant_ref.code}}</h2></div>
     <div class='col-md-7'><h6 class='fw-bold text-danger'>Create or open a <a class='btn btn-sm btn-danger fw-bold' href='{% url "cycles:cycles" %}'>PI Cycle</a> to enable Exclude PN setup.</h6></div>
   </section>
 
@@ -17,7 +17,7 @@
     <div class='col-md-7'><h6 class='fw-bold'>P/Ns must already exist in the <a href="{% url 'cycles:part_setup' %}">PN List</a>.</h6></div>
   </section>
 
-{% if may_change %}
+{% if may_change and active_cycle_can_modify_counts%}
 <section class="split book-actions">
   <div class="pane">
     <div class="pane-title">Manual add (appends)</div>
