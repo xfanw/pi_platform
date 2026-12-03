@@ -33,11 +33,6 @@
           <option value="" disabled selected>Select SAP Location first</option>
         </select>
       </div>
-      <div class='col-md-2'><label>Sub-location</label>
-        <select class='form-control' id="tag-add-sub" name="sub_location" required disabled>
-          <option value="" disabled selected>Select Location first</option>
-        </select>
-      </div>
       <div class='col-md-2'><label>Start</label>
         <input name="start_number" id='start_number' type="number" min="0" required disabled>
       </div>
@@ -63,23 +58,28 @@
 </section>
 
 <section class="card search-card location-search-card"><form method="get" class="location-filter-form tag-filter-form">
-  <div><label for="tag-search">Search</label><input id="tag-search" type="search" name="search" value="{{ search|default:'' }}" placeholder="SAP Location, Location or Sub-location"></div>
-  <div><label for="tag-sap">SAP Location</label><input id="tag-sap" name="sap_location" value="{{ sap_location_filter|default:'' }}"></div>
-  <div><label for="tag-parent">Location</label><input id="tag-parent" name="location" value="{{ location_filter|default:'' }}"></div>
-  <div><label for="tag-sub">Sub-location</label><input id="tag-sub" name="sub_location" value="{{ sub_location_filter|default:'' }}"></div>
+  <div><label for="tag-search">Search</label><input id="tag-search" type="search" name="search" value="{{ search|default:'' }}" placeholder="SAP Location or Location"></div>
+  {% comment %} <div><label for="tag-sap">SAP Location</label><input id="tag-sap" name="sap_location" value="{{ sap_location_filter|default:'' }}"></div>
+  <div><label for="tag-parent">Location</label><input id="tag-parent" name="location" value="{{ location_filter|default:'' }}"></div> {% endcomment %}
   <div class="filter-actions"><button class='btn btn-sm btn-primary' type="submit">Apply</button><a class="btn btn-sm btn-outline-primary" href="{% url 'cycles:tag_setup' %}">Clear</a></div>
 </form></section>
 
-<section class="card location-data-card tag-range-card"><div class="table-section-head"><div><h2>Current PI Tag Ranges</h2><p class="mut">A range cannot be removed after an accepted Count Record uses one of its tags.</p></div><span class="record-count">{{ tag_range_row_count }} range{{ tag_range_row_count|pluralize }}</span></div><div class="scroll"><table class="location-table"><thead><tr><th>SAP Location</th><th>Location</th><th>Sub-location</th><th class="num">Start</th><th class="num">End</th><th class="num">Tags</th><th>Action</th></tr></thead><tbody>
-{% for item in current_page_obj.object_list %}<tr><td><b>{{ item.sap_location.code }}</b></td><td>{{ item.physical_location.name }}</td><td>{{ item.sub_location.name }}</td><td class="num">{{ item.start_number }}</td><td class="num">{{ item.end_number }}</td><td class="num">{{ item.used_count}}/ {{ item.tag_count }}</td><td><button class="btn danger small" type="button" onclick="confirm_remove('{{ item.pk }}')">Remove</button></td></tr>
+<section class="card location-data-card tag-range-card"><div class="table-section-head"><div><h2>Current PI Tag Ranges</h2><p class="mut">A range cannot be removed after an accepted Count Record uses one of its tags.</p></div><span class="record-count">{{ tag_range_row_count }} range{{ tag_range_row_count|pluralize }}</span></div><div class="scroll"><table class="location-table"><thead><tr><th>SAP Location</th><th>Location</th><th class="num">Start</th><th class="num">End</th><th class="num">Tags</th><th>Action</th></tr></thead><tbody>
+{% for item in current_page_obj.object_list %}<tr>
+<td><b>{{ item.sap_location.code }}</b></td>
+<td>{{ item.physical_location.name }}</td>
+<td class="num">{{ item.start_number }}</td>
+<td class="num">{{ item.end_number }}</td><td class="num">{{ item.used_count}}/ {{ item.tag_count }}</td><td><button class="btn btn-sm btn-outline-danger" type="button" onclick="confirm_remove('{{ item.pk }}')">Remove</button></td></tr>
 {% empty %}<tr><td colspan="7" class="mut">No Tag Ranges match the current search and filters.</td></tr>{% endfor %}
 </tbody></table></div></section>
 {% endif %}
 {% endblock %}
 {% block scripts %}
+{% if cycle_ref %}
+{{ cycle_physical_locations|json_script:"cycle-physical-locations" }}
 <script>
-let location_list = {{cycle_physical_locations|safe}}
-let sub_location_list = {{cycle_sub_locations|safe}}
+const location_list = JSON.parse(document.getElementById("cycle-physical-locations").textContent);
 </script>
-<script src="{% static 'cycles/cycle_tags.js' %}?v=1.0"></script>
+{% endif %}
+<script src="{% static 'cycles/cycle_tags.js' %}?v=1.1"></script>
 {% endblock %}

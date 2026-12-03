@@ -4,7 +4,7 @@ from core.models import TimeStampedModel
 from django.contrib.auth.models import User
 
 from cycles.app_models.cycle_models import PICycle
-from site_setting.models import PhysicalLocation, Plant, SAPLocation, SubLocation
+from site_setting.models import PhysicalLocation, Plant, SAPLocation
 
 
 class CycleTagRange(TimeStampedModel):
@@ -12,7 +12,6 @@ class CycleTagRange(TimeStampedModel):
     plant = models.ForeignKey(Plant, on_delete=models.CASCADE, related_name="tag_ranges")
     sap_location = models.ForeignKey(SAPLocation, on_delete=models.CASCADE, related_name="tag_ranges")
     physical_location = models.ForeignKey(PhysicalLocation, on_delete=models.CASCADE, related_name="tag_ranges")
-    sub_location = models.ForeignKey(SubLocation, on_delete=models.CASCADE, related_name="tag_ranges")
     prefix = models.CharField(max_length=24, blank=True)
     start_number = models.BigIntegerField()
     end_number = models.BigIntegerField()
@@ -44,7 +43,7 @@ class TempCycleTagDetail(TimeStampedModel):
     cycle = models.ForeignKey(PICycle, on_delete=models.CASCADE)
     sap_location = models.ForeignKey(SAPLocation, on_delete=models.CASCADE, null=True, blank=True)
     physical_location = models.ForeignKey(PhysicalLocation, on_delete=models.CASCADE, null=True, blank=True)
-    sub_location = models.ForeignKey(SubLocation, on_delete=models.CASCADE, null=True, blank=True)
+    # sub_location = models.ForeignKey(SubLocation, on_delete=models.CASCADE, null=True, blank=True)
     prefix = models.CharField(max_length=24, blank=True)
     start_number = models.BigIntegerField()
     end_number = models.BigIntegerField()

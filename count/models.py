@@ -130,6 +130,7 @@ class CycleTagDetail(TimeStampedModel):
     exception_record = models.ForeignKey(
         CountIntakeException, null=True, blank=True, on_delete=models.SET_NULL, related_name="tag_details"
     )
+    sub_location = models.ForeignKey(SubLocation, null=True, blank=True, on_delete=models.SET_NULL, related_name="tag_details")
     is_counted = models.BooleanField(default=False)
 
     @property

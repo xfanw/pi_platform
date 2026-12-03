@@ -15,7 +15,7 @@ COUNTER_HEADERS = ("Employee ID", "Display Name", "Ownership", "SAP Locations")
 LOC_HEADERS = ("SAP Location", "Location")
 SUB_LOC_HEADERS = ("SAP Location", "Location", "Sub Location")
 
-TAG_HEADERS = ("SAP Location", "Location", "Sub Location", "Start", "End")
+TAG_HEADERS = ("SAP Location", "Location", "Start", "End")
 PART_HEADERS = ("PN", "Description", "MAPS$", "BU")
 SAP_PART_HEADERS = ("PN", "SAP Location", "Qty")
 EX_PART_HEADERS = ("PN", "SAP Location or ALL", "Reason")

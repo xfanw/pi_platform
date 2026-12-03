@@ -9,6 +9,7 @@ from django.db import transaction
 from core.app_functions import clean_errors
 from core.constants import MAX_FILE_BYTES, TAG_HEADERS
 from core.excel_file_handler._excel_helper_function import text_val
+from cycles.app_models.cycle_models import CyclePhysicalLocation
 
 
 def tag_range_excel_bytes(plant, cycle):
@@ -24,20 +25,22 @@ def tag_range_excel_bytes(plant, cycle):
         cell.fill = fill
         cell.font = Font(bold=True, color="103B6D")
         cell.alignment = Alignment(horizontal="center")
-    widths = [20, 30, 30, 30, 30]
+    widths = [20, 30, 30, 30]
     for index, width in enumerate(widths, start=1):
         sheet.column_dimensions[get_column_letter(index)].width = width
     sheet.freeze_panes = "A2"
-    sheet.auto_filter.ref = f"A1:E{sheet.max_row}"
+    sheet.auto_filter.ref = f"A1:D{sheet.max_row}"
 
-    sub_locations = CycleSubLocation.objects.filter(plant=plant, is_active=True, cycle=cycle).values_list(
-        "sub_location__name", "sub_location__physical_location__name", "sub_location__physical_location__sap_location__code"
+    physical_locations = (
+        CyclePhysicalLocation.objects.filter(plant=plant, is_active=True, cycle=cycle)
+        .values_list("physical_location__name", "physical_location__sap_location__code")
+        .order_by("physical_location__name", "physical_location__sap_location__code")
     )
 
     workbook.active = 0
 
-    for sub_loc, phys_loc, sap_loc in sub_locations:
-        sheet.append([sap_loc, phys_loc, sub_loc, "", ""])
+    for phys_loc, sap_loc in physical_locations:
+        sheet.append([sap_loc, phys_loc, "", ""])
 
     output = BytesIO()
     workbook.save(output)
@@ -88,36 +91,31 @@ def tag_batch_upload(curr_file, sheet_name, plant, cycle, actor):
         loc_map = {}
         for item in CyclePhysicalLocation.objects.filter(plant=plant, cycle=cycle, is_active=True).select_related("physical_location"):
             loc_map.setdefault((item.physical_location.sap_location_id, item.physical_location.name), item)
-        sub_loc_map = {}
-        for item in CycleSubLocation.objects.filter(plant=plant, cycle=cycle, is_active=True).select_related("sub_location"):
-            sub_loc_map.setdefault((item.sub_location.physical_location_id, item.sub_location.name), item)
 
         row_index = 1
         for row in rows:
             row_index += 1
-            if row[0] or row[1] or row[2] or row[3] or row[4]:
+            if row[0] or row[1] or row[2] or row[3]:
                 curr_error = []
                 curr_valid = True
                 curr_sap_code = text_val(row[0]).strip().upper() if row[0] else ""
                 curr_loc = text_val(row[1]).strip() if row[1] else ""
-                curr_sub_loc = text_val(row[2]).strip() if row[2] else ""
-                curr_start = text_val(row[3]).strip() if row[3] else ""
-                curr_end = text_val(row[4]).strip() if row[4] else ""
-                if not curr_sap_code or not curr_loc or not curr_sub_loc or not curr_start or not curr_end:
+                curr_start = text_val(row[2]).strip() if row[2] else ""
+                curr_end = text_val(row[3]).strip() if row[3] else ""
+                if not curr_sap_code or not curr_loc or not curr_start or not curr_end:
                     curr_valid = False
                     curr_error.append("All Fields are required. This line has empty fields. ")
                 curr_sap_ref = sap_map.get(curr_sap_code)
                 curr_loc_ref = loc_map.get((curr_sap_ref.sap_location_id, curr_loc)) if curr_sap_ref else None
-                curr_sub_loc_ref = sub_loc_map.get((curr_loc_ref.physical_location_id, curr_sub_loc)) if curr_loc_ref else None
                 if not curr_sap_ref:
                     curr_valid = False
                     curr_error.append(f"SAP Location {curr_sap_code} does not exist in this cycle. ")
                 if not curr_loc_ref:
                     curr_valid = False
                     curr_error.append(f"Location {curr_loc} does not exist in this cycle. ")
-                if not curr_sub_loc_ref:
-                    curr_valid = False
-                    curr_error.append(f"Sub Location {curr_sub_loc} does not exist in this cycle. ")
+                # if not curr_sub_loc_ref:
+                #     curr_valid = False
+                #     curr_error.append(f"Sub Location {curr_sub_loc} does not exist in this cycle. ")
                 if not curr_start.isdigit() or not curr_end.isdigit():
                     curr_valid = False
                     curr_start = 0
@@ -133,7 +131,6 @@ def tag_batch_upload(curr_file, sheet_name, plant, cycle, actor):
                         plant=plant,
                         sap_location=curr_sap_ref.sap_location if curr_sap_ref else None,
                         physical_location=curr_loc_ref.physical_location if curr_loc_ref else None,
-                        sub_location=curr_sub_loc_ref.sub_location if curr_sub_loc_ref else None,
                         start_number=curr_start if curr_start else 0,
                         end_number=curr_end if curr_end else 0,
                         validation_errors=curr_error,
