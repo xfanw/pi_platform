@@ -32,6 +32,7 @@ function review_cycle() {
         dataType: "json",
         traditional: true,
         data: {
+            pi_name: pi_name,
             sap_location_ids: sap_locations,
         },
         success: function (response) {
@@ -51,6 +52,8 @@ function review_cycle() {
                     <div class="kpi"><div class="lbl">Physical Locations</div><div class="val">${response.physical_location_count}</div></div>
                     <div class="kpi"><div class="lbl">Sub-locations</div><div class="val">${response.sub_location_count}</div></div>
                   </div>
+                <div><p class="mut">All active physical locations and sub-locations under the selected SAP locations will be included.</p></div>
+
                   <div class="flash warn"><b>Fresh PI:</b> PN List, Exclude PN List, Tag Range, SAP Book Inventory and Count Results start empty.</div>
                 </section>
                 `,

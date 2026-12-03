@@ -171,7 +171,11 @@ def review_cycle(request):
         return json_error("You do NOT have permission to create PI Cycles.")
 
     raw_ids = request.GET.getlist("sap_location_ids")
-    pprint(raw_ids)
+    pi_name = request.GET.get("pi_name", "").strip()
+    if not pi_name:
+        return json_error("PI name is required.")
+    if PICycle.objects.filter(name=pi_name, plant=plant).exists():
+        return json_error(f"A PI with this name already exists: {pi_name}")
     if not raw_ids:
         return json_error("Select at least one SAP location.")
     try:
