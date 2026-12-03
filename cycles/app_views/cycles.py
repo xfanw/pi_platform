@@ -6,6 +6,12 @@ from site_setting.models import PhysicalLocation, SAPLocation, SubLocation
 PERMISSION = "Setting.PI Cycles"
 
 
+def active_cycle_locations(plant, sap_locations):
+    locations = PhysicalLocation.objects.filter(plant=plant, sap_location__in=sap_locations, is_active=True)
+    sub_locations = SubLocation.objects.filter(plant=plant, physical_location__in=locations, is_active=True)
+    return locations, sub_locations
+
+
 # Create your views here.
 @login_required
 def cycles(request):
@@ -153,6 +159,40 @@ def cycles(request):
 
 
 @login_required
+def review_cycle(request):
+    curr_user = request.user
+    context = get_basic_info(request)
+    plant = context["plant_ref"]
+    if not plant:
+        return json_error("No Plant is available in your approved scope.")
+
+    can_act, _ = check_permission(curr_user, plant, PERMISSION, True)
+    if not can_act:
+        return json_error("You do NOT have permission to create PI Cycles.")
+
+    raw_ids = request.GET.getlist("sap_location_ids")
+    pprint(raw_ids)
+    if not raw_ids:
+        return json_error("Select at least one SAP location.")
+    try:
+        sap_location_ids = {int(value) for value in raw_ids}
+    except ValueError:
+        return json_error("Invalid SAP location selection.")
+    if len(sap_location_ids) != len(raw_ids):
+        return json_error("Invalid SAP location selection.")
+    sap_locations = SAPLocation.objects.filter(pk__in=sap_location_ids, plant=plant, is_active=True)
+    if sap_locations.count() != len(sap_location_ids):
+        return json_error("One or more SAP locations are outside this plant or inactive.")
+
+    locations, sub_locations = active_cycle_locations(plant, sap_locations)
+    return json_success(
+        sap_location_count=len(sap_location_ids),
+        physical_location_count=locations.count(),
+        sub_location_count=sub_locations.count(),
+    )
+
+
+@login_required
 def create_cycle(request):
     curr_user = request.user
     context = get_basic_info(request)
@@ -170,11 +210,8 @@ def create_cycle(request):
     post_data = request.POST
 
     sap_location_ids = post_data.getlist("sap_location_ids", [])
-    location_ids = post_data.getlist("location_ids", [])
-    sub_location_ids = post_data.getlist("sub_location_ids", [])
-
-    if not sap_location_ids or not location_ids:
-        messages.error(request, "SAP Location and Physical Location are required. ")
+    if not sap_location_ids:
+        messages.error(request, "At least one SAP Location is required.")
         return redirect("cycles:cycles")
 
     cycle_name = post_data.get("cycle_name", "").strip()
@@ -187,22 +224,9 @@ def create_cycle(request):
         messages.error(request, "One or more SAP Locations are outside this plant or inactive.")
         return redirect("cycles:cycles")
 
-    location_set = PhysicalLocation.objects.filter(
-        pk__in=location_ids, sap_location_id__in=sap_location_ids, plant=plant, is_active=True
-    )
-    if location_set.count() != len(location_ids):
-        messages.error(request, "One or more Physical Locations are outside the SAP scope.")
-        return redirect("cycles:cycles")
-
-    sub_location_set = SubLocation.objects.filter(
-        pk__in=sub_location_ids,
-        physical_location_id__in=location_ids,
-        plant=plant,
-        is_active=True,
-    )
-
-    if sub_location_set.count() != len(sub_location_ids):
-        messages.error(request, "One or more Sub-locations are outside the Physical scope.")
+    location_set, sub_location_set = active_cycle_locations(plant, sap_location_set)
+    if not location_set.exists():
+        messages.error(request, "At least one active Physical Location is required in the selected SAP locations.")
         return redirect("cycles:cycles")
 
     try:

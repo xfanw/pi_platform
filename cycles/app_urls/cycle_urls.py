@@ -2,6 +2,7 @@ from django.urls import path
 from cycles.app_views.cycles import (
     cycles,
     create_cycle,
+    review_cycle,
 )
 from cycles.app_views.cycle_tags import (
     tag_setup,
@@ -15,6 +16,7 @@ from cycles.app_views.cycle_tags import (
 
 urlpatterns = [
     path("", cycles, name="cycles"),
+    path("review_cycle", review_cycle, name="review_cycle"),
     path("create_cycle", create_cycle, name="create_cycle"),
 ]
 
