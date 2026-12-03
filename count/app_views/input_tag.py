@@ -2,7 +2,7 @@ from access_control.models import CounterRoster
 from core._imports_for_views import *
 from core.context_processors import get_basic_info
 from count.models import CountIntakeException, CountRecord, CycleTagDetail
-from cycles.app_models.cycle_models import CycleSAPLocation
+from cycles.app_models.cycle_models import CycleSAPLocation, CycleSubLocation
 from cycles.models import PartMaster
 
 from variance.app_functions.variance import delete_variance_count, update_variance_count
@@ -50,7 +50,6 @@ def count_tag(request):
             | Q(tag_range__sap_location__code__icontains=search)
             | Q(tag_range__sap_location__department__icontains=search)
             | Q(tag_range__physical_location__name__icontains=search)
-            | Q(tag_range__sub_location__name__icontains=search)
         )
     if sap_location_filter:
         has_search = True
@@ -78,7 +77,11 @@ def count_tag(request):
     # if tag is selected
     context["curr_sap_code"] = curr_tag.tag_range.sap_location.code
     context["curr_location"] = curr_tag.tag_range.physical_location.name
-    context["curr_sub_location"] = curr_tag.tag_range.sub_location.name
+    context["sub_location_list"] = (
+        CycleSubLocation.objects.filter(cycle=active_cycle, is_active=True)
+        .values_list("sub_location__name", flat=True)
+        .order_by("sub_location__name")
+    )
     context["sap_location_filter"] = curr_tag.tag_range.sap_location.code
     tag_set = tag_set.filter(tag_range__sap_location__code=curr_tag.tag_range.sap_location.code)
     context["sap_location_filter"] = curr_tag.tag_range.sap_location.code
@@ -118,8 +121,9 @@ def count_tag_create(request):
     part_number = post_data.get("part_number", "").strip()
     quantity = post_data.get("quantity", "").strip()
     counter_name = post_data.get("counter_name", "").strip()
-    if not tag_number or not part_number or not quantity:
-        messages.error(request, "Tag Number, Part Number and Quantity are required.")
+    sub_location = post_data.get("sub_location", "").strip()
+    if not tag_number or not part_number or not quantity or not sub_location:
+        messages.error(request, "Tag Number, Part Number, Quantity and Sub Location are required.")
         return redirect("count:count_tag")
 
     if not counter_name:
@@ -130,8 +134,13 @@ def count_tag_create(request):
         messages.error(request, f"Tag number {tag_number} not found or already counted in cycle {active_cycle_ref.name}.")
         return redirect(f"/count/count_tag?tag_number={tag_number}")
 
+    sub_location_ref = CycleSubLocation.objects.filter(cycle=active_cycle_ref, sub_location__name=sub_location).first()
+    if not sub_location_ref:
+        messages.error(request, f"Sub Location {sub_location} not found in cycle {active_cycle_ref.name}.")
+        return redirect(f"/count/count_tag?tag_number={tag_number}")
+
     part_ref = PartMaster.objects.filter(cycle=active_cycle_ref, part_number=part_number).first()
-    if part_ref:
+    if part_ref and sub_location_ref:
         count_record = CountRecord.objects.create(
             cycle=active_cycle_ref,
             source="Tag Key-in",
@@ -139,7 +148,7 @@ def count_tag_create(request):
             tag_number=tag_number,
             sap_location=tag_ref.tag_range.sap_location,
             physical_location=tag_ref.tag_range.physical_location,
-            sub_location=tag_ref.tag_range.sub_location,
+            sub_location=sub_location_ref.sub_location,
             part=part_ref,
             quantity=quantity,
             initial_quantity=quantity,
@@ -149,7 +158,11 @@ def count_tag_create(request):
             accepted_at=curr_time,
         )
         CycleTagDetail.objects.filter(tag_number=tag_number).update(
-            count_record=count_record, exception_record=None, is_counted=True, updated_by=curr_user
+            count_record=count_record,
+            sub_location=sub_location_ref.sub_location,
+            exception_record=None,
+            is_counted=True,
+            updated_by=curr_user,
         )
         update_variance_count(count_record)
         messages.success(request, "Count record created successfully.")
@@ -164,13 +177,17 @@ def count_tag_create(request):
             counter_name=counter_name,
             sap_location=tag_ref.tag_range.sap_location,
             physical_location=tag_ref.tag_range.physical_location,
-            sub_location=tag_ref.tag_range.sub_location,
+            sub_location=sub_location_ref.sub_location,
             created_at=curr_time,
             created_by=curr_user,
             updated_by=curr_user,
         )
         CycleTagDetail.objects.filter(tag_number=tag_number).update(
-            count_record=None, exception_record=ex_part_ref, is_counted=True, updated_by=curr_user
+            count_record=None,
+            sub_location=sub_location_ref.sub_location,
+            exception_record=ex_part_ref,
+            is_counted=True,
+            updated_by=curr_user,
         )
         messages.error(request, f"Unknown P/N {part_number} held in Pending Station for review.")
     return redirect(f"/count/count_tag?tag_number={int(tag_number)+1}")
@@ -223,6 +240,7 @@ def count_tag_update(request):
             count_record.entered_at = curr_time
             count_record.save()
         if count_exception:
+            sub_location = count_exception.sub_location
             count_exception.delete()
             count_record = CountRecord.objects.create(
                 part=part_ref,
@@ -231,7 +249,7 @@ def count_tag_update(request):
                 source_record_key=f"{curr_user.first_name}_{curr_time.strftime('%Y%m%d_%H%M%S')}",
                 sap_location=tag_ref.tag_range.sap_location,
                 physical_location=tag_ref.tag_range.physical_location,
-                sub_location=tag_ref.tag_range.sub_location,
+                sub_location=sub_location,
                 tag_number=tag_number,
                 quantity=quantity,
                 counter_name=curr_user.first_name,
@@ -250,6 +268,7 @@ def count_tag_update(request):
             tag_ref.count_record = None
             tag_ref.save()
             delete_variance_count(count_record)
+            sub_location = count_record.sub_location
             count_record.delete()
             ex_part_ref = CountIntakeException.objects.create(
                 cycle=active_cycle_ref,
@@ -261,7 +280,7 @@ def count_tag_update(request):
                 counter_name=curr_user.first_name,
                 sap_location=tag_ref.tag_range.sap_location,
                 physical_location=tag_ref.tag_range.physical_location,
-                sub_location=tag_ref.tag_range.sub_location,
+                sub_location=sub_location,
                 created_at=curr_time,
                 created_by=curr_user,
                 updated_by=curr_user,

@@ -32,7 +32,18 @@
     </div>
     <div><label>SAP Location</label><input class="form-control" id="sap_location" disabled placeholder="Input/Select Tag" value="{{ curr_sap_code }}"></div>
     <div><label>Location</label><input class='form-control' id="physical_location" disabled placeholder="Input/Select Tag" value="{{ curr_location }}"></div>
-    <div><label>Sub Location</label><input class='form-control' id="sub_location" disabled placeholder="Input/Select Tag" value="{{ curr_sub_location }}"></div>
+    <div><label>Sub Location</label>
+    {% if sub_location_list %}
+    <select class='form-control' id="sub_location" name="sub_location" required>
+      <option value="">Select Sub Location</option>
+      {% for sub_location in sub_location_list %}
+      <option value="{{ sub_location }}" {% if curr_sub_location == sub_location %}selected{% endif %}>{{ sub_location }}</option>
+      {% endfor %}
+    </select>
+    {% else %}
+    <input class='form-control' id="sub_location" disabled placeholder="Input/Select Tag" value="{{ curr_sub_location }}">
+    {% endif %}
+    </div>
     <div><label>P/N</label><input name="part_number" id="part_number" class='form-control' maxlength="80" required ></div>
     <div><label>Count Qty</label><input name="quantity" type="number" class='form-control' min="0" step="0.0001" required></div>
     <div><label>Counter <a href="{% url 'site_setting:counter_setup' %}" rel='noopener noreferrer' target='_blank'><i class='text-primary fa fa-pen-to-square'></i></a></label>
@@ -65,13 +76,12 @@
 <section class="tag-workspace">
   <div class="card tag-pane">
     <div class="table-section-head"><div><h2>Blank Tags </div><span class="chip">{{ blank_tag_set|length }} shown</span></h2></div>
-    <div class="tag-table-scroll"><table><thead><tr><th>Tag</th><th>SAP</th><th>Location</th><th>Sub Location</th><th></th></tr></thead><tbody>
+    <div class="tag-table-scroll"><table><thead><tr><th>Tag</th><th>SAP</th><th>Location</th><th></th></tr></thead><tbody>
       {% for item in blank_tag_set %}
       <tr>
         <td class="mono">{{ item.tag_number }}</td>
         <td>{{ item.tag_range.sap_location.code }}</td>
         <td>{{ item.tag_range.physical_location.name }}</td>
-        <td>{{ item.tag_range.sub_location.name }}</td>
       <td><button type="button" class="btn btn-sm btn-primary" onclick="search_tag('{{ item.tag_number }}')">Count</button></td>
       </tr>
       {% empty %}<tr><td colspan="5" class="mut">No blank tags match the current filter.</td></tr>{% endfor %}
@@ -83,7 +93,7 @@
       {% for item in counted_tag_set %}
       <tr>
       <td class="mono">{{ item.tag_number }}</td>
-      <td><span class='chip'>{{ item.tag_range.sap_location.code}}</span><br><span class="mut">{{ item.tag_range.physical_location.name }} / {{ item.tag_range.sub_location.name }}</span></td>
+      <td><span class='chip'>{{ item.tag_range.sap_location.code}}</span><br><span class="mut">{{ item.tag_range.physical_location.name }} / {{ item.sub_location.name }}</span></td>
       <td>{% if item.pending_review %}
         <a class="btn btn-sm btn-outline-danger" href = "{% url 'count:pending_station' %}">{{ item.part_number }} </a>
       {% else %}
