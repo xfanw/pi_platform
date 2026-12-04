@@ -3,16 +3,12 @@
 {% block title %}Locations | PI Platform{% endblock %}
 {% block body %}
 <div class="page-heading"><div class="col-md-12 row"><h1>Locations & Sub-locations</h1>
-<p class="page-sub col-md-8">Maintain Plant master Locations and their Sub-locations for {{ plant.code }}.  Every SAP Location needs at least one Location; Sub-locations are optional, but required for Tag Key-in.</p>
+<p class="page-sub col-md-8">Maintain Plant master Locations and their Sub-locations for {{ plant.code }}.  Every SAP Location needs at least one Location; Sub-locations are optional, but required for Tag Key-in.
+<br>Locations remain available for future PI Cycles. New active rows enter the current PI when their SAP Location is in scope.</p>
 <div class="col-md-1"></div>
 <button id="add-location" class="btn btn-sm btn-primary col-md-1 mx-2" data-create-url="{% url 'site_setting:create_location' %}" data-csrf-token="{{ csrf_token }}" onclick="add_location()">Add Location</button>
-<button class="btn btn-sm btn-outline-primary col-md-1 mx-2" type="button" onclick="upload_locations()">Upload Locations</button>
+<button class="btn btn-sm btn-outline-success col-md-1 mx-2" type="button" onclick="upload_locations()">Upload Locations</button>
 </div></div>
-
-<section class="location-lifecycle single" aria-label="Configuration lifecycle">
-  <div class="lifecycle-item master"><b>Location</b><p>Locations remain available for future PI Cycles. New active rows enter the current PI when their SAP Location is in scope.</p></div>
-</section>
-
 
 <template id="upload-location-template">
   <form id="upload-location-form" method="post" enctype="multipart/form-data" action="{% url 'site_setting:location_file_upload' %}">
@@ -40,7 +36,7 @@
   <div class="table-section-head"><div><h2>Locations</h2>
   <p class="mut">A Location can receive Count Results from multiple intake channels. Inactive rows remain in history.</p>
   </div><span class="record-count">{{ location_row_count }} rows</span></div>
-  <div class="scroll"><table class="location-table"><thead><tr><th>Ownership</th><th>SAP Location</th><th>Physical Location</th><th class="center" width='30%'>Sub-locations</th><th class="center">Active</th><th>Action</th></tr></thead><tbody>
+  <div class="scroll"><table class="location-table"><thead><tr><th>Ownership</th><th>SAP Location</th><th>Physical Location</th><th class="center" width='40%'>Sub-locations</th><th class="center">Active</th><th>Action</th></tr></thead><tbody>
   {% for item in current_page_obj %}
   <tr>
     <td><span class="chip">{{ item.sap_location.department }}</span></td>
@@ -54,8 +50,8 @@
           <span class="text-break">{{ sub.name }}</span>
         </label>
         {% endfor %}
+        <span class="mut">({{ item.active_sub_location_count }} / {{ item.total_sub_location_count }})</span>
       </div>
-      <div>{{ item.active_sub_location_count }} / {{ item.total_sub_location_count }}</div>
     </td>
     <td class="center">
       <input type="checkbox" disabled {% if item.is_active %}checked{% endif %} aria-label="Location active"></td>
