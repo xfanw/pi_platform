@@ -37,6 +37,8 @@ function upload_locations() {
         title: "Upload Locations",
         html: document.getElementById("upload-location-template").innerHTML,
         showCancelButton: true,
+        confirmButtonColor: "#3085d6",
+        cancelButtonColor: "#d33",
         confirmButtonText: "Upload",
         allowOutsideClick: false,
         preConfirm: function () {

@@ -21,8 +21,8 @@
       <label for="location-upload-file">Completed .xlsx</label>
       <input class="form-control" id="location-upload-file" type="file" name="location_file" accept=".xlsx" required>
     </div>
-    <a class="btn btn-outline-success mt-3" href="{% url 'site_setting:sub_location_template_download' %}">Download Template</a>
     <p class="mut mt-3">Enter a SAP Location and Location on each row. Sub Location is optional. Missing records are added; existing records are unchanged.</p>
+    <a class="btn btn-outline-success mt-3" href="{% url 'site_setting:sub_location_template_download' %}">Download Template</a>
   </form>
 </template>
 
