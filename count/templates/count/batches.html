@@ -5,7 +5,12 @@
 <div class="page-heading">
   <div><h1>Count Result Upload</h1><p class="page-sub">
   Upload a completed count workbook. Valid rows are retained while invalid rows are reported for correction.</p></div>
-  <a class="btn btn-sm btn-primary" href="{% url 'count:count_result' %}">View Count Results</a>
+  <div class="page-actions">
+    {% if cycle_ref and active_cycle_can_modify_counts %}
+    <button class="btn btn-sm btn-outline-success" type="button" onclick="upload_count_batch()">Upload Count Results</button>
+    {% endif %}
+    <a class="btn btn-sm btn-primary" href="{% url 'count:count_result' %}">View Count Results</a>
+  </div>
 </div>
 
 {% if not cycle_ref %}
@@ -21,16 +26,21 @@
 </section>
 
 {% if active_cycle_can_modify_counts %}
-<section class="card channel-upload-card">
-  <div class="pane-title">Upload Completed Count Template</div>
-  <form method="post" enctype="multipart/form-data" class="channel-upload-form" action="{% url 'count:count_file_upload' %}" onsubmit="show_loader(true)">{% csrf_token %}
-    <div><label>Completed .xlsx</label><input type="file" name="file" accept=".xlsx" required></div>
-    <div class="grow"><label>Batch note <span class="optional">optional</span></label><input name="note" maxlength="500" placeholder="Shift, department, source file or interface reference"></div>
-    <button type="submit" class="btn btn-sm btn-primary">Upload</button>
+<template id="count-upload-template">
+  <div class="text-start">
+  {% if my_sap_loc %}
+  <p><b>{{ plant_ref.code }}:</b> [{{ my_sap_loc|join:", " }}]</p>
+  <p class="mut">Only SAP Locations in your approved scope can be uploaded.</p>
+  {% endif %}
+
+  <form id="count-upload-form" method="post" enctype="multipart/form-data" autocomplete="off" class="d-grid gap-3" action="{% url 'count:count_file_upload' %}" onsubmit="show_loader(true)">{% csrf_token %}
+    <div><label for="count-upload-file">Completed .xlsx</label><input class="form-control" id="count-upload-file" type="file" name="file" accept=".xlsx" autocomplete="off" required></div>
+    <div><label for="count-upload-note">Batch note <span class="optional">optional</span></label><input class="form-control" id="count-upload-note" name="note" maxlength="500" autocomplete="off" placeholder="Shift, department, source file or interface reference"></div>
     <a class="btn btn-sm btn-outline-success" href="{% url 'count:count_template_download' %}">Download Template</a>
   </form>
-  <p class="mut">Every accepted row receives its own Count Record ID. Unknown P/Ns go to Pending Station. Loading the same file again creates a new batch, so <b class="text-danger fw-bold">REVERSE</b> an incorrect batch before reloading it.</p>
-</section>
+  <p class="mut mt-3">Every accepted row receives its own Count Record ID. Unknown P/Ns go to Pending Station. Loading the same file again creates a new batch, so <b class="text-danger fw-bold">REVERSE</b> an incorrect batch before reloading it.</p>
+  </div>
+</template>
 {% endif %}
 <section class="card">
   <div class="table-section-head"><div><h2>Batch History</h2><span class="mut">Latest 50 {{ page_title }} batches. Open a batch to inspect rows and edit results, or reverse it here.</span></div></div>
@@ -66,5 +76,5 @@
 {% endblock %}
 
 {% block scripts %}
-<script src="{% static 'count/batches.js' %}?v=1.0"></script>
+<script src="{% static 'count/batches.js' %}?v=1.1"></script>
 {% endblock %}

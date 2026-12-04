@@ -19,6 +19,12 @@ from variance.app_functions.variance import (
 PERMISSION = "Count.Count Result Upload"
 
 
+def _count_sap_scope(user, plant):
+    if is_global_manager(user) or is_plant_manager(user, plant):
+        return None
+    return my_sap_loc(user, plant)
+
+
 @login_required
 def count_upload(request):
     curr_user = request.user
@@ -36,6 +42,9 @@ def count_upload(request):
     active_cycle = context["cycle_ref"]
     if not active_cycle:
         return render(request, "count/batches.html", context)
+
+    sap_scope = _count_sap_scope(curr_user, plant)
+    context["my_sap_loc"] = sorted(sap_scope) if sap_scope is not None else None
 
     context["batches"] = CountLoadBatch.objects.filter(cycle=active_cycle).order_by("-created_at")[:50]
     return render(request, "count/batches.html", context)
@@ -88,6 +97,7 @@ def count_file_upload(request):
             note=request.POST.get("note", ""),
             cycle=active_cycle_ref,
             actor=request.user,
+            allowed_sap_locations=_count_sap_scope(curr_user, plant),
         )
         if status == "error":
             messages.error(request, msg)
@@ -296,6 +306,10 @@ def count_batch_confirm(request, batch_id):
                 .select_related("part", "sap_location")
                 .order_by("id")
             )
+            sap_scope = _count_sap_scope(curr_user, plant)
+            if sap_scope is not None and count_set.exclude(sap_location__code__in=sap_scope).exists():
+                messages.error(request, "The batch contains SAP Locations outside your approved scope. No records were imported.")
+                return redirect("count:count_batch", batch_id=batch_ref.id)
             curr_time = timezone.now()
             for count_detail in count_set.iterator(chunk_size=1000):
                 if count_detail.cycle_id != active_cycle_ref.id:

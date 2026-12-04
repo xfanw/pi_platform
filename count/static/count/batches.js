@@ -1,5 +1,26 @@
 "use strict";
 
+function upload_count_batch() {
+    Swal.fire({
+        title: "Upload Completed Count Template",
+        html: document.getElementById("count-upload-template").innerHTML,
+        showCancelButton: true,
+        confirmButtonColor: "#3085d6",
+        cancelButtonColor: "#d33",
+        confirmButtonText: "Upload",
+        allowOutsideClick: false,
+        preConfirm: function () {
+            const form = document.getElementById("count-upload-form");
+            if (!form.reportValidity()) {
+                return false;
+            }
+            Swal.getConfirmButton().disabled = true;
+            form.requestSubmit();
+            return false;
+        },
+    });
+}
+
 function confirm_reverse(batch_id) {
     Swal.fire({
         title: "Reverse Batch Records?",

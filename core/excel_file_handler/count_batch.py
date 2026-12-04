@@ -39,7 +39,7 @@ def count_excel_bytes(plant):
 
 
 @transaction.atomic
-def count_batch_upload(curr_file, sheet_name, plant, note, cycle, actor):
+def count_batch_upload(curr_file, sheet_name, plant, note, cycle, actor, *, allowed_sap_locations):
     from count.models import CountLoadBatch, CycleTagDetail, TempCountLoadDetail
     from cycles.models import CyclePhysicalLocation, CycleSAPLocation, CycleSubLocation, CycleTagRange, PartMaster
     from site_setting.models import SAPLocation
@@ -114,6 +114,9 @@ def count_batch_upload(curr_file, sheet_name, plant, note, cycle, actor):
 
             errors = []
             is_valid = True
+            if allowed_sap_locations is not None and sap_code not in allowed_sap_locations:
+                is_valid = False
+                errors.append(f"SAP Location {sap_code} is outside your approved scope.")
             if not part_number or not sap_code or not location_name or not text_val(quantity_value):
                 is_valid = False
                 errors.append("PN, SAP Location, Location and Qty are required. ")

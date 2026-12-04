@@ -40,8 +40,8 @@
     <form id="part-upload-form" method="post" enctype="multipart/form-data" autocomplete="off" class="text-start" action="{% url 'cycles:part_file_upload' %}">
       {% csrf_token %}
       <div><label for="part-file">Completed template (.xlsx)</label><input class="form-control" id="part-file" type="file" name="part_file" accept=".xlsx" autocomplete="off" required></div>
+      <a class="btn btn-sm btn-outline-success w-100 mt-2" href="{% url 'cycles:part_template_download' %}">Download Part List template</a>
       <p class="mut mt-3">Replacement is blocked after Count Results exist. A successful replacement also clears the current SAP Book and exclusions.</p>
-      <a class="btn btn-sm btn-outline-success" href="{% url 'cycles:part_template_download' %}">Download template</a>
     </form>
 </template>
 {% endif %}

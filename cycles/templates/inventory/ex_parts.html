@@ -61,8 +61,8 @@
     <form id="ex-part-upload-form" method="post" enctype="multipart/form-data" autocomplete="off" class="text-start" action="{% url 'cycles:ex_part_file_upload' %}">
       {% csrf_token %}
       <div><label for="ex-part-file">Completed template (.xlsx)</label><input class="form-control" id="ex-part-file" type="file" name="ex_part_file" accept=".xlsx" autocomplete="off" required></div>
+      <a class="btn btn-sm btn-outline-success w-100 mt-2" href="{% url 'cycles:ex_part_template_download' %}">Download Ex Part Template</a>
       <p class="mut mt-3">Specify a SAP Location for each row; ALL is not allowed in uploaded files. Existing exclusions are retained and duplicates are skipped.</p>
-      <a class="btn btn-sm btn-outline-success" href="{% url 'cycles:ex_part_template_download' %}">Download template</a>
     </form>
 </template>
 {% endif %}
