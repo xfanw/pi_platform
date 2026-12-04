@@ -189,7 +189,7 @@ def capture_create(request):
                 resolution_status=item.status,
                 resolution_reason=item.resolutions.first().reason if item.resolutions.exists() else "",
                 sap_document_number=(
-                    item.post_batch_lines.filter(batch__status="Posted").order_by("-id").first().batch.document_number
+                    item.post_batch_lines.filter(batch__status="Posted").order_by("-id").first().batch.sap_document_number
                     if item.post_batch_lines.filter(batch__status="Posted").exists()
                     else ""
                 ),
