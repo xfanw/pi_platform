@@ -2,8 +2,18 @@
 {% load static %}
 {% block title %}SAP Inventory | PI Platform{% endblock %}
 {% block body %}
-<h1>SAP Inventory</h1>
-<p class="page-sub">Current PI SAP book quantities by P/N and SAP Location. Manual add appends one line; template upload replaces the snapshot after full validation.</p>
+<div class="page-heading">
+  <div>
+    <h1>SAP Inventory</h1>
+    <p class="page-sub">Current PI SAP book quantities by P/N and SAP Location. Manual add appends one line; template upload replaces the snapshot after full validation.</p>
+  </div>
+  {% if cycle_ref and may_change and active_cycle_can_modify_counts %}
+  <div class="page-actions">
+    <button class="btn btn-sm btn-primary" type="button" onclick="add_sap_part()">Manual Add</button>
+    <button class="btn btn-sm btn-outline-success" type="button" onclick="upload_sap_parts()">Upload SAP Inventory</button>
+  </div>
+  {% endif %}
+</div>
 
 {% if not cycle_ref %}
   <section class="tag-range-context row disabled">
@@ -18,33 +28,27 @@
   </section>
 
 {% if may_change and active_cycle_can_modify_counts%}
-<section class="split book-actions">
-  <div class="pane">
-    <div class="pane-title">Manual add (appends)</div>
-    <form method="post" class="frow" action="{% url 'cycles:sap_part_create' %}">
+<template id="sap-part-manual-template">
+    <form id="sap-part-manual-form" method="post" autocomplete="off" class="d-grid gap-3 text-start" action="{% url 'cycles:sap_part_create' %}">
       {% csrf_token %}
-      <div><label>P/N</label><input name="part_number" maxlength="80" required></div>
-      <div><label>SAP Location</label>
-        <select name="sap_location" required>
+      <div><label for="sap-part-number">P/N</label><input class="form-control" id="sap-part-number" name="part_number" maxlength="80" autocomplete="off" required></div>
+      <div><label for="sap-part-location">SAP Location</label>
+        <select class="form-control" id="sap-part-location" name="sap_location" autocomplete="off" required>
           <option value="">Select</option>
           {% for loc in sap_locations %}<option value="{{ loc.sap_location.code }}">{{ loc.sap_location.code }} - {{ loc.sap_location.department }} - {{loc.sap_location.inventory_type }}</option>{% endfor %}
         </select>
       </div>
-      <div><label>Qty</label><input name="quantity" type="number" min="0" step="any" value="0" required></div>
-      <button class='btn btn-sm btn-primary' type="submit">Add Line</button>
+      <div><label for="sap-part-quantity">Qty</label><input class="form-control" id="sap-part-quantity" name="quantity" type="number" min="0" step="any" value="0" autocomplete="off" required></div>
     </form>
-  </div>
-  <div class="pane upload-pane">
-    <div class="pane-title">Upload via template (replaces snapshot)</div>
-    <form method="post" enctype="multipart/form-data" class="frow" action="{% url 'cycles:sap_part_file_upload' %}" onsubmit="show_loader(true)">
+</template>
+<template id="sap-part-upload-template">
+    <form id="sap-part-upload-form" method="post" enctype="multipart/form-data" autocomplete="off" class="text-start" action="{% url 'cycles:sap_part_file_upload' %}" onsubmit="show_loader(true)">
       {% csrf_token %}
-      <div><label>Completed template (.xlsx)</label><input type="file" name="sap_part_file" accept=".xlsx" required></div>
-      <button class='btn btn-sm btn-primary' type="submit">Upload &amp; Validate</button>
+      <div><label for="sap-part-file">Completed template (.xlsx)</label><input class="form-control" id="sap-part-file" type="file" name="sap_part_file" accept=".xlsx" autocomplete="off" required></div>
+      <p class="mut mt-3">Confirming an upload replaces all SAP inventory lines of this plant for the current PI. All P/Ns and SAP Locations must already exist in this PI. Each P/N + SAP Location may appear only once. A duplicate or any other error cancels the full upload.</p>
       <a class="btn btn-sm btn-outline-success" href="{% url 'cycles:sap_part_template_download' %}">Download template</a>
     </form>
-    <p class="mut">Confirming an upload replaces all SAP inventory lines of this plant for the current PI. All P/Ns and SAP Locations must already exist in this PI. Each P/N + SAP Location may appear only once. A duplicate or any other error cancels the full upload.</p>
-  </div>
-</section>
+</template>
 {% endif %}
 
 <section class="card search-card">
@@ -97,5 +101,5 @@
 {% endblock %}
 
 {% block scripts %}
-<script src="{% static 'cycles/inventory_sap_parts.js' %}?v=1.0"></script>
+<script src="{% static 'cycles/inventory_sap_parts.js' %}?v=1.1"></script>
 {% endblock %}
