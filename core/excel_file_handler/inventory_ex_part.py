@@ -83,9 +83,12 @@ def ex_part_batch_upload(curr_file, sheet_name, plant, cycle, actor):
 
             line_errors = []
             part = parts.get(part_number)
-            is_all = location_code.upper() == ALL_LOCATIONS
+            is_all = location_code == ALL_LOCATIONS
             location = None if is_all else locations.get(location_code)
 
+            if is_all:
+                curr_valid = False
+                line_errors.append("ALL is not allowed; specify a SAP Location")
             if not part_number or not location_code or not reason:
                 curr_valid = False
                 line_errors.append("PN, SAP Location, and Reason are required")

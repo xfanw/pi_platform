@@ -1,4 +1,4 @@
-from django.db import transaction
+from django.db import IntegrityError, transaction
 
 from core._imports_for_views import *
 from core.app_functions import get_paginated_obj
@@ -79,14 +79,16 @@ def ex_part_create(request):
     if not active_cycle_ref:
         messages.error(request, "No active cycle is available.")
         return redirect("core:home")
+    if request.method != "POST":
+        messages.error(request, "Submit the form to add an exclusion.")
+        return redirect("cycles:ex_part_setup")
 
     post_data = request.POST
     part_number = post_data.get("part_number", "").strip()
-    sap_location_code = post_data.get("sap_location", "").strip()
     reason = post_data.get("reason", "").strip()
 
-    if not part_number or not sap_location_code or not reason:
-        messages.error(request, "P/N, SAP Location and Reason are required.")
+    if not part_number or not reason:
+        messages.error(request, "P/N and Reason are required.")
         return redirect("cycles:ex_part_setup")
     if len(reason) > REASON_MAX_LENGTH:
         messages.error(request, f"Reason cannot exceed {REASON_MAX_LENGTH} characters.")
@@ -97,26 +99,58 @@ def ex_part_create(request):
         messages.error(request, f"P/N {part_number} is not in the current PN List.")
         return redirect("cycles:ex_part_setup")
 
-    sap_location_ref = None
-    if sap_location_code.upper() != "ALL":
-        sap_location_ref = SAPLocation.objects.filter(plant=plant, code=sap_location_code).first()
-        if not sap_location_ref:
-            messages.error(request, f"SAP Location {sap_location_code} is not in this plant.")
+    raw_ids = post_data.getlist("sap_location_ids")
+    sap_location_refs = []
+    if raw_ids:
+        if any(not value.isascii() or not value.isdecimal() or len(value) > 19 or int(value) > 9223372036854775807 for value in raw_ids):
+            messages.error(request, "Invalid SAP Location selection.")
             return redirect("cycles:ex_part_setup")
+        selected_ids = {int(value) for value in raw_ids}
+        sap_location_refs = list(SAPLocation.objects.filter(plant=plant, pk__in=selected_ids).order_by("code"))
+        if len(sap_location_refs) != len(selected_ids):
+            messages.error(request, "One or more SAP Locations are not in this plant.")
+            return redirect("cycles:ex_part_setup")
+    elif "sap_location" in post_data:
+        sap_location_code = post_data.get("sap_location", "").strip()
+        if not sap_location_code:
+            messages.error(request, "SAP Location is required.")
+            return redirect("cycles:ex_part_setup")
+        if sap_location_code.upper() != "ALL":
+            sap_location_ref = SAPLocation.objects.filter(plant=plant, code=sap_location_code).first()
+            if not sap_location_ref:
+                messages.error(request, f"SAP Location {sap_location_code} is not in this plant.")
+                return redirect("cycles:ex_part_setup")
+            sap_location_refs = [sap_location_ref]
 
-    if ExcludedPart.objects.filter(cycle=active_cycle_ref, sap_location=sap_location_ref, part=part_ref).exists():
-        messages.error(request, f"P/N {part_number} is already excluded for {sap_location_code}.")
+    existing = ExcludedPart.objects.filter(cycle=active_cycle_ref, part=part_ref)
+    if sap_location_refs:
+        duplicate = existing.filter(sap_location__in=sap_location_refs).exists()
+        target_ids = [item.pk for item in sap_location_refs]
+        scope_description = "the selected SAP Locations"
+    else:
+        duplicate = existing.filter(sap_location__isnull=True).exists()
+        target_ids = [None]
+        scope_description = "ALL SAP Locations"
+    if duplicate:
+        messages.error(request, f"P/N {part_number} is already excluded for one or more selected SAP Locations.")
         return redirect("cycles:ex_part_setup")
 
-    ExcludedPart.objects.create(
-        cycle=active_cycle_ref,
-        sap_location=sap_location_ref,
-        part=part_ref,
-        reason=reason,
-        created_by=curr_user,
-        updated_by=curr_user,
-    )
-    messages.success(request, f"P/N {part_number} excluded for {sap_location_code}.")
+    try:
+        ExcludedPart.objects.bulk_create([
+            ExcludedPart(
+                cycle=active_cycle_ref,
+                sap_location_id=sap_location_id,
+                part=part_ref,
+                reason=reason,
+                created_by=curr_user,
+                updated_by=curr_user,
+            )
+            for sap_location_id in target_ids
+        ])
+    except IntegrityError:
+        messages.error(request, "The exclusions could not be created due to a conflicting record. No changes were saved.")
+        return redirect("cycles:ex_part_setup")
+    messages.success(request, f"P/N {part_number} excluded for {scope_description}.")
     return redirect("cycles:ex_part_setup")
 
 
@@ -278,42 +312,53 @@ def ex_part_batch_confirm(request, batch_id):
         messages.error(request, "Batch does NOT exist.")
         return redirect("cycles:ex_part_setup")
 
-    if batch_ref.status != "Preview" or batch_ref.error_count:
-        messages.error(request, "Only an error-free preview can be imported.")
-        return redirect("cycles:ex_part_batch", batch_id=batch_ref.id)
-
-    curr_time = datetime.now().astimezone()
-    detail_set = TempExPartDetail.objects.filter(batch=batch_ref, is_valid=True).order_by("id")
-
     try:
         with transaction.atomic():
-            ExcludedPart.objects.filter(cycle=active_cycle_ref).filter(
-                Q(sap_location__plant=plant) | Q(sap_location__isnull=True)
-            ).delete()
-            ExcludedPart.objects.bulk_create(
-                [
+            batch_ref = TempExPartMain.objects.select_for_update().get(pk=batch_ref.pk)
+            if batch_ref.status != "Preview" or batch_ref.error_count:
+                messages.error(request, "Only an error-free preview can be imported.")
+                return redirect("cycles:ex_part_batch", batch_id=batch_ref.id)
+
+            detail_set = TempExPartDetail.objects.filter(batch=batch_ref, is_valid=True).order_by("id")
+            if detail_set.filter(sap_location__isnull=True).exists():
+                messages.error(request, "ALL is not allowed in uploaded files. Specify a SAP Location and upload the file again.")
+                return redirect("cycles:ex_part_batch", batch_id=batch_ref.id)
+
+            details = list(detail_set.values_list("part_id", "sap_location_id", "reason"))
+            existing = set(
+                ExcludedPart.objects.filter(
+                    cycle=active_cycle_ref, part_id__in={part_id for part_id, _, _ in details}
+                ).values_list("part_id", "sap_location_id")
+            )
+            new_exclusions = []
+            skipped = 0
+            for part_id, location_id, reason in details:
+                key = (part_id, location_id)
+                if key in existing:
+                    skipped += 1
+                    continue
+                existing.add(key)
+                new_exclusions.append(
                     ExcludedPart(
-                        cycle=detail.cycle,
-                        sap_location=detail.sap_location,
-                        part=detail.part,
-                        reason=detail.reason,
+                        cycle=active_cycle_ref,
+                        sap_location_id=location_id,
+                        part_id=part_id,
+                        reason=reason,
                         created_by=curr_user,
                         updated_by=curr_user,
                     )
-                    for detail in detail_set
-                ]
-            )
+                )
+            ExcludedPart.objects.bulk_create(new_exclusions)
+            batch_ref.status = "Imported"
+            batch_ref.imported_count = len(new_exclusions)
+            batch_ref.skipped_row = skipped
+            batch_ref.confirmed_at = datetime.now().astimezone()
+            batch_ref.confirmed_by = curr_user
+            batch_ref.updated_by = curr_user
+            batch_ref.save()
     except Exception as e:
         messages.error(request, f"Error importing exclude PN list. {clean_errors(e)}")
         return redirect("cycles:ex_part_batch", batch_id=batch_ref.id)
 
-    batch_ref.status = "Imported"
-    batch_ref.imported_count = detail_set.count()
-    batch_ref.skipped_row = 0
-    batch_ref.confirmed_at = curr_time
-    batch_ref.confirmed_by = curr_user
-    batch_ref.updated_by = curr_user
-    batch_ref.updated_at = curr_time
-    batch_ref.save()
-    messages.success(request, f"{batch_ref.imported_count} excluded P/N lines imported.")
+    messages.success(request, f"{batch_ref.imported_count} excluded P/N lines imported; {batch_ref.skipped_row} duplicates skipped.")
     return redirect("cycles:ex_part_batch", batch_id=batch_ref.id)

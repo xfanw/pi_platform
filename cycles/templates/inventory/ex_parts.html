@@ -3,7 +3,7 @@
 {% block title %}Exclude PN List | PI Platform{% endblock %}
 {% block body %}
 <h1>Exclude PN List</h1>
-<p class="page-sub">P/Ns excluded from counting for the current PI, for one SAP Location or ALL. Manual add appends one line; template upload replaces the list after full validation.</p>
+<p class="page-sub">P/Ns excluded from counting for the current PI, for selected SAP Locations or ALL. Manual adds append exclusions; validated uploads add new pairs and skip existing duplicates.</p>
 
 {% if not cycle_ref %}
   <section class="tag-range-context row disabled">
@@ -18,33 +18,47 @@
   </section>
 
 {% if may_change and active_cycle_can_modify_counts%}
-<section class="split book-actions">
-  <div class="pane">
-    <div class="pane-title">Manual add (appends)</div>
-    <form method="post" class="frow" action="{% url 'cycles:ex_part_create' %}">
+<div class="d-flex flex-wrap gap-2 mb-3">
+  <button class="btn btn-sm btn-primary" type="button" onclick="add_ex_part()">Manual Add</button>
+  <button class="btn btn-sm btn-outline-success" type="button" onclick="upload_ex_parts()">Upload Exclusions</button>
+</div>
+<template id="ex-part-manual-template">
+    <form id="ex-part-manual-form" method="post" class="d-grid gap-3 text-start" action="{% url 'cycles:ex_part_create' %}">
       {% csrf_token %}
-      <div><label>P/N</label><input name="part_number" maxlength="80" required></div>
-      <div><label>SAP Location</label>
-        <select name="sap_location" required>
-          <option value="ALL">ALL</option>
-          {% for loc in sap_locations %}<option value="{{ loc.code }}">{{ loc.code }}{% if loc.department %} - {{ loc.department }}{% endif %}</option>{% endfor %}
-        </select>
+      <div>
+        <label for="ex-part-number">P/N</label>
+        <input class="w-100" id="ex-part-number" name="part_number" maxlength="80" required>
       </div>
-      <div class="field-grow"><label>Reason</label><input name="reason" maxlength="240" required></div>
-      <button class='btn btn-sm btn-primary' type="submit">Add Exclusion</button>
+      <div>
+        <label for="ex-reason">Reason</label>
+        <input class="w-100" id="ex-reason" name="reason" maxlength="240" required>
+      </div>
+      <div>
+        <div class="audit-choice-head flex-wrap">
+          <span id="ex-sap-label" class="fw-semibold">SAP Locations</span>
+          <span class="audit-check-actions">
+            <button type="button" class="text-action" data-check="sap_location_ids" data-value="1">Select all</button>
+            <button type="button" class="text-action" data-check="sap_location_ids" data-value="0">Unselect all</button>
+          </span>
+        </div>
+        <p id="ex-sap-help" class="mut small mb-2">Leave all unchecked to exclude this P/N from all SAP Locations.</p>
+        <div class="audit-checklist" id="audit-saps" role="group" aria-labelledby="ex-sap-label" aria-describedby="ex-sap-help">
+          {% for item in sap_locations %}
+          <label><input type="checkbox" name="sap_location_ids" value="{{ item.pk }}">{{ item.code }}{% if item.department %}<small>{{ item.department }}</small>{% endif %}</label>
+          {% empty %}<span class="mut">No SAP Locations in this plant.</span>
+          {% endfor %}
+        </div>
+      </div>
     </form>
-  </div>
-  <div class="pane upload-pane">
-    <div class="pane-title">Upload via template (replaces list)</div>
-    <form method="post" enctype="multipart/form-data" class="frow" action="{% url 'cycles:ex_part_file_upload' %}">
+</template>
+<template id="ex-part-upload-template">
+    <form id="ex-part-upload-form" method="post" enctype="multipart/form-data" class="text-start" action="{% url 'cycles:ex_part_file_upload' %}">
       {% csrf_token %}
-      <div><label>Completed template (.xlsx)</label><input type="file" name="ex_part_file" accept=".xlsx" required></div>
-      <button class='btn btn-sm btn-primary' type="submit">Upload &amp; Validate</button>
+      <div><label for="ex-part-file">Completed template (.xlsx)</label><input class="form-control" id="ex-part-file" type="file" name="ex_part_file" accept=".xlsx" required></div>
+      <p class="mut mt-3">Specify a SAP Location for each row; ALL is not allowed in uploaded files. Existing exclusions are retained and duplicates are skipped.</p>
       <a class="btn btn-sm btn-outline-success" href="{% url 'cycles:ex_part_template_download' %}">Download template</a>
     </form>
-    <p class="mut">Use ALL in the SAP Location column to exclude a P/N in every SAP Location. Confirming an upload replaces the current exclusions.</p>
-  </div>
-</section>
+</template>
 {% endif %}
 
 <section class="card search-card">
@@ -85,5 +99,5 @@
 
 
 {% block scripts %}
-<script src="{% static 'cycles/inventory_ex_parts.js' %}?v=1.0"></script>
+<script src="{% static 'cycles/inventory_ex_parts.js' %}?v=1.2"></script>
 {% endblock %}
