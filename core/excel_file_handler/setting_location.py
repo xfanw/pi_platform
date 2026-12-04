@@ -9,9 +9,9 @@ from openpyxl.utils import get_column_letter
 from django.db import transaction
 from django.db.models import F, Value
 
-from core.app_functions import clean_errors, swap_dict_key_value
+from core.app_functions import clean_errors
 from core.constants import MAX_FILE_BYTES, LOC_HEADERS, SUB_LOC_HEADERS
-from core.excel_file_handler._excel_helper_function import gen_dv_dict, gen_dv_list, text_val
+from core.excel_file_handler._excel_helper_function import gen_dv_list, text_val
 
 
 def location_excel_bytes(plant):
@@ -165,8 +165,6 @@ def location_batch_validate(batch):
 
 
 def sub_location_excel_bytes(plant):
-    from site_setting.models import PhysicalLocation
-
     workbook = Workbook()
     sheet = workbook.active
     sheet.title = "Sub Locations"
@@ -183,24 +181,6 @@ def sub_location_excel_bytes(plant):
     sheet.freeze_panes = "A2"
     sheet.auto_filter.ref = f"A1:C{sheet.max_row}"
 
-    sap_locations = dict(
-        PhysicalLocation.objects.filter(plant=plant, is_active=True)
-        .annotate(sap_code=Concat(F("sap_location__code"), Value("_"), F("sap_location__department")))
-        .values_list("name", "sap_code")
-    )
-    sap_loc_dict = swap_dict_key_value(sap_locations)
-
-    dv_category, dv_sub_category = gen_dv_dict(workbook, sap_loc_dict, "A2")
-    sheet.add_data_validation(dv_category)
-    sheet.add_data_validation(dv_sub_category)
-
-    for row in range(2, 101):
-        sheet[f"A{row}"] = ""
-        sheet[f"B{row}"] = ""
-
-        dv_category.add(sheet[f"A{row}"])
-        dv_sub_category.add(sheet[f"B{row}"])
-
     workbook.active = 0
 
     output = BytesIO()
@@ -210,7 +190,7 @@ def sub_location_excel_bytes(plant):
 
 
 @transaction.atomic
-def sub_location_batch_upload(curr_file, sheet_name, *, plant, actor):
+def sub_location_batch_upload(curr_file, sheet_name, *, plant, actor, allowed_sap_codes=None):
     from site_setting.models import TempSubLocationDetail, TempSubLocationMain, SAPLocation, PhysicalLocation
 
     if not curr_file:
@@ -224,82 +204,74 @@ def sub_location_batch_upload(curr_file, sheet_name, *, plant, actor):
     except Exception as e:
         return "error", f"The uploaded workbook could not be read. {clean_errors(e)}"
 
-    loc_list = []
-
-    if not sheet_name in workbook.sheetnames:
+    if sheet_name not in workbook.sheetnames:
         workbook.close()
         return "error", f"Sheet name {sheet_name} does NOT exist, please download the latest template. "
 
     sheet = workbook[sheet_name]
+    rows = sheet.iter_rows(values_only=True)
+    headers = tuple(text_val(value) for value in next(rows, ()))
+    if headers != SUB_LOC_HEADERS:
+        workbook.close()
+        return "error", f"Headers do NOT match, please download the latest template. "
 
+    sap_map = {}
+    sap_labels = {}
+    for sap in SAPLocation.objects.filter(plant=plant, is_active=True).order_by("pk"):
+        if allowed_sap_codes is not None and sap.code not in allowed_sap_codes:
+            continue
+        sap_map.setdefault(sap.code.upper(), sap)
+        sap_labels.setdefault(f"{sap.code}_{sap.department}".upper(), sap)
+    physical_map = {}
+    for physical in PhysicalLocation.objects.filter(plant=plant).order_by("pk"):
+        physical_map.setdefault((physical.sap_location_id, physical.name), physical)
+
+    parsed_rows = []
+    for row_number, row in enumerate(rows, start=2):
+        values = [text_val(value) for value in row[:3]]
+        values += [""] * (3 - len(values))
+        sap_code, physical_name, name = values
+        if not any(values):
+            continue
+        errors = []
+        sap = sap_map.get(sap_code.upper()) or sap_labels.get(sap_code.upper())
+        if not sap_code:
+            errors.append("SAP Location cannot be empty.")
+        elif not sap:
+            errors.append("SAP Location is inactive, unavailable, or outside your scope.")
+        if not physical_name:
+            errors.append("Location name cannot be empty.")
+        elif len(physical_name) > 160:
+            errors.append("Location name must be at most 160 characters.")
+        if len(name) > 160:
+            errors.append("Sub-location name must be at most 160 characters.")
+        parsed_rows.append((row_number, sap, physical_name, name, errors))
+    workbook.close()
+
+    if not parsed_rows:
+        return "error", "File is empty."
     batch = TempSubLocationMain.objects.create(
         plant=plant,
         source_filename=curr_file.name[:255],
         created_by=actor,
         updated_by=actor,
     )
-    rows = sheet.iter_rows(values_only=True)
-    headers = tuple(text_val(value) for value in next(rows))
-    if not headers == SUB_LOC_HEADERS:
-        workbook.close()
-        return "error", f"Headers do NOT match, please download the latest template. "
-
-    sap_map = {}
-    for sap in SAPLocation.objects.filter(plant=plant).order_by("pk"):
-        sap_map.setdefault(sap.code, sap)
-    physical_map = {}
-    for physical in PhysicalLocation.objects.filter(plant=plant).order_by("pk"):
-        physical_map.setdefault((physical.sap_location_id, physical.name), physical)
-
-    row_number = 1
-    for row in rows:
-        row_number += 1
-        if row[0] or row[1] or row[2]:
-            curr_error = []
-            curr_valid = True
-            curr_sap_id = text_val(row[0].split("_")[0]).strip().upper()
-            curr_physical_name = text_val(row[1]).strip()
-            curr_name = text_val(row[2]).strip()
-            if not curr_sap_id:
-                curr_valid = False
-                curr_error.append("SAP ID cannot be empty. ")
-            if not curr_physical_name:
-                curr_valid = False
-                curr_error.append("Location Name cannot be empty. ")
-            if not curr_name:
-                curr_valid = False
-                curr_error.append("Sub Location Name cannot be empty. ")
-
-            curr_sap_ref = sap_map.get(curr_sap_id)
-            if not curr_sap_ref:
-                curr_valid = False
-                curr_error.append(f"SAP ({curr_sap_id}) does not exist in plant {plant.code}")
-
-            curr_physical_ref = physical_map.get((curr_sap_ref.pk, curr_physical_name)) if curr_sap_ref else None
-            if not curr_physical_ref:
-                curr_valid = False
-                curr_error.append(f"Location ({curr_physical_name}) does not exist in plant {plant.code}")
-
-            loc_list.append(
-                TempSubLocationDetail(
-                    batch=batch,
-                    plant=plant,
-                    physical_location=curr_physical_ref if curr_physical_ref else None,
-                    name=curr_name,
-                    validation_errors=curr_error,
-                    is_valid=curr_valid,
-                    row_number=row_number,
-                )
+    TempSubLocationDetail.objects.bulk_create(
+        [
+            TempSubLocationDetail(
+                batch=batch,
+                plant=plant,
+                sap_location=sap,
+                physical_location=physical_map.get((sap.pk, physical_name)) if sap else None,
+                physical_location_name=physical_name[:160],
+                name=name[:160],
+                validation_errors=errors,
+                is_valid=not errors,
+                row_number=row_number,
             )
-    try:
-        if not loc_list:
-            batch.delete()
-            return "error", "File is empty."
-        TempSubLocationDetail.objects.bulk_create(loc_list)
-    except Exception as e:
-        return "error", f"Error batch onboarding, f{clean_errors(e)}"
-    finally:
-        workbook.close()
+            for row_number, sap, physical_name, name, errors in parsed_rows
+        ]
+    )
 
     return "success", batch
 
@@ -307,5 +279,27 @@ def sub_location_batch_upload(curr_file, sheet_name, *, plant, actor):
 def sub_location_batch_validate(batch):
     from site_setting.models import TempSubLocationDetail
 
-    _flag_duplicate_names(TempSubLocationDetail, batch)
+    rows = list(TempSubLocationDetail.objects.filter(batch=batch).select_related("physical_location"))
+    keys = [
+        (
+            row.sap_location_id or (row.physical_location.sap_location_id if row.physical_location_id else None),
+            row.physical_location_name or (row.physical_location.name if row.physical_location_id else ""),
+            row.name,
+        )
+        for row in rows
+    ]
+    counts = Counter(keys)
+    changed = []
+    for row, key in zip(rows, keys):
+        if counts[key] > 1:
+            row.is_valid = False
+            row.validation_errors.append("This SAP location, location, and sub-location combination is duplicated in this file.")
+            changed.append(row)
+    if changed:
+        TempSubLocationDetail.objects.bulk_update(changed, ["is_valid", "validation_errors"])
+    batch.row_count = len(rows)
+    batch.error_count = sum(not row.is_valid for row in rows)
+    batch.ready_count = batch.row_count - batch.error_count
+    batch.status = "Error" if batch.error_count else "Preview"
+    batch.save()
     return ""

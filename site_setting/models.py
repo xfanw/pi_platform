@@ -178,6 +178,8 @@ class TempSubLocationDetail(models.Model):
     batch = models.ForeignKey(TempSubLocationMain, on_delete=models.CASCADE)
     plant = models.ForeignKey(Plant, on_delete=models.CASCADE)
     physical_location = models.ForeignKey(PhysicalLocation, on_delete=models.CASCADE, null=True, blank=True)
+    sap_location = models.ForeignKey(SAPLocation, on_delete=models.CASCADE, null=True, blank=True)
+    physical_location_name = models.CharField(max_length=160, blank=True, default="")
     name = models.CharField(max_length=160)
     validation_errors = models.JSONField(default=list, blank=True)
     is_valid = models.BooleanField(default=False)

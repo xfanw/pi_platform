@@ -2,48 +2,35 @@
 {% load static %}
 {% block title %}Locations | PI Platform{% endblock %}
 {% block body %}
-<div class="page-heading"><div><h1>Locations</h1><p class="page-sub">Maintain Plant master Locations for {{ plant.code }}.</p></div></div>
-<nav class="location-setup-tabs" aria-label="Location setup pages">
-  <a href="{% url 'site_setting:location_setup' %}" class="on">Location</a>
-  <a href="{% url 'site_setting:sub_location_setup' %}">Sub-location</a>
-</nav>
-
+<div class="page-heading"><div class="col-md-12 row"><h1>Locations & Sub-locations</h1>
+<p class="page-sub col-md-8">Maintain Plant master Locations and their Sub-locations for {{ plant.code }}.  Every SAP Location needs at least one Location; Sub-locations are optional, but required for Tag Key-in.</p>
+<div class="col-md-1"></div>
+<button id="add-location" class="btn btn-sm btn-primary col-md-1 mx-2" data-create-url="{% url 'site_setting:create_location' %}" data-csrf-token="{{ csrf_token }}" onclick="add_location()">Add Location</button>
+<button class="btn btn-sm btn-outline-primary col-md-1 mx-2" type="button" onclick="upload_locations()">Upload Locations</button>
+</div></div>
 
 <section class="location-lifecycle single" aria-label="Configuration lifecycle">
   <div class="lifecycle-item master"><b>Location</b><p>Locations remain available for future PI Cycles. New active rows enter the current PI when their SAP Location is in scope.</p></div>
 </section>
 
-<section class="split location-entry-panel">
-  <div class="pane">
-    <div class="pane-title">Add Location</div>
-    <form method="post" class="frow compact-form" action="{% url 'site_setting:create_location' %}">
-      {% csrf_token %}
-      <div><label>SAP Location</label>
-        <select name="sap_location_id" id="location-add-sap" required>
-          <option value="">Select</option>
-          {% for item in sap_locations %}<option value="{{ item.pk }}">{{ item.code }} - {{ item.department }}</option>{% endfor %}
-        </select>
-      </div>
-      <div class="field-wide"><label>Physical Location</label><input name="physical_location" maxlength="160" required placeholder="ASSEMBLY #1"></div>
-      <button type="submit" class="btn btn-sm btn-primary">Add Location</button>
-    </form>
-  </div>
-  <div class="pane upload-pane">
-    <div class="pane-title">Upload Locations</div>
-    <form method="post" enctype="multipart/form-data" class="frow compact-form" action="{% url 'site_setting:location_file_upload' %}">
-      {% csrf_token %}
-      <div class="file-field"><label>Completed .xlsx</label><input type="file" name="location_file" accept=".xlsx" required></div>
-      <button type="submit" class="btn btn-primary">Upload</button><a class="btn btn-outline-success" href="{% url 'site_setting:location_template_download' %}">Download Template</a>
-    </form>
-    <p class="mut">The template needs only SAP Location and Physical Location. Existing master rows are never overwritten and are reused in the current PI when their SAP Location is in scope.</p>
-  </div>
-</section>
+
+<template id="upload-location-template">
+  <form id="upload-location-form" method="post" enctype="multipart/form-data" action="{% url 'site_setting:location_file_upload' %}">
+    {% csrf_token %}
+    <div class="file-field">
+      <label for="location-upload-file">Completed .xlsx</label>
+      <input class="form-control" id="location-upload-file" type="file" name="location_file" accept=".xlsx" required>
+    </div>
+    <a class="btn btn-outline-success mt-3" href="{% url 'site_setting:sub_location_template_download' %}">Download Template</a>
+    <p class="mut mt-3">Enter a SAP Location and Location on each row. Sub Location is optional. Missing records are added; existing records are unchanged.</p>
+  </form>
+</template>
 
 <section class="card search-card location-search-card">
   <form method="get" class="location-filter-form">
     <div><label for="location-search">Search</label><input id="location-search" type="search" name="search" value="{{ search }}" placeholder="Ownership, SAP Location or Location"></div>
     <div><label for="location-department">Ownership</label><select id="location-department" name="department"><option value="">All</option>{% for item in departments %}<option value="{{ item }}" {% if department_filter == item %}selected{% endif %}>{{ item }}</option>{% endfor %}</select></div>
-    <div><label for="location-sap">SAP Location</label><select id="location-sap" name="sap_location"><option value="">All</option>{% for item in sap_locations %}<option value="{{ item.code }}" {% if sap_location_filter == item.code %}selected{% endif %}>{{ item.code }}</option>{% endfor %}</select></div>
+    <div><label for="location-sap">SAP Location</label><select id="location-sap" name="sap_location"><option value="">All</option>{% for item in sap_locations %}<option value="{{ item.code }}" data-department="{{ item.department }}" {% if sap_location_filter == item.code %}selected{% endif %}>{{ item.code }} - {{ item.department }}</option>{% endfor %}</select></div>
     <div><label for="location-status">Status</label><select id="location-status" name="status"><option value="">All</option><option value="ACTIVE" {% if status_filter == 'ACTIVE' %}selected{% endif %}>Active</option><option value="INACTIVE" {% if status_filter == 'INACTIVE' %}selected{% endif %}>Inactive</option></select></div>
     <div class="filter-actions"><button class='btn btn-sm btn-primary' type="submit">Apply</button><a class="btn btn-sm btn-outline-primary" href="{% url 'site_setting:location_setup' %}">Clear</a></div>
   </form>
@@ -53,19 +40,36 @@
   <div class="table-section-head"><div><h2>Locations</h2>
   <p class="mut">A Location can receive Count Results from multiple intake channels. Inactive rows remain in history.</p>
   </div><span class="record-count">{{ location_row_count }} rows</span></div>
-  <div class="scroll"><table class="location-table"><thead><tr><th>Ownership</th><th>SAP Location</th><th>Physical Location</th><th class="center">Sub-locations</th><th class="center">Active</th><th>Action</th></tr></thead><tbody>
+  <div class="scroll"><table class="location-table"><thead><tr><th>Ownership</th><th>SAP Location</th><th>Physical Location</th><th class="center" width='30%'>Sub-locations</th><th class="center">Active</th><th>Action</th></tr></thead><tbody>
   {% for item in current_page_obj %}
   <tr>
     <td><span class="chip">{{ item.sap_location.department }}</span></td>
     <td><b>{{ item.sap_location.code }}</b></td>
-    <td>{{ item.name }}</td><td class="center">{{ item.active_sub_location_count }} / {{ item.total_sub_location_count }}</td>
+    <td>{{ item.name }}</td>
     <td class="center">
-      <input data-readonly type="checkbox" name="is_active" id="is_active_{{ item.pk }}" value="active" form="location-{{ item.pk }}" {% if item.is_active %}checked{% endif %} aria-label="Location active"></td>
+      <div class="d-flex flex-wrap gap-2">
+        {% for sub in item.edit_sub_locations %}
+        <label class="d-inline-flex align-items-center gap-2 mw-100 text-start">
+          <input type="checkbox" disabled {% if sub.is_active %}checked{% endif %}>
+          <span class="text-break">{{ sub.name }}</span>
+        </label>
+        {% endfor %}
+      </div>
+      <div>{{ item.active_sub_location_count }} / {{ item.total_sub_location_count }}</div>
+    </td>
+    <td class="center">
+      <input type="checkbox" disabled {% if item.is_active %}checked{% endif %} aria-label="Location active"></td>
     <td>
-    <form id="location-{{ item.pk }}" method="post" action="{% url 'site_setting:update_location' location_id=item.pk %}">{% csrf_token %}
-        <button class='btn btn-sm btn-primary' id='edit_button_{{ item.pk }}' type="button" onclick="edit_location({{ item.pk }})">Edit</button>
-        <button class='btn btn-sm btn-success' id="save_button_{{ item.pk }}" type="submit" style="display:none;">Save</button>
-    </form>
+      <button class="btn btn-sm btn-primary" type="button" onclick="edit_physical_location(this)"
+        data-url="{% url 'site_setting:update_location' location_id=item.pk %}"
+        data-name="{{ item.name }}" data-department="{{ item.sap_location.department }}"
+        data-sap="{{ item.sap_location.code }}" data-active="{% if item.is_active %}true{% else %}false{% endif %}">Edit Location</button>
+      <button class="btn btn-sm btn-outline-primary" type="button" onclick="edit_sub_locations(this)"
+        data-url="{% url 'site_setting:edit_location_sub_locations' location_id=item.pk %}"
+        data-name="{{ item.name }}" data-sub-locations="sub-locations-{{ item.pk }}">Edit Sub-locations</button>
+      <template id="sub-locations-{{ item.pk }}">
+        {% for sub in item.edit_sub_locations %}<span data-id="{{ sub.pk }}" data-name="{{ sub.name }}" data-active="{% if sub.is_active %}true{% else %}false{% endif %}"></span>{% endfor %}
+      </template>
     </td>
   </tr>
   {% empty %}<tr><td colspan="6" class="mut">No Locations match the current search and filters.</td></tr>{% endfor %}
@@ -74,5 +78,9 @@
 {% endblock %}
 
 {% block scripts %}
-<script src="{% static 'site_setting/location_setup.js'%}?v=1.0"></script>
+{{ sap_locations|json_script:"location-sap-data" }}
+<script>
+console.log(JSON.parse(document.getElementById("location-sap-data").textContent));
+</script>
+<script src="{% static 'site_setting/location_setup.js'%}?v=1.7"></script>
 {% endblock %}

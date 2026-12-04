@@ -2,6 +2,7 @@ from site_setting.app_views.location import (
     location_setup,
     create_location,
     update_location,
+    edit_location_sub_locations,
     location_template_download,
     location_file_upload,
     location_batch,
@@ -20,6 +21,7 @@ urlpatterns = [
     path("location_setup", location_setup, name="location_setup"),
     path("create_location", create_location, name="create_location"),
     path("update_location/<slug:location_id>", update_location, name="update_location"),
+    path("edit_location_sub_locations/<slug:location_id>", edit_location_sub_locations, name="edit_location_sub_locations"),
 ]
 
 urlpatterns += [
