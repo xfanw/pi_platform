@@ -23,7 +23,7 @@
   <div class="table-section-head"><div><h2>Frozen Variance Detail</h2><p class="mut">{{ variance_lines|length }} P/N × SAP Location line(s)</p></div></div>
   <div class="scroll capture-table-scroll">
   <table class="capture-detail-table sortable-table">
-  <thead><tr><th>P/N</th><th>Description</th><th>BU</th><th>Ownership</th><th>SAP</th><th>Type</th><th class="num">MAP$</th><th class="num">Book Qty</th><th class="num">Count Qty</th><th class="num">Var Qty</th><th class="num">Var Value</th><th class="num">CS Qty Acc.</th><th>Resolution</th></tr></thead>
+  <thead class='thead-sticky'><tr><th>P/N</th><th>Description</th><th>BU</th><th>Ownership</th><th>SAP</th><th>Type</th><th class="num">MAP$</th><th class="num">Book Qty</th><th class="num">Count Qty</th><th class="num">Var Qty</th><th class="num">Var Value</th><th class="num">CS Qty Acc.</th><th>Resolution</th></tr></thead>
   <tbody>
   {% for row in variance_lines %}
   <tr>
@@ -51,7 +51,7 @@
   <div class="table-section-head"><div><h2>Frozen Count Results</h2><p class="mut">Count Result at the Capture time; source record identity is retained.</p></div></div>
   <div class="scroll capture-table-scroll">
   <table class="capture-detail-table sortable-table">
-  <thead><tr><th>Record ID</th><th>Source</th><th>SAP</th><th>Location</th><th>Sub Location</th><th>Tag</th><th>P/N</th><th class="num">Qty</th><th>Counter</th><th>Entered</th><th>Corrected</th></tr></thead>
+  <thead class='thead-sticky'><tr><th>Record ID</th><th>Source</th><th>SAP</th><th>Location</th><th>Sub Location</th><th>Tag</th><th>P/N</th><th class="num">Qty</th><th>Counter</th><th>Entered</th><th>Corrected</th></tr></thead>
   <tbody>
   {% for row in count_records %}
   <tr>

@@ -1,3 +1,7 @@
+import logging
+
+from django.db import DatabaseError, transaction
+from django.db.models import Exists, OuterRef, Subquery
 from django.db.models.functions import Abs
 
 from audit.models import AuditCorrection, AuditPlan
@@ -10,9 +14,11 @@ from variance.app_functions.report import get_live_var_context
 from variance.app_functions.excel_export import capture_export_excel_bytes
 from variance.app_functions.variance import exclude_excluded_parts
 
-from variance.models import CycleVariance, CaptureCountRecord, CaptureVarianceLine, PICapture
+from variance.models import CycleVariance, CaptureCountRecord, CaptureVarianceLine, PICapture, PostBatchLine, VarianceResolution
 
 PERMISSION = "5-Day Update.Capture History"
+CAPTURE_BATCH_SIZE = 1000
+logger = logging.getLogger(__name__)
 
 
 @login_required
@@ -88,7 +94,7 @@ def capture_create(request):
         return redirect("variance:capture_view")
 
     capture_type = request.POST.get("capture_type")
-    name = request.POST.get("name").strip()
+    name = request.POST.get("name", "").strip()
     note = request.POST.get("note", "").strip()
     if not name or not capture_type:
         messages.error(request, "Name and capture type are required.")
@@ -132,6 +138,23 @@ def capture_create(request):
             )
             return redirect("variance:capture_view")
 
+    try:
+        with transaction.atomic():
+            _create_capture(active_cycle, plant, curr_user, capture_type, name, note, curr_time)
+    except DatabaseError:
+        logger.exception("Failed to create capture for cycle %s", active_cycle.pk)
+        messages.error(request, "Capture could not be created; no changes were saved. Check the server logs for details.")
+        return redirect("variance:capture_view")
+    except (ValueError, ArithmeticError) as exc:
+        logger.exception("Invalid source data while creating capture for cycle %s", active_cycle.pk)
+        messages.error(request, f"Capture could not be created; no changes were saved. {clean_errors(exc)}")
+        return redirect("variance:capture_view")
+
+    messages.success(request, "Capture record created successfully.")
+    return redirect("variance:capture_view")
+
+
+def _create_capture(active_cycle, plant, curr_user, capture_type, name, note, curr_time):
     curr_var_set = exclude_excluded_parts(CycleVariance.objects.filter(cycle=active_cycle, plant=plant))
     var_constant = get_live_var_context(curr_var_set)
     part_count = curr_var_set.values("part_id").distinct().count()
@@ -160,8 +183,14 @@ def capture_create(request):
         count_record_count=count_record_set.count(),
     )
 
+    first_resolution = VarianceResolution.objects.filter(variance_id=OuterRef("pk")).order_by("pk")
+    latest_posted = PostBatchLine.objects.filter(variance_id=OuterRef("pk"), batch__status="Posted").order_by("-id")
+    variance_rows = curr_var_set.select_related("part", "sap_location").annotate(
+        capture_resolution_reason=Subquery(first_resolution.values("reason")[:1]),
+        capture_document_number=Subquery(latest_posted.values("batch__sap_document_number")[:1]),
+    )
     capture_variance = []
-    for item in curr_var_set:
+    for item in variance_rows.iterator(chunk_size=CAPTURE_BATCH_SIZE):
         capture_variance.append(
             CaptureVarianceLine(
                 capture=pi_capture_ref,
@@ -187,17 +216,29 @@ def capture_create(request):
                     else 0 if item.count_quantity else 100
                 ),
                 resolution_status=item.status,
-                resolution_reason=item.resolutions.first().reason if item.resolutions.exists() else "",
-                sap_document_number=(
-                    item.post_batch_lines.filter(batch__status="Posted").order_by("-id").first().batch.sap_document_number
-                    if item.post_batch_lines.filter(batch__status="Posted").exists()
-                    else ""
-                ),
+                resolution_reason=item.capture_resolution_reason or "",
+                sap_document_number=item.capture_document_number or "",
             )
         )
-    CaptureVarianceLine.objects.bulk_create(capture_variance)
+        if len(capture_variance) >= CAPTURE_BATCH_SIZE:
+            CaptureVarianceLine.objects.bulk_create(capture_variance, batch_size=CAPTURE_BATCH_SIZE)
+            capture_variance.clear()
+    if capture_variance:
+        CaptureVarianceLine.objects.bulk_create(capture_variance, batch_size=CAPTURE_BATCH_SIZE)
+
+    corrections = AuditCorrection.objects.filter(count_record_id=OuterRef("pk")).order_by("-id")
+    count_rows = count_record_set.select_related("part", "sap_location", "physical_location", "sub_location", "entered_by").annotate(
+        capture_has_correction=Exists(corrections),
+        capture_original_part_number=Subquery(corrections.values("original_part__part_number")[:1]),
+    )
     capture_count_records = []
-    for item in count_record_set:
+    for item in count_rows.iterator(chunk_size=CAPTURE_BATCH_SIZE):
+        if item.entered_at is None:
+            raise ValueError(f"Count record {item.pk} has no entered time.")
+        if item.entered_by_id is None:
+            raise ValueError(f"Count record {item.pk} has no entered user.")
+        if item.capture_has_correction and item.capture_original_part_number is None:
+            raise ValueError(f"Count record {item.pk} has a correction without an original P/N.")
         capture_count_records.append(
             CaptureCountRecord(
                 capture=pi_capture_ref,
@@ -209,26 +250,23 @@ def capture_create(request):
                 physical_location=item.physical_location.name if item.physical_location else "",
                 sub_location=item.sub_location.name if item.sub_location else "",
                 tag_number=item.tag_number,
-                original_part_number=(
-                    item.audit_corrections.order_by("-id").first().original_part.part_number
-                    if item.audit_corrections.exists()
-                    else item.part.part_number
-                ),
+                original_part_number=item.capture_original_part_number if item.capture_has_correction else item.part.part_number,
                 effective_part_number=item.part.part_number,
                 description=item.part.description,
                 original_quantity=item.initial_quantity,
                 effective_quantity=item.quantity,
                 counter_name=item.counter_name,
-                entered_by=item.entered_by,
+                entered_by=str(item.entered_by),
                 entered_at=item.entered_at,
                 accepted_at=item.accepted_at,
-                has_applied_correction=item.audit_corrections.exists(),
+                has_applied_correction=item.capture_has_correction,
             )
         )
-    CaptureCountRecord.objects.bulk_create(capture_count_records)
-
-    messages.success(request, "Capture record created successfully.")
-    return redirect("variance:capture_view")
+        if len(capture_count_records) >= CAPTURE_BATCH_SIZE:
+            CaptureCountRecord.objects.bulk_create(capture_count_records, batch_size=CAPTURE_BATCH_SIZE)
+            capture_count_records.clear()
+    if capture_count_records:
+        CaptureCountRecord.objects.bulk_create(capture_count_records, batch_size=CAPTURE_BATCH_SIZE)
 
 
 def capture_detail(request, capture_id):
