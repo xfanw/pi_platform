@@ -1,9 +1,12 @@
 from audit.app_functions.audit_sheet import build_audit_workbook
+from audit.app_functions.exclusions import eligible_audit_candidates, eligible_audit_records
 from audit.app_functions.planning import generate_audit_records, init_candidates, regenerate_candidates
-from audit.models import AuditPlan, AuditRecord
+from audit.models import AuditCandidate, AuditPlan, AuditRecord
 from core._imports_for_views import *
 from cycles.app_models.cycle_models import CyclePhysicalLocation, CycleSAPLocation
 from count.models import CountRecord
+from django.db import transaction
+from django.db.models import Count
 
 PERMISSION = "Audit.Audit Planning"
 
@@ -54,7 +57,14 @@ def audit_planning(request):
     cycle_name = active_cycle.name
     cycle_plan_count = AuditPlan.objects.filter(cycle=active_cycle).count()
     context["audit_plan_name"] = f"{cycle_name} - Audit {cycle_plan_count + 1}"
-    context["plans"] = AuditPlan.objects.filter(cycle=active_cycle).order_by("-id")
+    plans = list(AuditPlan.objects.filter(cycle=active_cycle).order_by("-id"))
+    selected_counts = dict(
+        eligible_audit_records(AuditRecord.objects.filter(plan__cycle=active_cycle, selected=True))
+        .order_by().values("plan_id").annotate(total=Count("id")).values_list("plan_id", "total")
+    )
+    for plan in plans:
+        plan.visible_selected_count = selected_counts.get(plan.pk, 0)
+    context["plans"] = plans
     return render(request, "audit/audit_plan.html", context)
 
 
@@ -164,7 +174,8 @@ def audit_planning_create(request):
         init_candidates(audit_plan, curr_user)
         regenerate_candidates(audit_plan, curr_user)
 
-        messages.success(request, f"Audit Plan '{plan_name}' created successfully with {total_records} available records.")
+        available_count = eligible_audit_records(AuditRecord.objects.filter(plan=audit_plan)).count()
+        messages.success(request, f"Audit Plan '{plan_name}' created successfully with {available_count} available records.")
         return redirect("audit:audit_plan_detail", plan_id=audit_plan.id)
 
     except ValueError as e:
@@ -195,7 +206,7 @@ def audit_plan_finalize(request, plan_id):
         messages.error(request, "Audit Plan not found.")
         return redirect("audit:audit_planning")
 
-    record_set = AuditRecord.objects.filter(plan_id=plan_id, selected=True).order_by(
+    record_set = eligible_audit_records(AuditRecord.objects.filter(plan_id=plan_id, selected=True)).order_by(
         "sap_location__inventory_type",
         "sap_location__department",
         "sap_location__code",
@@ -203,28 +214,38 @@ def audit_plan_finalize(request, plan_id):
         "sub_location_snapshot",
         "tag_number_snapshot",
     )
-    rows_per_page = audit_plan.rows_per_page
-    auditor_number = 1
-    page_number = 1
-    row_number = 1
-    for record in record_set:
-        record.page_number = page_number
-        record.auditor_number = auditor_number
-        record.save()
-        row_number += 1
-        if row_number > rows_per_page:
-            row_number = 1
-            page_number += 1
-            if page_number > auditor_number * audit_plan.pages_per_auditor:
-                auditor_number += 1
+    if not record_set.exists():
+        messages.error(request, "No eligible audit records are selected.")
+        return redirect("audit:audit_plan_detail", plan_id=plan_id)
+    with transaction.atomic():
+        all_records = AuditRecord.objects.filter(plan_id=plan_id)
+        eligible_records = eligible_audit_records(all_records)
+        all_records.exclude(pk__in=eligible_records.values("pk")).update(selected=False)
+        all_candidates = AuditCandidate.objects.filter(plan_id=plan_id)
+        eligible_candidates = eligible_audit_candidates(all_candidates)
+        all_candidates.exclude(pk__in=eligible_candidates.values("pk")).update(selected_records=0, coverage_pct=0)
+        records = list(record_set)
+        rows_per_page = audit_plan.rows_per_page
+        auditor_number = 1
+        page_number = 1
+        row_number = 1
+        for record in records:
+            record.page_number = page_number
+            record.auditor_number = auditor_number
+            row_number += 1
+            if row_number > rows_per_page:
+                row_number = 1
+                page_number += 1
+                if page_number > auditor_number * audit_plan.pages_per_auditor:
+                    auditor_number += 1
 
-    # Update the total number of auditors used in the plan
-    audit_plan.auditor_number = auditor_number
-    audit_plan.updated_by = curr_user
-    audit_plan.status = "Finalized"
-    audit_plan.finalized_at = curr_time
-    audit_plan.save()
-    AuditRecord.objects.bulk_update(record_set, ["page_number", "auditor_number"])
+        audit_plan.auditor_number = auditor_number
+        audit_plan.real_total_count = len(records)
+        audit_plan.updated_by = curr_user
+        audit_plan.status = "Finalized"
+        audit_plan.finalized_at = curr_time
+        audit_plan.save()
+        AuditRecord.objects.bulk_update(records, ["page_number", "auditor_number"])
     return redirect("audit:audit_plan_detail", plan_id=plan_id)
 
 

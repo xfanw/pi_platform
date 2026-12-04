@@ -1,5 +1,4 @@
-from django.db.models import Q
-
+from audit.app_functions.exclusions import eligible_audit_candidates
 from audit.models import AuditCandidate, AuditRecord
 from django.db import transaction
 
@@ -211,7 +210,9 @@ def regenerate_candidates(plan_ref, curr_user):
 
 
 def generate_top_80_candidates(plan_ref, target_count, top_80_target, curr_user):
-    candidate_set = AuditCandidate.objects.filter(plan=plan_ref, records__selected=False).distinct().order_by("-book_value")
+    candidate_set = eligible_audit_candidates(
+        AuditCandidate.objects.filter(plan=plan_ref, records__selected=False)
+    ).distinct().order_by("-book_value")
 
     if not candidate_set:
         return 0, False
@@ -248,13 +249,7 @@ def generate_top_80_candidates(plan_ref, target_count, top_80_target, curr_user)
     AuditCandidate.objects.bulk_update(book_set, ["selected_records", "updated_by", "selection_reason", "coverage_pct"])
     # Batch update selected records
     if book_set:
-        # Build Q filter for all book_set items
-        q_filter = Q()
-        for item in book_set:
-            q_filter |= Q(sap_location_code=item.sap_location.code, part_number_snapshot=item.part_number_snapshot)
-
-        # Single bulk update
-        AuditRecord.objects.filter(q_filter).update(selected=True)
+        AuditRecord.objects.filter(plan=plan_ref, candidate__in=book_set).update(selected=True)
 
     if partial_selected:
         partial_selected.refresh_from_db()
@@ -274,7 +269,8 @@ def generate_top_80_candidates(plan_ref, target_count, top_80_target, curr_user)
 
 def generate_top_variance_candidates(plan_ref, top_variance_target, curr_user):
     candidate_set = (
-        AuditCandidate.objects.filter(plan=plan_ref, records__selected=False, map_price__gt=100).distinct().order_by("-abs_variance")
+        eligible_audit_candidates(AuditCandidate.objects.filter(plan=plan_ref, records__selected=False, map_price__gt=100))
+        .distinct().order_by("-abs_variance")
     )
 
     if not candidate_set:
@@ -304,12 +300,7 @@ def generate_top_variance_candidates(plan_ref, top_variance_target, curr_user):
     AuditCandidate.objects.bulk_update(variance_set, ["selected_records", "selection_reason", "updated_by", "coverage_pct"])
     # Batch update selected records
 
-    q_filter = Q()
-    for item in variance_set:
-        q_filter |= Q(sap_location_code=item.sap_location.code, part_number_snapshot=item.part_number_snapshot)
-
-    # Single bulk update
-    AuditRecord.objects.filter(q_filter).update(selected=True)
+    AuditRecord.objects.filter(plan=plan_ref, candidate__in=variance_set).update(selected=True)
 
     if partial_selected:
         partial_selected.refresh_from_db()
@@ -326,7 +317,9 @@ def generate_top_variance_candidates(plan_ref, top_variance_target, curr_user):
 
 
 def generate_top_map_candidates(plan_ref, top_map_target, curr_user):
-    candidate_set = AuditCandidate.objects.filter(plan=plan_ref, records__selected=False).distinct().order_by("-map_price")
+    candidate_set = eligible_audit_candidates(
+        AuditCandidate.objects.filter(plan=plan_ref, records__selected=False)
+    ).distinct().order_by("-map_price")
 
     if not candidate_set:
         return 0
@@ -353,10 +346,7 @@ def generate_top_map_candidates(plan_ref, top_map_target, curr_user):
 
     AuditCandidate.objects.bulk_update(map_set, ["selected_records", "selection_reason", "updated_by", "coverage_pct"])
 
-    q_filter = Q()
-    for item in map_set:
-        q_filter |= Q(sap_location_code=item.sap_location.code, part_number_snapshot=item.part_number_snapshot)
-    AuditRecord.objects.filter(q_filter).update(selected=True)
+    AuditRecord.objects.filter(plan=plan_ref, candidate__in=map_set).update(selected=True)
 
     if partial_selected:
         partial_selected.refresh_from_db()

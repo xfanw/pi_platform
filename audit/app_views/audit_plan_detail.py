@@ -1,3 +1,4 @@
+from audit.app_functions.exclusions import eligible_audit_candidates, eligible_audit_records
 from audit.app_functions.planning import regenerate_candidates
 from audit.models import AuditCandidate, AuditPlan, AuditRecord
 from core._imports_for_views import *
@@ -33,14 +34,16 @@ def audit_plan_detail(request, plan_id):
         return redirect("audit:audit_planning")
 
     context["audit_plan"] = plan_ref
-    context["selected"] = plan_ref.real_total_count
-    context["available"] = plan_ref.records.count()
-    context["difference"] = plan_ref.real_total_count - plan_ref.target_count
-    context["required_pages"] = (plan_ref.real_total_count + plan_ref.rows_per_page - 1) // plan_ref.rows_per_page
+    records = eligible_audit_records(plan_ref.records.all())
+    selected_count = records.filter(selected=True).count()
+    context["selected"] = selected_count
+    context["available"] = records.count()
+    context["difference"] = selected_count - plan_ref.target_count
+    context["required_pages"] = (selected_count + plan_ref.rows_per_page - 1) // plan_ref.rows_per_page
     get_data = request.GET
     category = get_data.get("show", "selected")
     search_val = get_data.get("search", "")
-    candidate_set = AuditCandidate.objects.filter(plan=plan_ref)
+    candidate_set = eligible_audit_candidates(AuditCandidate.objects.filter(plan=plan_ref))
     context["show"] = category
     context["search"] = search_val
     if search_val:
@@ -99,8 +102,10 @@ def audit_plan_regenerate(request, plan_id):
             audit_plan.variance_pct = variance_pct
             audit_plan.save()
 
-            AuditRecord.objects.filter(plan=audit_plan).update(selected=False)
-            AuditCandidate.objects.filter(plan=audit_plan).update(selected_records=0, selection_reason="", coverage_pct=0)
+            eligible_audit_records(AuditRecord.objects.filter(plan=audit_plan)).update(selected=False)
+            eligible_audit_candidates(AuditCandidate.objects.filter(plan=audit_plan)).update(
+                selected_records=0, selection_reason="", coverage_pct=0
+            )
             # generate_audit_records(audit_plan, audit_plan.records.count())
             regenerate_candidates(audit_plan, curr_user)
 
@@ -124,7 +129,7 @@ def audit_candidate_detail(request, candidate_id):
         return json_error(mark_safe(f"You do NOT have permission to manage audit plans. {msg}"))
 
     audit_set = (
-        AuditRecord.objects.filter(candidate_id=candidate_id)
+        eligible_audit_records(AuditRecord.objects.filter(candidate_id=candidate_id))
         .order_by("-selected", "id")
         .values(
             "id",
@@ -156,17 +161,16 @@ def audit_candidate_update(request, candidate_id):
         messages.error(request, mark_safe(f"You do NOT have permission to view audit plans. {msg}"))
         return redirect("core:home")
 
-    candidate_ref = AuditCandidate.objects.filter(id=candidate_id).first()
+    candidate_ref = eligible_audit_candidates(AuditCandidate.objects.filter(id=candidate_id)).first()
     if not candidate_ref:
-        messages.error(request, "Audit Candidate not found.")
-        return redirect("audit:audit_plan_detail")
+        messages.error(request, "Audit Candidate not found or excluded.")
+        return redirect("audit:audit_planning")
 
     record_id_list = request.GET.getlist("selected_record")
 
     AuditRecord.objects.filter(id__in=record_id_list, candidate_id=candidate_id).update(selected=True, updated_by=curr_user)
     AuditRecord.objects.filter(candidate_id=candidate_id).exclude(id__in=record_id_list).update(selected=False, updated_by=curr_user)
 
-    old_selected_records = candidate_ref.selected_records
     candidate_ref.selected_records = len(record_id_list)
     candidate_ref.coverage_pct = len(record_id_list) / candidate_ref.count_records * 100
     candidate_ref.selection_reason = " Manual Select"
@@ -174,7 +178,7 @@ def audit_candidate_update(request, candidate_id):
     candidate_ref.save()
 
     plan_ref = candidate_ref.plan
-    plan_ref.real_total_count += len(record_id_list) - old_selected_records
+    plan_ref.real_total_count = eligible_audit_records(plan_ref.records.filter(selected=True)).count()
     plan_ref.updated_by = curr_user
     plan_ref.save()
     return redirect("audit:audit_plan_detail", plan_id=candidate_ref.plan_id)

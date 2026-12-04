@@ -5,11 +5,13 @@ from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
 from openpyxl.worksheet.page import PageMargins
 from openpyxl.worksheet.pagebreak import Break
 
+from audit.app_functions.exclusions import eligible_audit_records
+
 
 def build_audit_workbook(plan_ref):
     if plan_ref.rows_per_page < 1:
         raise ValueError("Audit plan rows per page must be greater than zero.")
-    records = list(plan_ref.records.filter(selected=True).order_by("auditor_number", "page_number", "id"))
+    records = list(eligible_audit_records(plan_ref.records.filter(selected=True)).order_by("auditor_number", "page_number", "id"))
     wb = Workbook()
     wb._named_styles["Normal"].font = Font(name="Arial Narrow", size=11)
     ws = wb.active

@@ -101,7 +101,7 @@
     <td><b>{{ item.name }}</b></td>
     <td>{{ item.department }}</td>
     <td class="num">{{ item.target_count }}</td>
-    <td class="num">{{ item.real_total_count|default:0 }}</td>
+    <td class="num">{{ item.visible_selected_count }}</td>
     <td><span class="chip">{{ item.status }}</span></td>
     <td class="mut">{{ item.updated_at|date:"Y-m-d H:i" }}</td>
     <td><a class="btn btn-sm btn-outline-primary col-md-4" href="{% url 'audit:audit_plan_detail' item.id %}">{% if item.status == 'Draft' %}Review{% else %}View{% endif %}</a>

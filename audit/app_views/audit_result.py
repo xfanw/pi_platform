@@ -1,7 +1,9 @@
 from django.db.models.aggregates import Count, Max
 from django.db.models import Exists, OuterRef
+from django.db import transaction
 
-from audit.models import AuditCorrection, AuditPlan, AuditRecord
+from audit.app_functions.exclusions import eligible_audit_candidates, eligible_audit_records
+from audit.models import AuditCandidate, AuditCorrection, AuditPlan, AuditRecord
 from core._imports_for_views import *
 from cycles.app_models.inventory_models import PartMaster
 
@@ -32,7 +34,7 @@ def audit_result(request, plan_id):
         audit_plan.status = "In Progress"
         audit_plan.save()
     context["plan"] = audit_plan
-    selected_records = AuditRecord.objects.filter(plan=audit_plan, selected=True)
+    selected_records = eligible_audit_records(AuditRecord.objects.filter(plan=audit_plan, selected=True))
     counts = selected_records.aggregate(
         total=Count("id"),
         pending=Count("id", filter=Q(result_status="Pending")),
@@ -110,7 +112,7 @@ def audit_result_error(request, item_id):
     may_manage, _ = check_permission(curr_user, plant, PERMISSION, True)
     context["may_manage"] = may_manage
 
-    audit_record = AuditRecord.objects.filter(id=item_id).first()
+    audit_record = eligible_audit_records(AuditRecord.objects.filter(id=item_id)).first()
     if not audit_record:
         messages.error(request, "Audit Record not found.")
         return redirect("audit:audit_planning")
@@ -223,7 +225,7 @@ def audit_result_correct(request, item_id):
     may_manage, _ = check_permission(curr_user, plant, PERMISSION, True)
     context["may_manage"] = may_manage
 
-    audit_record = AuditRecord.objects.filter(id=item_id).first()
+    audit_record = eligible_audit_records(AuditRecord.objects.filter(id=item_id)).first()
     if not audit_record:
         messages.error(request, "Audit Record not found.")
         return redirect("audit:audit_planning")
@@ -287,8 +289,10 @@ def audit_result_batch(request, plan_id):
     for page_number_auditor in page_numbers:
         page_number, auditor_number = page_number_auditor.split("--")
 
-        AuditRecord.objects.filter(plan=audit_plan, page_number=page_number, auditor_number=auditor_number).filter(
-            result_status="Pending"
+        eligible_audit_records(
+            AuditRecord.objects.filter(
+                plan=audit_plan, page_number=page_number, auditor_number=auditor_number, result_status="Pending"
+            )
         ).update(result_status="Correct", updated_by=curr_user, auditor_name=auditor_name or curr_user.first_name)
 
     messages.success(request, "Selected pages updated successfully.")
@@ -325,9 +329,17 @@ def audit_result_submit(request, plan_id):
     if not audit_plan:
         messages.error(request, "Audit Plan not found.")
         return redirect("audit:audit_planning")
-    audit_plan.updated_by = curr_user
-    audit_plan.status = "Submitted"
-    audit_plan.result_submitted_at = curr_time
-    audit_plan.save()
+    with transaction.atomic():
+        records = AuditRecord.objects.filter(plan=audit_plan)
+        eligible_records = eligible_audit_records(records)
+        records.exclude(pk__in=eligible_records.values("pk")).update(selected=False)
+        candidates = AuditCandidate.objects.filter(plan=audit_plan)
+        eligible_candidates = eligible_audit_candidates(candidates)
+        candidates.exclude(pk__in=eligible_candidates.values("pk")).update(selected_records=0, coverage_pct=0)
+        audit_plan.real_total_count = eligible_records.filter(selected=True).count()
+        audit_plan.updated_by = curr_user
+        audit_plan.status = "Submitted"
+        audit_plan.result_submitted_at = curr_time
+        audit_plan.save()
     messages.success(request, "Audit results submitted successfully.")
     return redirect("audit:audit_result", plan_id=audit_plan.id)

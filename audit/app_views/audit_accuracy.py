@@ -1,6 +1,7 @@
 from django.db.models.aggregates import Count
 from django.db.models import FloatField
 
+from audit.app_functions.exclusions import eligible_audit_records
 from audit.models import AuditPlan, AuditRecord
 from core._imports_for_views import *
 
@@ -28,7 +29,7 @@ def audit_accuracy(request):
     audit_plan_set = AuditPlan.objects.filter(cycle=active_cycle)
     # if not audit_plan_set.exists():
     #     return render(request, "audit/audit_accuracy.html", context)
-    combined_set = AuditRecord.objects.filter(plan__in=audit_plan_set, selected=True)
+    combined_set = eligible_audit_records(AuditRecord.objects.filter(plan__in=audit_plan_set, selected=True))
     context["combined_total"] = combined_set.count()
     context["combined_correct"] = combined_set.filter(result_status="Correct").count()
     context["combined_errors"] = combined_set.filter(result_status="Error").count()
@@ -39,7 +40,7 @@ def audit_accuracy(request):
     )
 
     rows = (
-        AuditRecord.objects.filter(plan__in=audit_plan_set, selected=True)
+        combined_set
         .values("plan")
         .annotate(
             plan_name=F("plan__name"),
