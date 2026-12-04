@@ -7,6 +7,7 @@ from django.db.models.functions import Abs
 from core._imports_for_views import *
 from core.context_processors import get_basic_info
 from cycles.models import PICycle
+from variance.app_functions.variance import exclude_excluded_parts
 from variance.models import CycleVariance
 
 PERMISSION = "Variance.Variance by Location"
@@ -38,7 +39,7 @@ def variance_by_location(request):
     context["selected_department"] = selected_department
     context["selected_type"] = selected_type
 
-    variance_set = CycleVariance.objects.filter(cycle=active_cycle, plant=plant)
+    variance_set = exclude_excluded_parts(CycleVariance.objects.filter(cycle=active_cycle, plant=plant))
     if selected_department:
         variance_set = variance_set.filter(sap_department=selected_department)
 
@@ -128,7 +129,7 @@ def variance_by_location(request):
         accuracy_totals = defaultdict(int)
         sap_codes = [item["sap_code"] for item in cs_variance]
         if sap_codes:
-            accuracy_rows = CycleVariance.objects.filter(cycle=active_cycle, plant=plant, sap_code__in=sap_codes).only(
+            accuracy_rows = variance_set.filter(sap_code__in=sap_codes).only(
                 "sap_code", "sap_quantity", "count_quantity"
             )
             for variance in accuracy_rows.iterator():
@@ -139,7 +140,7 @@ def variance_by_location(request):
         context["cs_variance"] = cs_variance
 
     context["active_department_list"] = list(
-        CycleVariance.objects.filter(plant=plant, cycle=active_cycle)
+        exclude_excluded_parts(CycleVariance.objects.filter(plant=plant, cycle=active_cycle))
         .values_list("sap_department", flat=True)
         .order_by("sap_department")
         .distinct()

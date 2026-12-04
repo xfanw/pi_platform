@@ -1,8 +1,16 @@
 from count.models import CountRecord
-from django.db.models import Sum
+from django.db.models import Exists, OuterRef, Q, Sum
 from decimal import Decimal
-from cycles.models import BookInventoryLine
+from cycles.models import BookInventoryLine, ExcludedPart
 from variance.models import CycleVariance
+
+
+def exclude_excluded_parts(queryset):
+    """Keep source variances up to date, but omit excluded part/location pairs from results."""
+    exclusions = ExcludedPart.objects.filter(
+        cycle_id=OuterRef("cycle_id"), part_id=OuterRef("part_id")
+    ).filter(Q(sap_location__isnull=True) | Q(sap_location_id=OuterRef("sap_location_id")))
+    return queryset.filter(~Exists(exclusions))
 
 
 def create_variance(sap_book_ref, count_ref):

@@ -8,6 +8,7 @@ from count.models import CountIntakeException, CountRecord
 from cycles.models import PICycle
 from variance.app_functions.report import get_live_var_context
 from variance.app_functions.excel_export import capture_export_excel_bytes
+from variance.app_functions.variance import exclude_excluded_parts
 
 from variance.models import CycleVariance, CaptureCountRecord, CaptureVarianceLine, PICapture
 
@@ -131,10 +132,10 @@ def capture_create(request):
             )
             return redirect("variance:capture_view")
 
-    curr_var_set = CycleVariance.objects.filter(cycle=active_cycle, plant=plant)
+    curr_var_set = exclude_excluded_parts(CycleVariance.objects.filter(cycle=active_cycle, plant=plant))
     var_constant = get_live_var_context(curr_var_set)
     part_count = curr_var_set.values("part_id").distinct().count()
-    count_record_set = CountRecord.objects.filter(cycle=active_cycle)
+    count_record_set = exclude_excluded_parts(CountRecord.objects.filter(cycle=active_cycle))
 
     pi_capture_ref = PICapture.objects.create(
         cycle=active_cycle,

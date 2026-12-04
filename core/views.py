@@ -10,6 +10,7 @@ from site_setting.models import Plant
 from django.contrib.auth import logout
 
 from variance.app_functions.report import get_live_var_context
+from variance.app_functions.variance import exclude_excluded_parts
 from variance.models import CycleVariance
 
 
@@ -55,7 +56,7 @@ def home(request):
         if not cycle:
             return render(request, "core/home.html", context)
 
-    curr_var_set = CycleVariance.objects.filter(cycle=cycle, plant=plant)
+    curr_var_set = exclude_excluded_parts(CycleVariance.objects.filter(cycle=cycle, plant=plant))
     if curr_var_set.exists():
         context["variance_summary"] = True
         context.update(get_live_var_context(curr_var_set))

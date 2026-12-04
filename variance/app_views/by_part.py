@@ -4,6 +4,7 @@ from count.models import CountRecord
 from cycles.app_models.inventory_models import PartMaster
 from cycles.models import PICycle
 from site_setting.models import SAPLocation
+from variance.app_functions.variance import exclude_excluded_parts
 from variance.models import CycleVariance, VarianceComment, VarianceResolution
 
 PERMISSION = "Variance.Variance by PN"
@@ -44,9 +45,11 @@ def variance_by_part(request):
         return render(request, "variance/by_part.html", context)
 
     context["part"] = part
-    var_set = CycleVariance.objects.filter(cycle=active_cycle, plant=plant, part=part)
+    var_set = exclude_excluded_parts(CycleVariance.objects.filter(cycle=active_cycle, plant=plant, part=part))
     context["var_set"] = var_set
-    count_set = CountRecord.objects.filter(cycle=active_cycle, part=part).order_by("sap_location__code", "entered_at")
+    count_set = exclude_excluded_parts(CountRecord.objects.filter(cycle=active_cycle, part=part)).order_by(
+        "sap_location__code", "entered_at"
+    )
     context["count_set"] = count_set
 
     context["var_sap_code"] = list(var_set.exclude(variance_quantity=0).values_list("sap_code", flat=True).distinct())
@@ -86,17 +89,17 @@ def add_comment(request):
     post_data = request.POST
     variance_id = post_data.get("variance_id")
     comment = post_data.get("comment", "").strip()
-    variance = CycleVariance.objects.filter(id=variance_id).first()
+    variance = exclude_excluded_parts(CycleVariance.objects.filter(id=variance_id)).first()
 
+    if not variance:
+        messages.error(request, "Variance not found.")
+        return redirect("variance:variance_by_part")
     if not active_cycle:
         active_cycle = PICycle.objects.filter(plant=plant, status="CLOSED").order_by("-opened_at").first()
         if not active_cycle:
             messages.error(request, "No active or closed cycle found for the plant.")
             return redirect(f"/variance/variance_by_part?part_number={variance.part.part_number}&sap_code={variance.sap_code}")
 
-    if not variance:
-        messages.error(request, "Variance not found.")
-        return redirect("variance:variance_by_part")
     if not comment:
         messages.error(request, "Comment cannot be empty.")
         return redirect(f"/variance/variance_by_part?part_number={variance.part.part_number}&sap_code={variance.sap_code}")
@@ -133,7 +136,7 @@ def add_decision(request):
     variance_id = post_data.get("variance_id")
     decision = post_data.get("decision")  # To Post / Not Post
     reason = post_data.get("reason", "").strip()
-    variance = CycleVariance.objects.filter(id=variance_id).first()
+    variance = exclude_excluded_parts(CycleVariance.objects.filter(id=variance_id)).first()
     if not variance:
         messages.error(request, "Variance not found.")
         return redirect("variance:variance_by_part")

@@ -1,8 +1,11 @@
 from django.db.models import Count, F, Q, Sum
 from django.db.models.functions import Abs
 
+from variance.app_functions.variance import exclude_excluded_parts
+
 
 def get_live_var_context(curr_var_set):
+    curr_var_set = exclude_excluded_parts(curr_var_set)
     context = {
         "cycle_name": "",
         "tk_book_value": 0,
@@ -77,6 +80,7 @@ def get_live_var_context(curr_var_set):
 def get_part_sap_matrix(curr_var_set, tk_locations, cs_locations):
     from cycles.app_models.inventory_models import PartMaster
 
+    curr_var_set = exclude_excluded_parts(curr_var_set)
     tk_filter = Q(sap_inventory_type="FII_OWNED")
     cs_filter = Q(sap_inventory_type="CONSIGNED")
     parts = list(

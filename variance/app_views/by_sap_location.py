@@ -9,6 +9,7 @@ from cycles.app_models.cycle_models import CycleSAPLocation
 from cycles.models import PICycle
 from variance.app_functions.report import get_live_var_context
 from variance.app_functions.excel_export import recount_export_excel_bytes
+from variance.app_functions.variance import exclude_excluded_parts
 from variance.models import CycleVariance
 
 PERMISSION = "Variance.Variance by Location"
@@ -58,7 +59,7 @@ def variance_by_sap_location(request):
     show_var_only = post_data.get("show", "all")
     has_search = False
 
-    curr_var_set = CycleVariance.objects.filter(cycle=active_cycle, plant=plant)
+    curr_var_set = exclude_excluded_parts(CycleVariance.objects.filter(cycle=active_cycle, plant=plant))
     if my_sap_list is not None:
         curr_var_set = curr_var_set.filter(sap_code__in=my_sap_list)
 
@@ -135,8 +136,8 @@ def generate_recount_sheet(request, variance_id):
             messages.error(request, "No active or closed cycle found for the plant.")
             return redirect("variance:variance_by_sap_location")
 
-    variances = CycleVariance.objects.filter(cycle=active_cycle, plant=plant)
-    counts = CountRecord.objects.filter(cycle=active_cycle)
+    variances = exclude_excluded_parts(CycleVariance.objects.filter(cycle=active_cycle, plant=plant))
+    counts = exclude_excluded_parts(CountRecord.objects.filter(cycle=active_cycle))
     if not is_global_manager(curr_user) and not is_plant_manager(curr_user, plant):
         sap_codes = my_sap_loc(curr_user, plant)
         variances = variances.filter(sap_code__in=sap_codes)

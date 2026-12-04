@@ -8,6 +8,7 @@ from cycles.app_models.cycle_models import CycleSAPLocation
 from cycles.models import PICycle
 from variance.app_functions.report import get_live_var_context, get_part_sap_matrix
 from variance.app_functions.excel_export import variance_export_excel_bytes
+from variance.app_functions.variance import exclude_excluded_parts
 from variance.models import CycleVariance, PostBatch, PostBatchLine, VarianceResolution
 
 PERMISSION = "Variance.Live Variance Report"
@@ -45,7 +46,8 @@ def variance_live_report(request):
     context["department_list"] = sorted(set({dept["department"] for dept in cycle_sap_locations}))
     context["sap_list"] = cycle_sap_locations
     context["bu_list"] = sorted(
-        CycleVariance.objects.filter(cycle=active_cycle, plant=plant).values_list("part__business_unit", flat=True).distinct()
+        exclude_excluded_parts(CycleVariance.objects.filter(cycle=active_cycle, plant=plant))
+        .values_list("part__business_unit", flat=True).distinct()
     )
 
     post_data = request.GET
@@ -57,7 +59,7 @@ def variance_live_report(request):
     show_var_only = post_data.get("show", "")
     has_search = False
 
-    curr_var_set = CycleVariance.objects.filter(cycle=active_cycle, plant=plant)
+    curr_var_set = exclude_excluded_parts(CycleVariance.objects.filter(cycle=active_cycle, plant=plant))
 
     tk_set = CycleSAPLocation.objects.filter(cycle=active_cycle, is_active=True, sap_location__inventory_type="FII_OWNED")
 
@@ -164,7 +166,9 @@ def get_comment(request):
     if not part_number:
         return json_error("Part number is required.")
 
-    var_set = CycleVariance.objects.filter(cycle=active_cycle, plant=plant, part__part_number=part_number)
+    var_set = exclude_excluded_parts(
+        CycleVariance.objects.filter(cycle=active_cycle, plant=plant, part__part_number=part_number)
+    )
     if not is_global_manager(curr_user) and not is_plant_manager(curr_user, plant):
         my_sap_list = my_sap_loc(curr_user, plant)
         var_set = var_set.filter(sap_location__code__in=my_sap_list)
@@ -247,7 +251,7 @@ def post_batch_create(request):
         return redirect("variance:variance_live_report")
 
     with transaction.atomic():
-        var_set = (
+        var_set = exclude_excluded_parts(
             CycleVariance.objects.filter(
                 cycle=active_cycle,
                 plant=plant,
@@ -266,6 +270,10 @@ def post_batch_create(request):
                 ),
             )
         )
+
+        if not variances:
+            messages.error(request, "No eligible variance lines were found for the selected parts.")
+            return redirect("variance:variance_live_report")
 
         for var in variances:
             if var.has_included_batch:
@@ -353,7 +361,7 @@ def variance_export(request):
     search = post_data.get("search", "").strip()
     show_var_only = post_data.get("show", "")
 
-    curr_var_set = CycleVariance.objects.filter(cycle=active_cycle, plant=plant)
+    curr_var_set = exclude_excluded_parts(CycleVariance.objects.filter(cycle=active_cycle, plant=plant))
     if search:
         curr_var_set = curr_var_set.filter(Q(part__part_number__icontains=search) | Q(part__description__icontains=search))
     if selected_department:
