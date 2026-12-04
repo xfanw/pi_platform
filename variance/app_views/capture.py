@@ -50,7 +50,7 @@ def capture_view(request):
         PICapture.objects.filter(cycle=active_cycle).exclude(capture_type="CHECKPOINT").values_list("capture_type", flat=True)
     )
 
-    context["captures"] = PICapture.objects.filter(cycle=active_cycle).select_related("cycle", "captured_by").order_by("-captured_at")
+    context["captures"] = PICapture.objects.filter(cycle=active_cycle).select_related("cycle", "captured_by").order_by("-captured_at", "-pk")
     return render(request, "variance/capture.html", context)
 
 
@@ -354,6 +354,10 @@ def capture_compare(request):
     right_capture = captures_by_id.get(int(right_id))
     if not left_capture or not right_capture:
         messages.error(request, "One or both captures not found.")
+        return redirect("variance:capture_view")
+
+    if right_capture.captured_at <= left_capture.captured_at:
+        messages.error(request, "The later capture must be created after the earlier capture.")
         return redirect("variance:capture_view")
 
     context["left_capture"] = left_capture

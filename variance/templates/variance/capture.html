@@ -73,10 +73,36 @@
     </table>
   </div>
   <form method="get" action="{% url 'variance:capture_compare' %}" class="capture-compare-form">
-    <div><label for="compare-left">Earlier Capture</label><select id="compare-left" name="left" required><option value="">Select</option>{% for item in captures %}<option value="{{ item.id }}">{{ item.cycle.name }} · {{ item.name }}</option>{% endfor %}</select></div>
-    <div><label for="compare-right">Later Capture</label><select id="compare-right" name="right" required><option value="">Select</option>{% for item in captures %}<option value="{{ item.id }}">{{ item.cycle.name }} · {{ item.name }}</option>{% endfor %}</select></div>
+    <div><label for="compare-left">Earlier Capture</label><select id="compare-left" name="left" required><option value="">Select</option>{% for item in captures %}<option value="{{ item.id }}" data-seconds="{{ item.captured_at|date:'U' }}" data-microseconds="{{ item.captured_at|date:'u' }}">{{ item.cycle.name }} · {{ item.name }}</option>{% endfor %}</select></div>
+    <div><label for="compare-right">Later Capture</label><select id="compare-right" name="right" required disabled><option value="">Select an earlier capture first</option></select></div>
     <button class='btn btn-sm btn-primary' type="submit">Compare Captures</button>
   </form>
   {% else %}<p class="mut">No Capture has been created for this Plant.</p>{% endif %}
 </section>
 {% endblock %}
+  {% block scripts %}<script>
+  (() => {
+    const earlier = document.getElementById('compare-left');
+    const later = document.getElementById('compare-right');
+    if (!earlier || !later) return;
+
+    const captures = Array.from(earlier.options).slice(1);
+    const updateLater = () => {
+      const previous = later.value;
+      const selected = earlier.selectedOptions[0];
+      const available = earlier.value ? captures.filter(option => {
+        const seconds = Number(option.dataset.seconds) - Number(selected.dataset.seconds);
+        return seconds > 0 || (seconds === 0 && Number(option.dataset.microseconds) > Number(selected.dataset.microseconds));
+      }) : [];
+
+      later.replaceChildren(new Option(
+        earlier.value ? (available.length ? 'Select' : 'No later captures available') : 'Select an earlier capture first',
+        ''
+      ), ...available.map(option => option.cloneNode(true)));
+      later.disabled = !earlier.value;
+      if (available.some(option => option.value === previous)) later.value = previous;
+    };
+    earlier.addEventListener('change', updateLater);
+    updateLater();
+  })();
+  </script>{% endblock %}
