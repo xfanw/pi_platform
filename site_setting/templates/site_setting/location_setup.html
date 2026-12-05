@@ -9,7 +9,7 @@
     <br>Locations remain available for future PI Cycles. New active rows enter the current PI when their SAP Location is in scope.</p>
   </div>
   <div class="page-actions">
-    <button id="add-location" class="btn btn-sm btn-primary" type="button" data-create-url="{% url 'site_setting:create_location' %}" data-csrf-token="{{ csrf_token }}" onclick="add_location()">Add Location</button>
+    <button id="add-location" class="btn btn-sm btn-primary" type="button" data-create-url="{% url 'site_setting:create_location' %}" data-csrf-token="{{ csrf_token }}" onclick="add_location()">Manual Add</button>
     <button class="btn btn-sm btn-outline-success" type="button" onclick="upload_locations()">Upload Locations</button>
   </div>
 </div>

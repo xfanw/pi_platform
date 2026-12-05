@@ -2,7 +2,15 @@
 {% load static %}
 {% block title %}Tag Ranges | PI Platform{% endblock %}
 {% block body %}
-<div class="page-heading"><div><h1>Tag Ranges</h1><p class="page-sub">Assign tag ranges to the current PI for {{ plant_.ode }}.</p></div></div>
+<div class="page-heading">
+  <div><h1>Tag Ranges</h1><p class="page-sub">Assign tag ranges to the current PI for {{ plant_ref.code }}.</p></div>
+  {% if cycle_ref %}
+  <div class="page-actions">
+    <button class="btn btn-sm btn-primary" type="button" onclick="add_tag_range()">Manual Add</button>
+    <button class="btn btn-sm btn-outline-success" type="button" onclick="upload_tag_ranges()">Upload Tag Ranges</button>
+  </div>
+  {% endif %}
+</div>
 
 {% if not cycle_ref %}
 <section class="tag-range-context disabled row">
@@ -16,46 +24,35 @@
 <div class='col-md-4'><span>Current PI only</span><h2>{{ cycle_ref.name }}</h2></div>
 </section>
 
-<section class="card location-entry-panel tag-entry-panel">
-  <div class="pane">
-    <div class="pane-title">Add Tag Range</div>
-    <form method="post" class="frow compact-form row" action="{% url 'cycles:tag_create' %}">{% csrf_token %}
-    <div class="row">
-      <div class='col-md-2'><label>SAP Location</label>
-        <select id="sap_location" name="sap_location" class='form-control'><option value='' selected">-- Select --</option>
+<template id="tag-range-manual-template">
+    <form id="tag-range-manual-form" method="post" autocomplete="off" class="d-grid gap-3 text-start" action="{% url 'cycles:tag_create' %}">{% csrf_token %}
+      <div class="input-group"><label class="input-group-text" style="min-width:11em" for="sap_location">SAP Location</label>
+        <select id="sap_location" name="sap_location" class="form-control" required><option value="">-- Select --</option>
         {% for item in cycle_sap_locations %}
           <option value="{{ item.0 }}">{{ item.1 }} / {{ item.0 }}</option>
         {% endfor %}
         </select>
       </div>
-      <div class='col-md-2'><label>Location</label>
-        <select class='form-control' id="tag-add-location" name='location' required disabled>
-          <option value="" disabled selected>Select SAP Location first</option>
+      <div class="input-group"><label class="input-group-text" style="min-width:11em" for="tag-add-location">Location</label>
+        <select class="form-control" id="tag-add-location" name="location" required disabled>
+          <option value="">Select SAP Location first</option>
         </select>
       </div>
-      <div class='col-md-2'><label>Start</label>
-        <input name="start_number" id='start_number' type="number" min="0" required disabled>
+      <div class="input-group"><label class="input-group-text" style="min-width:11em" for="start_number">Start</label>
+        <input class="form-control" name="start_number" id="start_number" type="number" min="0" autocomplete="off" required disabled>
       </div>
-      <div class='col-md-2'><label>End</label>
-        <input name="end_number" id='end_number' type="number" min="0" required disabled>
+      <div class="input-group"><label class="input-group-text" style="min-width:11em" for="end_number">End</label>
+        <input class="form-control" name="end_number" id="end_number" type="number" min="0" autocomplete="off" required disabled>
       </div>
-      <div class='col-md-2'><label>Action</label>
-        <button class='btn btn-sm btn-primary' type="submit" disabled id="add-range-button">Add Range</button>
-      </div>
-    </div>
-  </form>
-  </div>
-</section>
-<section class="split location-entry-panel tag-entry-panel">
-  <div class="pane upload-pane"><div class="pane-title">Upload Tag Ranges</div>
-  <form method="post" enctype="multipart/form-data" class="frow compact-form" action="{% url 'cycles:tag_file_upload' %}">{% csrf_token %}
-    <div class="file-field">
-    <label>Completed .xlsx</label><input type="file" name="upload_tag_range" accept=".xlsx" required></div>
-    <button class='btn btn-primary' type="submit">Upload</button>
-    <a class="btn btn-outline-success" href="{% url 'cycles:tag_template_download' %}">Download Template</a>
-  </form>
-  <p class="mut">Exact duplicates are skipped. Any range that would overlap with a Tag Number anywhere will be rejected.</p></div>
-</section>
+    </form>
+</template>
+<template id="tag-range-upload-template">
+    <form id="tag-range-upload-form" method="post" enctype="multipart/form-data" autocomplete="off" class="text-start" action="{% url 'cycles:tag_file_upload' %}">{% csrf_token %}
+      <div><label for="tag-range-file">Completed template (.xlsx)</label><input class="form-control" id="tag-range-file" type="file" name="upload_tag_range" accept=".xlsx" autocomplete="off" required></div>
+      <a class="btn btn-sm btn-outline-success w-100 mt-2" href="{% url 'cycles:tag_template_download' %}">Download Tag Range Template</a>
+      <p class="mut mt-3">Exact duplicates are skipped. Any range that would overlap with a Tag Number anywhere will be rejected.</p>
+    </form>
+</template>
 
 <section class="card search-card location-search-card"><form method="get" class="location-filter-form tag-filter-form">
   <div><label for="tag-search">Search</label><input id="tag-search" type="search" name="search" value="{{ search|default:'' }}" placeholder="SAP Location or Location"></div>
@@ -77,9 +74,6 @@
 {% block scripts %}
 {% if cycle_ref %}
 {{ cycle_physical_locations|json_script:"cycle-physical-locations" }}
-<script>
-const location_list = JSON.parse(document.getElementById("cycle-physical-locations").textContent);
-</script>
 {% endif %}
-<script src="{% static 'cycles/cycle_tags.js' %}?v=1.1"></script>
+<script src="{% static 'cycles/cycle_tags.js' %}?v=1.2"></script>
 {% endblock %}

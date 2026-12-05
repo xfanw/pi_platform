@@ -31,17 +31,17 @@
 <template id="ex-part-manual-template">
     <form id="ex-part-manual-form" method="post" autocomplete="off" class="d-grid gap-3 text-start" action="{% url 'cycles:ex_part_create' %}">
       {% csrf_token %}
-      <div>
-        <label for="ex-part-number">P/N</label>
-        <input class="w-100" id="ex-part-number" name="part_number" maxlength="80" autocomplete="off" required>
+      <div class="input-group">
+        <label class="input-group-text" style="min-width:11em" for="ex-part-number">P/N</label>
+        <input class="form-control" id="ex-part-number" name="part_number" maxlength="80" autocomplete="off" required>
       </div>
-      <div>
-        <label for="ex-reason">Reason</label>
-        <input class="w-100" id="ex-reason" name="reason" maxlength="240" autocomplete="off" required>
+      <div class="input-group">
+        <label class="input-group-text" style="min-width:11em" for="ex-reason">Reason</label>
+        <input class="form-control" id="ex-reason" name="reason" maxlength="240" autocomplete="off" required>
       </div>
       <div>
         <div class="audit-choice-head flex-wrap">
-          <span id="ex-sap-label" class="fw-semibold">SAP Locations</span>
+          <span id="ex-sap-label" class="input-group-text" style="min-width:11em">SAP Locations</span>
           <span class="audit-check-actions">
             <button type="button" class="text-action" data-check="sap_location_ids" data-value="1">Select all</button>
             <button type="button" class="text-action" data-check="sap_location_ids" data-value="0">Unselect all</button>

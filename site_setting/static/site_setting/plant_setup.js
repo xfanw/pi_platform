@@ -70,52 +70,104 @@ function create_plant_warning() {
 }
 
 function edit_plant() {
-    $("#plan_name").prop("disabled", false);
-    $("#site").prop("disabled", false);
-    $("#timezone").prop("disabled", false);
-    $("#customer").prop("disabled", false);
-    $("#status").prop("disabled", false);
-    $("#save_plant_button").show();
-    $("#edit_plant_button").hide();
-}
-
-function save_plant() {
-    let plant_code = $("#plan_code").val();
-    let plant_name = $("#plan_name").val();
-    let site = $("#site").val();
-    let timezone = $("#timezone").val();
-    let customer = $("#customer").val();
-    let status = $("#status").val();
-
-    $.ajax({
-        url: "/site_setting/update_plant",
-        method: "POST",
-        data: {
-            csrfmiddlewaretoken: $("input[name=csrfmiddlewaretoken]").val(),
-            plant_code: plant_code,
-            plant_name: plant_name,
-            site: site,
-            timezone: timezone,
-            customer: customer,
-            status: status,
-        },
-        success: function (response) {
-            show_json_message(response.status, response.msg);
-            if (response.status == "success") {
-                $("#save_plant_button").hide();
-                $("#plan_name").prop("disabled", true);
-                $("#site").prop("disabled", true);
-                $("#timezone").prop("disabled", true);
-                $("#customer").prop("disabled", true);
-                $("#status").prop("disabled", true);
-                $("#edit_plant_button").show();
+    const fields = {
+        plant_code: "plan_code",
+        plant_name: "plan_name",
+        site: "site",
+        timezone: "timezone",
+        customer: "customer",
+        status: "status",
+    };
+    Swal.fire({
+        title: "Edit Plant",
+        html: document.getElementById("edit-plant-template").innerHTML,
+        showCancelButton: true,
+        confirmButtonColor: "#3085d6",
+        cancelButtonColor: "#d33",
+        confirmButtonText: "Save",
+        allowOutsideClick: false,
+        allowEscapeKey: () => !Swal.isLoading(),
+        showLoaderOnConfirm: true,
+        didOpen: function () {
+            const form = document.getElementById("edit-plant-form");
+            for (const [name, id] of Object.entries(fields)) {
+                form.elements[name].value = document.getElementById(id).value;
             }
         },
-        error: function () {
-            show_json_message("error", "Connection Error.");
+        preConfirm: function () {
+            const form = document.getElementById("edit-plant-form");
+            if (!form.reportValidity()) return false;
+
+            const values = {};
+            for (const name of Object.keys(fields)) {
+                values[name] = form.elements[name].value.trim();
+            }
+            return $.ajax({
+                url: form.action,
+                method: "POST",
+                data: $(form).serialize(),
+            }).then(
+                function (response) {
+                    if (!response || response.status !== "success") {
+                        Swal.showValidationMessage("Unable to save the plant.");
+                        Swal.getValidationMessage().textContent = (response && response.msg) || "Unable to save the plant.";
+                        return false;
+                    }
+                    return { values: values, message: response.msg };
+                },
+                function () {
+                    Swal.showValidationMessage("Connection error. Please try again.");
+                    return false;
+                },
+            );
         },
-    }); // end ajax
-} // end save_plant
+    }).then(function (result) {
+        if (result.isConfirmed) {
+            for (const [name, id] of Object.entries(fields)) {
+                document.getElementById(id).value = result.value.values[name];
+            }
+            show_json_message("success", result.value.message);
+        }
+    });
+}
+
+function add_sap_location() {
+    Swal.fire({
+        title: "Add SAP Location",
+        html: document.getElementById("add-sap-location-template").innerHTML,
+        showCancelButton: true,
+        confirmButtonColor: "#3085d6",
+        cancelButtonColor: "#d33",
+        confirmButtonText: "Save SAP Location",
+        allowOutsideClick: false,
+        preConfirm: function () {
+            const form = document.getElementById("add-sap-location-form");
+            if (!form.reportValidity()) return false;
+            Swal.getConfirmButton().disabled = true;
+            form.requestSubmit();
+            return false;
+        },
+    });
+}
+
+function upload_sap_location() {
+    Swal.fire({
+        title: "Upload SAP Locations",
+        html: document.getElementById("upload-sap-location-template").innerHTML,
+        showCancelButton: true,
+        confirmButtonColor: "#3085d6",
+        cancelButtonColor: "#d33",
+        confirmButtonText: "Upload and Preview",
+        allowOutsideClick: false,
+        preConfirm: function () {
+            const form = document.getElementById("upload-sap-location-form");
+            if (!form.reportValidity()) return false;
+            Swal.getConfirmButton().disabled = true;
+            form.requestSubmit();
+            return false;
+        },
+    });
+}
 
 function edit_sap_location(sap_location_id) {
     $(`#department_id_${sap_location_id}`).prop("disabled", false);

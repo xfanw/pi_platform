@@ -7,7 +7,10 @@
     <h1>Counter Roster</h1>
     <p class="page-sub">Maintain the people roster used to identify who performed each count.</p>
   </div>
-  {% comment %} {% if portal_can_manage_users %}<div class="page-actions"><a class="btn ghost" href="{% url 'access_control:onboarding' %}">Bulk People Onboarding</a><a class="btn ghost" href="{% url 'access_control:user-list' %}">Manage Login Access</a></div>{% endif %} {% endcomment %}
+  <div class="page-actions">
+    <button class="btn btn-sm btn-primary" type="button" onclick="add_counter()">Manual Add</button>
+    <button class="btn btn-sm btn-outline-success" type="button" onclick="upload_counters()">Upload Counters</button>
+  </div>
 </div>
 
 <section class="card count-channel-note">
@@ -15,13 +18,12 @@
   <span>Counters can be selected on Count Intake without receiving a login. </span>
 </section>
 
-<section class="card setup-primary">
-  <div class="pane-title">Add person to counter roster</div>
-  <form method="post" class="row" id="counter-roster-form" action="{% url 'site_setting:counter_create' %}">
+<template id="counter-manual-template">
+  <form method="post" autocomplete="off" class="d-grid gap-3 text-start" id="counter-roster-form" action="{% url 'site_setting:counter_create' %}">
     {% csrf_token %}
-    <div class='col-md-2'><label>Employee ID</label><input class='form-control' name="employee_id" maxlength="80" required placeholder="123456"></div>
-    <div class="col-md-2"><label>Display Name</label><input class='form-control' name="display_name" maxlength="160" required placeholder="Counter name"></div>
-    <div class="col-md-2"><label>Ownership <span class="optional">optional</span></label>
+    <div class="input-group"><label class="input-group-text" style="min-width:11em" for="counter-employee-id">Employee ID</label><input class="form-control" id="counter-employee-id" name="employee_id" maxlength="80" autocomplete="off" required placeholder="123456"></div>
+    <div class="input-group"><label class="input-group-text" style="min-width:11em" for="counter-display-name">Display Name</label><input class="form-control" id="counter-display-name" name="display_name" maxlength="160" autocomplete="off" required placeholder="Counter name"></div>
+    <div class="input-group"><label class="input-group-text" style="min-width:11em" for="roster-department">Ownership <span class="optional">optional</span></label>
       <select class='form-control' name="department_id" id="roster-department">
         <option value="">All</option>
         {% for item in departments %}
@@ -29,7 +31,7 @@
         {% endfor %}
       </select>
     </div>
-    <div class="col-md-2"><label>SAP Location <span class="optional">optional</span></label>
+    <div class="input-group"><label class="input-group-text" style="min-width:11em" for="roster-sap">SAP Location <span class="optional">optional</span></label>
       <select class='form-control' name="sap_location_id" id="roster-sap">
         <option value="">All</option>
         {% for code, department in sap_locations.items %}
@@ -37,26 +39,18 @@
         {% endfor %}
       </select>
     </div>
-    <div class="col-md-2"><label>Action</label><button class="btn btn-primary" type="submit">Add Person</button></div>
   </form>
-</section>
+</template>
 
-<section class="card setup-success">
-  <div class="split2">
-    <div class="pane-title red">Bulk Counter Onboarding &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; Upload completed template</div>
-    <form method="post" enctype="multipart/form-data" class="frow" action="{% url 'site_setting:counter_file_upload' %}">
+<template id="counter-upload-template">
+    <form id="counter-upload-form" method="post" enctype="multipart/form-data" autocomplete="off" class="text-start" action="{% url 'site_setting:counter_file_upload' %}">
       {% csrf_token %}
-      <input type="file" name="workbook" accept=".xlsx" required>
-      <button class='btn btn-primary' type="submit">Upload &amp; Preview</button>
-      <a class="btn btn-outline-success" href="{% url 'site_setting:counter_template_download' %}">Download Template</a>
+      <div><label for="counter-workbook">Completed template (.xlsx)</label><input class="form-control" id="counter-workbook" type="file" name="workbook" accept=".xlsx" autocomplete="off" required></div>
+      <a class="btn btn-sm btn-outline-success w-100 mt-2" href="{% url 'site_setting:counter_template_download' %}">Download Template</a>
+      <p class="mut mt-3"><b>Counter</b> adds or updates the roster only. Counters do not log in and cannot view Count Results.</p>
+      <p class="mut">Imports are additive: they do not deactivate people or remove existing access.</p>
     </form>
-    <div class="bulk-rule-pane">
-      <div class="pane-title">How access is created</div>
-      <p><b>Counter</b> adds or updates the roster only. Counters do not log in and cannot view Count Results.</p>
-      <p>Imports are additive: they do not deactivate people or remove existing access.</p>
-    </div>
-  </div>
-</section>
+</template>
 
 <section class="card">
   <div class="table-section-head">
@@ -89,12 +83,9 @@
 {% endblock %}
 {% block scripts %}
 <script>
-$(function () {
+function init_counter_form() {
   const $department = $('#roster-department');
   const $sap = $('#roster-sap');
-
-  if (!$department.length || !$sap.length) return;
-
   const refresh = () => {
     $sap.find('option').each(function (index) {
       if (index === 0) return;
@@ -102,7 +93,7 @@ $(function () {
       $(this).prop(
         'hidden',
         Boolean($department.val()) &&
-          $(this).data('department') !== $department.val()
+          this.dataset.department !== $department.val()
       );
     });
 
@@ -113,6 +104,34 @@ $(function () {
 
   $department.on('change', refresh);
   refresh();
-});
+}
+
+function show_counter_form(template_id, form_id, title, confirm_text, did_open) {
+  Swal.fire({
+    title: title,
+    html: document.getElementById(template_id).innerHTML,
+    showCancelButton: true,
+    confirmButtonColor: "#3085d6",
+    cancelButtonColor: "#d33",
+    confirmButtonText: confirm_text,
+    allowOutsideClick: false,
+    didOpen: did_open,
+    preConfirm: function () {
+      const form = document.getElementById(form_id);
+      if (!form.reportValidity()) return false;
+      Swal.getConfirmButton().disabled = true;
+      form.requestSubmit();
+      return false;
+    },
+  });
+}
+
+function add_counter() {
+  show_counter_form("counter-manual-template", "counter-roster-form", "Manual Add Counter", "Add Person", init_counter_form);
+}
+
+function upload_counters() {
+  show_counter_form("counter-upload-template", "counter-upload-form", "Upload Counters", "Upload & Preview");
+}
 </script>
 {% endblock %}

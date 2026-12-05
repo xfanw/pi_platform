@@ -1,0 +1,54 @@
+{% extends "core/base.html" %}
+{% block title %}SAP Location Batch | PI Platform{% endblock %}
+{% block body %}
+<div class="page-head">
+  <div>
+    <a class="back-link" href="{% url 'site_setting:plant_setup' %}">Plant Setup</a>
+    <h1>{% if batch.status == 'Imported' %}Imported SAP Locations{% else %}SAP Location Batch Preview{% endif %}</h1>
+    <p class="page-sub">{{ batch.source_filename }} &middot; uploaded {{ batch.created_at|date:"Y-m-d H:i" }}</p>
+  </div>
+  <div class="page-actions">
+    {% if batch.status == 'Preview' and batch.error_count == 0 %}
+    <form method="post" action="{% url 'site_setting:sap_location_batch_confirm' batch_id=batch.id %}">
+      {% csrf_token %}<button class="btn btn-primary" type="submit">Confirm Import</button>
+    </form>
+    {% endif %}
+  </div>
+</div>
+<div class="cards bulk-preview-kpis">
+  <div class="kpi cool"><span>Total Rows</span><strong class="fw-bold">{{ batch.row_count }}</strong></div>
+  {% if batch.status == 'Imported' %}
+  <div class="kpi good"><span>Imported</span><strong class="fw-bold">{{ batch.imported_count }}</strong></div>
+  {% else %}
+  <div class="kpi good"><span>Ready</span><strong class="fw-bold">{{ batch.ready_count }}</strong></div>
+  <div class="kpi bad"><span>Errors</span><strong class="fw-bold">{{ batch.error_count }}</strong></div>
+  {% endif %}
+  <div class="kpi warm"><span>Skipped duplicates</span><strong class="fw-bold">{{ batch.skipped_row }}</strong></div>
+</div>
+{% if batch.error_count %}
+<section class="card count-channel-note warning-note"><b>Import is blocked</b><span>Correct every highlighted row in Excel and upload the workbook again.</span></section>
+{% elif batch.status == 'Preview' %}
+<section class="card count-channel-note"><b>Ready to confirm</b><span>Existing SAP Locations and later duplicate codes are skipped, ignoring case. They are never changed.</span></section>
+{% else %}
+<section class="card count-channel-note"><b>Import complete</b><span>Confirmed {{ batch.confirmed_at|date:"Y-m-d H:i" }} by {{ batch.confirmed_by.username }}.</span></section>
+{% endif %}
+<section class="card bulk-preview-card">
+  <div class="table-section-head"><h2>Workbook rows</h2></div>
+  <div class="scroll"><table class="bulk-preview-table">
+    <thead><tr><th>Row</th><th>Ownership</th><th>SAP Location</th><th>Address / Building</th><th>Inventory Type</th><th>Count Methods</th><th>Validation</th></tr></thead>
+    <tbody>
+      {% for row in rows %}
+      <tr class="{% if not row.is_valid %}bulk-error-row{% endif %}">
+        <td>{{ row.row_number }}</td>
+        <td>{{ row.department }}</td>
+        <td>{{ row.code }}</td>
+        <td>{{ row.address }}</td>
+        <td>{{ row.inventory_type }}</td>
+        <td>{{ row.count_methods|join:", " }}</td>
+        <td>{% if row.is_skipped %}Skipped (duplicate){% elif row.is_valid %}<span class="positive">Ready</span>{% else %}<span class="negative">Fix required</span>{% for error in row.validation_errors %}<small>{{ error }}</small>{% endfor %}{% endif %}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table></div>
+</section>
+{% endblock %}

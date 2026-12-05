@@ -30,10 +30,10 @@
 <template id="part-manual-template">
     <form id="part-manual-form" method="post" autocomplete="off" class="d-grid gap-3 text-start" action="{% url 'cycles:part_create' %}">
       {% csrf_token %}
-      <div><label for="part-number">P/N</label><input class="form-control" id="part-number" name="part_number" maxlength="80" autocomplete="off" required></div>
-      <div><label for="part-description">Description</label><input class="form-control" id="part-description" name="description" maxlength="500" autocomplete="off"></div>
-      <div><label for="part-price">MAP$</label><input class="form-control" id="part-price" name="price" type="number" min="0" step="0.01" value="0.00" autocomplete="off" required></div>
-      <div><label for="part-business-unit">BU</label><input class="form-control" id="part-business-unit" name="business_unit" maxlength="80" autocomplete="off"></div>
+      <div class="input-group"><label class="input-group-text" style="min-width:11em" for="part-number">P/N</label><input class="form-control" id="part-number" name="part_number" maxlength="80" autocomplete="off" required></div>
+      <div class="input-group"><label class="input-group-text" style="min-width:11em" for="part-description">Description</label><input class="form-control" id="part-description" name="description" maxlength="500" autocomplete="off"></div>
+      <div class="input-group"><label class="input-group-text" style="min-width:11em" for="part-price">MAP$</label><input class="form-control" id="part-price" name="price" type="number" min="0" step="0.01" value="0.00" autocomplete="off" required></div>
+      <div class="input-group"><label class="input-group-text" style="min-width:11em" for="part-business-unit">BU</label><input class="form-control" id="part-business-unit" name="business_unit" maxlength="80" autocomplete="off"></div>
     </form>
 </template>
 <template id="part-upload-template">

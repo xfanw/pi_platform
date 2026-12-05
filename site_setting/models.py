@@ -183,3 +183,29 @@ class TempSubLocationDetail(models.Model):
     name = models.CharField(max_length=160)
     validation_errors = models.JSONField(default=list, blank=True)
     is_valid = models.BooleanField(default=False)
+
+
+class TempSAPLocationMain(TimeStampedModel):
+    plant = models.ForeignKey(Plant, on_delete=models.CASCADE)
+    source_filename = models.CharField(max_length=255)
+    status = models.CharField(max_length=16)
+    row_count = models.PositiveIntegerField(default=0)
+    ready_count = models.PositiveIntegerField(default=0)
+    error_count = models.PositiveIntegerField(default=0)
+    imported_count = models.PositiveIntegerField(default=0)
+    skipped_row = models.PositiveIntegerField(default=0)
+    confirmed_at = models.DateTimeField(null=True, blank=True)
+    confirmed_by = models.ForeignKey(User, null=True, blank=True, on_delete=models.CASCADE)
+
+
+class TempSAPLocationDetail(models.Model):
+    batch = models.ForeignKey(TempSAPLocationMain, on_delete=models.CASCADE, related_name="rows")
+    row_number = models.PositiveIntegerField()
+    code = models.TextField()
+    department = models.TextField()
+    address = models.TextField(blank=True)
+    inventory_type = models.TextField()
+    count_methods = models.JSONField(default=list)
+    validation_errors = models.JSONField(default=list)
+    is_valid = models.BooleanField(default=False)
+    is_skipped = models.BooleanField(default=False)

@@ -7,6 +7,7 @@
       <span class='float-end'>
     {% if is_global_admin %}
       <button class='btn btn-sm btn-primary' type='button' onclick='create_plant()'>Create Plant</button>
+      {% if plant_ref %}<button id='edit_plant_button' class='btn btn-sm btn-outline-primary' type="button" onclick="edit_plant()">Edit Plant</button>{% endif %}
     {% elif is_plant_admin %}
       <button class='btn btn-sm btn-outline-primary' type='button' onclick='create_plant_warning()'>Create Plant</button>
     {% endif %}
@@ -20,82 +21,89 @@
 <section class="card bg-light-blue">
 <div class="pane-title">Plant Master</div>
 <div class="row">
-  <div class='col-md-3'><span>Plant</span><input id='plan_code' class='form-control' value='{{ plant_ref.code }}' disabled></div>
-  <div class='col-md-3'><span>Plant Name</span><input id='plan_name' class='form-control' value='{{ plant_ref.name }}' disabled></div>
+  <div class='col-md-1'><span>Plant</span><input id='plan_code' class='form-control' value='{{ plant_ref.code }}' disabled></div>
+  <div class='col-md-2'><span>Plant Name</span><input id='plan_name' class='form-control' value='{{ plant_ref.name }}' disabled></div>
   <div class='col-md-3'><span>Site</span><input id='site' class='form-control' value='{{ plant_ref.site }}' disabled></div>
-  <div class='col-md-3'><span>Timezone</span><select id="timezone" required class='form-control' disabled>
-        {% for key, zone in timezone_choices.items %}
-          {% if plant_ref %}
-          <option value="{{ key }}" {% if plant_ref.timezone == key %}selected{% endif %}>{{zone}} {{ key }}</option>
-          {% else %}
-          <option value="{{ key }}" {% if key == 'America/Chicago' %}selected{% endif %}>{{zone}} {{ key }}</option>
-          {% endif %}
-        {% endfor %}
-      </select>
-    </div>
+  <div class='col-md-3'><span>Timezone</span>
+    <select id="timezone" required class='form-control' disabled>
+      {% if plant_ref.timezone not in timezone_choices %}<option value="{{ plant_ref.timezone }}" selected>{{ plant_ref.timezone }}</option>{% endif %}
+      {% for key, zone in timezone_choices.items %}
+        {% if plant_ref %}
+        <option value="{{ key }}" {% if plant_ref.timezone == key %}selected{% endif %}>{{zone}} {{ key }}</option>
+        {% else %}
+        <option value="{{ key }}" {% if key == 'America/Chicago' %}selected{% endif %}>{{zone}} {{ key }}</option>
+        {% endif %}
+      {% endfor %}
+    </select>
   </div>
-  <div class='row mt-3'>
-  <div class='col-md-3'><span>Customer</span><input id='customer' class='form-control' value='{{ plant_ref.customer|default:"-- --" }}' disabled></div>
-  <div class='col-md-3'><span>Status</span>
-  <select id='status' class='form-control' disabled>
-    <option value="active" {% if plant_ref.is_active %}selected{% endif %}>Active</option>
-    <option value="inactive" {% if not plant_ref.is_active %}selected{% endif %}>Inactive</option>
-  </select>
-  </div>
-  {% if is_global_admin %}
-  <div class='col-md-3'><span>Action</span><br>
-    <button id='edit_plant_button' class='btn btn-primary' type="button" onclick="edit_plant()">Edit Plant</button>
-    <button id='save_plant_button' class='btn btn-success' type="button" style="display:none;" onclick="save_plant()">Save Plant</button>
-  </div>
-  {% endif %}
+  <div class='col-md-3'><span>Customer</span><input id='customer' class='form-control' value='{{ plant_ref.customer }}' placeholder="-- --" disabled></div>
+  <input type="hidden" id="status" value="{% if plant_ref.is_active %}active{% else %}inactive{% endif %}">
 </div>
 </section>
 
-
-<section class="card setup-config-card">
-  <div class="pane upload-pane">
-    <div class="pane-title">Add SAP Location</div>
-      <form method="post" action="create_sap_location">
-      <div class='row'>
-        {% csrf_token %}
-        <div class='col-md-3'><label>Ownership <a href="{% url 'site_setting:sys_set_detail' %}?var_name=DEPARTMENTS" rel='noopener noreferrer' target='_blank'><i class='text-primary fa fa-pen-to-square'></i></a></label>
-          
-          <select class='form-control' name="department" required>
-            <option value="" selected disabled>Select</option>
-            {% for item in departments %}
-            <option value="{{ item }}">{{ item }}</option>
-            {% endfor %}
-          </select>
-        </div>
-        <div class='col-md-3'><label>SAP Location</label><input  class='form-control' name="code" maxlength="16" required placeholder="0CHK" onkeyup='upper_case(this)'></div>
-        <div class='col-md-3'><label>Address / Building</label><input class='form-control' name="address" maxlength="160"></div>
-        <div class='col-md-3'><label>Inventory Type <a href="{% url 'site_setting:sys_set_detail' %}?var_name=SAP_INVENTORY_TYPE" rel='noopener noreferrer' target='_blank'><i class='text-primary fa fa-pen-to-square'></i></a></label>
-          <select class='form-control' name="inventory_type">
-            {% for item in inventory_types %}
-            <option value="{{ item }}">{{ item }}</option>
-            {% endfor %}
-          </select>
-        </div>
-      </div>
-      <div class='row mt-3'>
-        <div class="count-method-field col-md-9"><label>Count Methods <a href="{% url 'site_setting:sys_set_detail' %}?var_name=SAP_ENTRY_METHOD" rel='noopener noreferrer' target='_blank'><i class='text-primary fa fa-pen-to-square'></i></a></label>
-          <div class="count-method-options">
-          {% for item in entry_methods %}
-          <label><input type="checkbox" name="count_methods" value="{{ item }}"> {{ item }}</label>
-          {% endfor %}
-          </div>
-        </div>
-        <div class='col-md-3'><label>Action</label>
-          <button class='btn btn-primary ms-2 mt-2' type="submit">Save SAP Location</button>
-        </div>
-      </form>
+{% if is_global_admin %}
+<template id="edit-plant-template">
+  <form id="edit-plant-form" method="post" action="{% url 'site_setting:update_plant' %}" autocomplete="off" class="d-grid gap-2 text-start">
+    {% csrf_token %}
+    <div class="input-group"><label class="input-group-text" style="min-width:11em" for="edit-plant-code">Plant Code</label><input class="form-control" id="edit-plant-code" name="plant_code" maxlength="16" readonly></div>
+    <div class="input-group"><label class="input-group-text" style="min-width:11em" for="edit-plant-name">Plant Name</label><input class="form-control" id="edit-plant-name" name="plant_name" maxlength="160" autocomplete="off" required></div>
+    <div class="input-group"><label class="input-group-text" style="min-width:11em" for="edit-plant-site">Site</label><input class="form-control" id="edit-plant-site" name="site" maxlength="80" autocomplete="off" required></div>
+    <div class="input-group"><label class="input-group-text" style="min-width:11em" for="edit-plant-customer">Customer</label><input class="form-control" id="edit-plant-customer" name="customer" maxlength="160" autocomplete="off" required></div>
+    <div class="input-group"><label class="input-group-text" style="min-width:11em" for="edit-plant-timezone">Timezone</label>
+      <select class="form-control" id="edit-plant-timezone" name="timezone" required>
+        {% if plant_ref.timezone not in timezone_choices %}<option value="{{ plant_ref.timezone }}">{{ plant_ref.timezone }}</option>{% endif %}
+        {% for key, zone in timezone_choices.items %}<option value="{{ key }}">{{ zone }} {{ key }}</option>{% endfor %}
+      </select>
     </div>
-  </div>
-</section>
+    <div class="input-group"><label class="input-group-text" style="min-width:11em" for="edit-plant-status">Status</label>
+      <select class="form-control" id="edit-plant-status" name="status"><option value="active">Active</option><option value="inactive">Inactive</option></select>
+    </div>
+  </form>
+</template>
+{% endif %}
 
-<section class="card setup-structure-card">
-  <div class="setup-section-kicker">03 · Configured SAP structure</div>
-  <div class="table-section-head"><div><h2>Configured operating structure</h2><p class="mut">Each separated row is one SAP Location. Location and Sub-location maintenance is managed on its dedicated page.</p></div><a class="btn btn-sm btn-outline-primary" href="{% url 'site_setting:location_setup' %}">Manage Location & Sub-location</a></div>
+
+<template id="add-sap-location-template">
+  <form id="add-sap-location-form" method="post" action="{% url 'site_setting:create_sap_location' %}" autocomplete="off" class="d-grid gap-2 text-start">
+    {% csrf_token %}
+    <div class="input-group">
+      <label class="input-group-text" style="min-width:11em" for="new-sap-department">Ownership&nbsp;<a href="{% url 'site_setting:sys_set_detail' %}?var_name=DEPARTMENTS" rel="noopener noreferrer" target="_blank"><i class="text-primary fa fa-pen-to-square"></i></a></label>
+      <select class="form-control" id="new-sap-department" name="department" required>
+        <option value="" selected disabled>Select</option>
+        {% for item in departments %}<option value="{{ item }}">{{ item }}</option>{% endfor %}
+      </select>
+    </div>
+    <div class="input-group"><label class="input-group-text" style="min-width:11em" for="new-sap-code">SAP Location</label><input class="form-control" id="new-sap-code" name="code" maxlength="16" autocomplete="off" required placeholder="0CHK" onkeyup="upper_case(this)"></div>
+    <div class="input-group"><label class="input-group-text" style="min-width:11em" for="new-sap-address">Address / Building</label><input class="form-control" id="new-sap-address" name="address" maxlength="160" autocomplete="off"></div>
+    <div class="input-group">
+      <label class="input-group-text" style="min-width:11em" for="new-sap-inventory-type">Inventory Type&nbsp;<a href="{% url 'site_setting:sys_set_detail' %}?var_name=SAP_INVENTORY_TYPE" rel="noopener noreferrer" target="_blank"><i class="text-primary fa fa-pen-to-square"></i></a></label>
+      <select class="form-control" id="new-sap-inventory-type" name="inventory_type">
+        {% for item in inventory_types %}<option value="{{ item }}">{{ item }}</option>{% endfor %}
+      </select>
+    </div>
+    <div>
+      <div class="input-group-text" style="min-width:11em">Count Methods&nbsp;<a href="{% url 'site_setting:sys_set_detail' %}?var_name=SAP_ENTRY_METHOD" rel="noopener noreferrer" target="_blank"><i class="text-primary fa fa-pen-to-square"></i></a></div>
+      <div class="count-method-options mt-2">
+        {% for item in entry_methods %}<label><input type="checkbox" name="count_methods" value="{{ item }}"> {{ item }}</label>{% endfor %}
+      </div>
+    </div>
+  </form>
+</template>
+
+<template id="upload-sap-location-template">
+  <form id="upload-sap-location-form" method="post" enctype="multipart/form-data" action="{% url 'site_setting:sap_location_file_upload' %}" class="text-start">
+    {% csrf_token %}
+    <div><label for="sap-location-file">Completed template (.xlsx)</label><input class="form-control" id="sap-location-file" type="file" name="sap_location_file" accept=".xlsx" required></div>
+    <a class="btn btn-sm btn-outline-success w-100 mt-2" href="{% url 'site_setting:sap_location_template_download' %}">Download SAP Location template</a>
+    <p class="mut mt-3">Enter TRUE or FALSE for each count method. Existing SAP Locations are kept unchanged; duplicate codes in the file are skipped.</p>
+  </form>
+</template>
+
+<section class="card">
+  <div class="table-section-head"><div><h2>SAP Location</h2><p class="mut">Each separated row is one SAP Location. Location and Sub-location maintenance is managed on its dedicated page.</p></div><div class="page-actions">
+  <button class="btn btn-sm btn-primary" type="button" onclick="add_sap_location()">Add SAP Location</button>
+  <button class="btn btn-sm btn-outline-success" type="button" onclick="upload_sap_location()">Upload SAP Locations</button>
+  <a class="btn btn-sm btn-outline-primary" href="{% url 'site_setting:location_setup' %}">Manage Loc & Sub-Loc</a></div></div>
   <div class="scroll"><table class="setup-table setup-edit-table">
     <thead><tr><th>Ownership</th><th>SAP Location</th><th>Inventory Type</th><th>Count Methods</th><th>Address</th><th class="center">Locations</th><th class="center">Sub-locations</th><th>Active</th><th class='center'>Action</th></tr></thead>
     <tbody>
@@ -126,5 +134,5 @@
 <script>
   let timezone_dict={{timezone_choices|safe}}
 </script>
-<script src="{% static 'site_setting/plant_setup.js'%}?v=1.0"></script>
+<script src="{% static 'site_setting/plant_setup.js'%}?v=1.3"></script>
 {% endblock %}

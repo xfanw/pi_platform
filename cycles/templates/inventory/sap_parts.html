@@ -31,14 +31,14 @@
 <template id="sap-part-manual-template">
     <form id="sap-part-manual-form" method="post" autocomplete="off" class="d-grid gap-3 text-start" action="{% url 'cycles:sap_part_create' %}">
       {% csrf_token %}
-      <div><label for="sap-part-number">P/N</label><input class="form-control" id="sap-part-number" name="part_number" maxlength="80" autocomplete="off" required></div>
-      <div><label for="sap-part-location">SAP Location</label>
+      <div class="input-group"><label class="input-group-text" style="min-width:11em" for="sap-part-number">P/N</label><input class="form-control" id="sap-part-number" name="part_number" maxlength="80" autocomplete="off" required></div>
+      <div class="input-group"><label class="input-group-text" style="min-width:11em" for="sap-part-location">SAP Location</label>
         <select class="form-control" id="sap-part-location" name="sap_location" autocomplete="off" required>
           <option value="">Select</option>
           {% for loc in sap_locations %}<option value="{{ loc.sap_location.code }}">{{ loc.sap_location.code }} - {{ loc.sap_location.department }} - {{loc.sap_location.inventory_type }}</option>{% endfor %}
         </select>
       </div>
-      <div><label for="sap-part-quantity">Qty</label><input class="form-control" id="sap-part-quantity" name="quantity" type="number" min="0" step="any" value="0" autocomplete="off" required></div>
+      <div class="input-group"><label class="input-group-text" style="min-width:11em" for="sap-part-quantity">Qty</label><input class="form-control" id="sap-part-quantity" name="quantity" type="number" min="0" step="any" value="0" autocomplete="off" required></div>
     </form>
 </template>
 <template id="sap-part-upload-template">
