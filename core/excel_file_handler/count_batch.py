@@ -81,10 +81,10 @@ def count_batch_upload(curr_file, sheet_name, plant, note, cycle, actor, *, allo
             for location in CycleSubLocation.objects.filter(plant=plant, cycle=cycle, is_active=True).select_related("sub_location")
         }
         tag_ranges = {}
-        for sap_location_id, physical_location_id, sub_location_id, start_number, end_number in CycleTagRange.objects.filter(
+        for sap_location_id, physical_location_id, start_number, end_number in CycleTagRange.objects.filter(
             plant=plant, cycle=cycle
-        ).values_list("sap_location_id", "physical_location_id", "sub_location_id", "start_number", "end_number"):
-            key = (sap_location_id, physical_location_id, sub_location_id)
+        ).values_list("sap_location_id", "physical_location_id", "start_number", "end_number"):
+            key = (sap_location_id, physical_location_id)
             tag_ranges.setdefault(key, []).append((start_number, end_number))
         counted_tags = set(CycleTagDetail.objects.filter(tag_range__cycle=cycle, is_counted=True).values_list("tag_number", flat=True))
 
@@ -145,17 +145,12 @@ def count_batch_upload(curr_file, sheet_name, plant, note, cycle, actor, *, allo
                     is_valid = False
                     errors.append("Tag Number must be a valid whole number. ")
                 else:
-                    location_key = (
-                        sap_location.id,
-                        physical_location.id if physical_location else None,
-                        sub_location.id if sub_location else None,
-                    )
+                    location_key = (sap_location.id, physical_location.id if physical_location else None)
                     ranges = tag_ranges.get(location_key, ())
                     if not any(start <= tag_number_value <= end for start, end in ranges):
                         is_valid = False
                         errors.append(
-                            f"Tag Number {tag_number} is not defined in a tag range for the selected SAP Location, "
-                            "Location and Sub Location. "
+                            f"Tag Number {tag_number} is not defined in a tag range for the selected SAP Location and Location. "
                         )
                     elif tag_number_value in counted_tags:
                         is_valid = False
@@ -207,7 +202,7 @@ def count_batch_upload(curr_file, sheet_name, plant, note, cycle, actor, *, allo
             detail.batch = batch
         TempCountLoadDetail.objects.bulk_create(details)
     except Exception as e:
-        return "error", f"Error batch onboarding, {clean_errors(e)}"
+        return "error", f"Error batch count, {clean_errors(e)}"
     finally:
         workbook.close()
 
