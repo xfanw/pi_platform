@@ -16,6 +16,26 @@
   </div>
 </div>
 
+{{ create_sap_locations|json_script:"create-user-sap-locations" }}
+<template id="create-user-template">
+  <form id="create-user-form" method="post" action="{% url 'access_control:create_user' %}" autocomplete="off" class="d-grid gap-2 text-start">
+    {% csrf_token %}
+    <div class="input-group"><label class="input-group-text" style="min-width:11em" for="new-username">Username</label><input class="form-control" id="new-username" name="username" maxlength="150" required placeholder="first.last" autocomplete="off"></div>
+    <div class="input-group"><label class="input-group-text" style="min-width:11em" for="new-display-name">Display Name</label><input class="form-control" id="new-display-name" name="display_name" maxlength="150" required placeholder="First Last" autocomplete="off"></div>
+    <div class="input-group"><label class="input-group-text" style="min-width:11em" for="new-email">Email</label><input class="form-control" id="new-email" name="email" type="email" required placeholder="user@foxconn.com" autocomplete="off"></div>
+    <div class="input-group"><label class="input-group-text" style="min-width:11em" for="new-password">Temporary Password</label><input class="form-control" id="new-password" name="password" type="password" required autocomplete="new-password"></div>
+    <div class="fw-bold mt-2">Add Role Assignment</div>
+    <div class="input-group"><label class="input-group-text" style="min-width:11em" for="new-role">Role</label>
+      <select class="form-control" id="new-role" name="role" required><option value="">-- Select Role --</option>{% for role in create_roles %}<option value="{{ role }}">{{ role }}</option>{% endfor %}</select>
+    </div>
+    <div class="input-group"><label class="input-group-text" style="min-width:11em" for="new-plant">Plant</label>
+      <select class="form-control" id="new-plant" name="plant" disabled><option value="">-- Select Plant --</option>{% for plant in create_plants %}<option value="{{ plant.code }}">{{ plant.code }} -- {{ plant.name }}</option>{% endfor %}</select>
+    </div>
+    <div class="input-group"><label class="input-group-text" style="min-width:11em" for="new-department">Ownership</label><select class="form-control" id="new-department" name="department" disabled><option value="">-- All --</option></select></div>
+    <div class="input-group"><label class="input-group-text" style="min-width:11em" for="new-sap-location">SAP Location</label><select class="form-control" id="new-sap-location" name="sap_location" disabled><option value="">-- All --</option></select></div>
+  </form>
+</template>
+
 <section class="card">
   <div class="table-section-head">
     <div><h2>Users</h2><p class="mut">{{ rows|length }} account{{ rows|length|pluralize }}</p></div>
@@ -71,5 +91,5 @@
     })
 </script>
 
-<script src="{% static 'access_control/user_list.js' %}"></script>
+<script src="{% static 'access_control/user_list.js' %}?v=1.3"></script>
 {% endblock %}

@@ -2,6 +2,10 @@ from django import forms
 from django.contrib.auth.models import User
 from django.contrib.auth.password_validation import validate_password
 
+from access_control.app_functions import is_global_manager, manageable_plants
+from access_control.models import RoleGroup
+from site_setting.models import Plant, SAPLocation
+
 
 class UserCreateForm(forms.ModelForm):
     display_name = forms.CharField(max_length=150, required=False)
@@ -21,6 +25,47 @@ class UserCreateForm(forms.ModelForm):
         if commit:
             user.save()
         return user
+
+
+class InitialRoleAssignmentForm(forms.Form):
+    role = forms.ChoiceField()
+    plant = forms.ModelChoiceField(queryset=Plant.objects.none(), to_field_name="code", required=False)
+    department = forms.CharField(max_length=63, required=False)
+    sap_location = forms.CharField(max_length=16, required=False)
+
+    def __init__(self, *args, actor, **kwargs):
+        super().__init__(*args, **kwargs)
+        roles = RoleGroup.objects.order_by("group_order").values_list("group_name", flat=True)
+        if not is_global_manager(actor):
+            roles = roles.exclude(group_name="Global Admin")
+        self.fields["role"].choices = [("", "Select Role")] + [(role, role) for role in roles]
+        self.fields["plant"].queryset = manageable_plants(actor)
+
+    def clean(self):
+        cleaned = super().clean()
+        role = cleaned.get("role")
+        plant = cleaned.get("plant")
+        department = cleaned.get("department", "")
+        sap_code = cleaned.get("sap_location", "")
+        if not role:
+            return cleaned
+        if role == "Global Admin":
+            if plant or department or sap_code:
+                self.add_error("role", "Global Admin applies to all plants and cannot have a narrower scope.")
+        elif not plant:
+            self.add_error("plant", "Select a plant in your management scope.")
+        else:
+            locations = SAPLocation.objects.filter(plant=plant)
+            if department and not locations.filter(department=department).exists():
+                self.add_error("department", "Select an ownership available in this plant.")
+            if sap_code:
+                sap = locations.filter(code=sap_code, department=department).first() if department else None
+                if sap is None:
+                    self.add_error("sap_location", "Select a SAP Location in the chosen plant and ownership.")
+                else:
+                    cleaned["sap_location"] = sap
+
+        return cleaned
 
 
 class UserProfileForm(forms.ModelForm):

@@ -8,11 +8,13 @@
 #     remove_user_role
 ################################################################################
 
+import logging
+
 from core._imports_for_views import *
 
 # from django.db.models import Q
 from django.contrib.auth.models import User
-from django.views.decorators.csrf import csrf_exempt
+from django.db import IntegrityError, transaction
 
 from access_control.app_functions import (
     is_global_manager,
@@ -20,11 +22,12 @@ from access_control.app_functions import (
     manageable_plants,
     can_manage_target,
 )
-from access_control.forms import PasswordResetForm, UserCreateForm, UserProfileForm
+from access_control.forms import InitialRoleAssignmentForm, PasswordResetForm, UserCreateForm, UserProfileForm
 from access_control.models import RoleAssignment, RoleGroup
 from site_setting.models import Plant, SAPLocation
 
 PERMISSION = "Admin.User Management"
+logger = logging.getLogger(__name__)
 
 
 # Create your views here.
@@ -43,6 +46,15 @@ def user_list(request):
         return redirect("core:home")
 
     context["create_form"] = UserCreateForm()
+    plant_list = manageable_plants(curr_user)
+    roles = RoleGroup.objects.order_by("group_order").values_list("group_name", flat=True)
+    if not is_global_manager(curr_user):
+        roles = roles.exclude(group_name="Global Admin")
+    context["create_roles"] = roles
+    context["create_plants"] = plant_list
+    context["create_sap_locations"] = list(
+        SAPLocation.objects.filter(plant__in=plant_list).values("plant__code", "department", "code")
+    )
     if is_global_manager(curr_user):
         users = User.objects.exclude(username="SYSTEM").order_by("-id")
     elif is_plant_manager(curr_user, plant):
@@ -76,7 +88,6 @@ def user_list(request):
 
 
 @login_required
-@csrf_exempt
 def create_user(request):
     curr_user = request.user
     context = get_basic_info(request)
@@ -91,13 +102,29 @@ def create_user(request):
 
     if request.method == "POST":
         form = UserCreateForm(request.POST)
-        if form.is_valid():
-            user = form.save(commit=False)
-            user.set_password(form.cleaned_data["password"])
-            user.save()
-            return json_success(f"User {user.username} created successfully.")
-        else:
-            return json_error(f"Error creating user: <br> {'<br>'.join(form_errors(form))}")
+        assignment_form = InitialRoleAssignmentForm(request.POST, actor=curr_user)
+        user_valid = form.is_valid()
+        assignment_valid = assignment_form.is_valid()
+        if not user_valid or not assignment_valid:
+            errors = [str(error) for item in (form, assignment_form) for errors in item.errors.values() for error in errors]
+            return json_error("Error creating user: " + "; ".join(errors))
+        try:
+            with transaction.atomic():
+                user = form.save()
+                assignment = assignment_form.cleaned_data
+                RoleAssignment.objects.create(
+                    user=user,
+                    role=assignment["role"],
+                    plant=assignment["plant"],
+                    department=assignment["department"],
+                    sap_location=assignment["sap_location"] or None,
+                    created_by=curr_user,
+                    updated_by=curr_user,
+                )
+        except IntegrityError:
+            logger.exception("Could not create user and initial role assignment")
+            return json_error("The user or role assignment could not be created. Please check the details and try again.")
+        return json_success(f"User {user.username} created successfully.")
     # TODO: Keep Log
     return json_error("Invalid request method. Only POST requests are allowed.")
 
