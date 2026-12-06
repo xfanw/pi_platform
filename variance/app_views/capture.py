@@ -1,13 +1,16 @@
 import logging
 
+from django.core.files.base import ContentFile
+from django.core.files.storage import FileSystemStorage
 from django.db import DatabaseError, transaction
 from django.db.models import Exists, OuterRef, Subquery
 from django.db.models.functions import Abs
+from django.http import FileResponse
 
 from audit.models import AuditCorrection, AuditPlan
 from core._imports_for_views import *
-from core.app_functions import http_excel
 from core.context_processors import get_basic_info
+from core.models import PIFileSystem
 from count.models import CountIntakeException, CountRecord
 from cycles.models import PICycle
 from variance.app_functions.report import get_live_var_context
@@ -50,7 +53,9 @@ def capture_view(request):
         PICapture.objects.filter(cycle=active_cycle).exclude(capture_type="CHECKPOINT").values_list("capture_type", flat=True)
     )
 
-    context["captures"] = PICapture.objects.filter(cycle=active_cycle).select_related("cycle", "captured_by").order_by("-captured_at", "-pk")
+    context["captures"] = (
+        PICapture.objects.filter(cycle=active_cycle).select_related("cycle", "captured_by").order_by("-captured_at", "-pk")
+    )
     return render(request, "variance/capture.html", context)
 
 
@@ -318,10 +323,43 @@ def capture_download(request, capture_id):
     if not can_act:
         return json_error(f"You do NOT have permission to view capture history. {msg}")
 
-    capture = PICapture.objects.filter(pk=capture_id, cycle__plant=plant).select_related("cycle__plant", "captured_by").first()
-    if not capture:
-        return json_error("Capture record not found.")
-    return http_excel(capture_export_excel_bytes(capture), f"{plant.code}_Capture_{capture.name}_{capture.capture_type}")
+    storage = FileSystemStorage()
+    generated_path = None
+    try:
+        with transaction.atomic():
+            capture = (
+                PICapture.objects.select_for_update(of=("self",))
+                .filter(pk=capture_id, cycle__plant=plant)
+                .select_related("cycle__plant", "captured_by")
+                .first()
+            )
+            if not capture:
+                return json_error("Capture record not found.")
+
+            if capture.file_record_id:
+                file_record = capture.file_record
+            else:
+                workbook = ContentFile(capture_export_excel_bytes(capture), name=f"capture_{capture.pk}.xlsx")
+                file_record = PIFileSystem.save_files(workbook, curr_user.get_username(), "Capture")
+                generated_path = f"Capture/{file_record.file_dict}/{file_record.file_name}"
+                PICapture.objects.filter(pk=capture.pk).update(file_record=file_record)
+    except (DatabaseError, OSError):
+        if generated_path:
+            try:
+                storage.delete(generated_path)
+            except OSError:
+                logger.exception("Could not remove incomplete capture export for capture %s", capture_id)
+        logger.exception("Could not save capture export for capture %s", capture_id)
+        return json_error("Capture export could not be saved. Check the server logs for details.")
+
+    file_path = f"Capture/{file_record.file_dict}/{file_record.file_name}"
+    try:
+        file = storage.open(file_path, "rb")
+    except OSError:
+        logger.exception("Could not open saved capture export for capture %s", capture_id)
+        return json_error("Saved capture export could not be opened. Check the server logs for details.")
+    filename = f"{plant.code}_Capture_{capture.name}_{capture.capture_type}.xlsx".replace(" ", "_")
+    return FileResponse(file, as_attachment=True, filename=filename)
 
 
 @login_required

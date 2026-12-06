@@ -4,6 +4,7 @@ from django.db import models
 from django.db.models import Q
 
 from core.constants import PRICE_MAX_DIGITS, PRICE_DECIMAL_PLACES, QUANTITY_DECIMAL_PLACES, QUANTITY_MAX_DIGITS
+from core.models import PIFileSystem
 from count.models import CountRecord
 from cycles.models import PICycle, PartMaster
 from site_setting.models import SAPLocation
@@ -36,6 +37,7 @@ class PICapture(models.Model):
     part_count = models.PositiveIntegerField(default=0)
     variance_line_count = models.PositiveIntegerField(default=0)
     count_record_count = models.PositiveIntegerField(default=0)
+    file_record = models.ForeignKey(PIFileSystem, on_delete=models.CASCADE, related_name="captures", null=True, blank=True)
 
     class Meta:
         ordering = ["-captured_at"]

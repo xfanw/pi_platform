@@ -1,5 +1,7 @@
 from django.db import models
 from django.contrib.auth.models import User
+from django.core.files.storage import FileSystemStorage
+from datetime import datetime
 
 
 class TimeStampedModel(models.Model):
@@ -45,3 +47,52 @@ class Application(ActiveModel):
     display = models.BooleanField(default=True)
     disable_auth = models.BooleanField(default=False)
     display_name = models.CharField(max_length=127, default="")
+
+
+class PIFileSystem(models.Model):
+    """Save File to File System and keep a record
+    For File System to work on Server, read git.ci file sed part
+    :( This model is not worked as initial design, so the model name is not good at all
+    """
+
+    user = models.CharField(max_length=255)
+    file_dict = models.CharField(max_length=50)
+    file_name = models.CharField(max_length=255)
+    original_file_name = models.CharField(max_length=255)
+    file_type = models.CharField(max_length=20, null=True, blank=True)
+
+    @staticmethod
+    def save_files(uploaded_file, user_name, upload_file_type, prefix=None):
+
+        file_name_list = uploaded_file.name.replace(" ", "_").split(".")
+        file_type = file_name_list.pop()
+
+        curr_date = datetime.now()
+        date_str = curr_date.strftime("%Y_%m_%d")
+        datetime_str = datetime.now().strftime("%H%M%S")
+
+        file_name_list.append(datetime_str)
+
+        if prefix:
+            file_name_list.insert(0, prefix)
+
+        new_file_name = "_".join(file_name_list)
+        new_file_name += f".{file_type}"
+
+        fs = FileSystemStorage()
+        saved_path = fs.save(f"{upload_file_type}/{date_str}/{new_file_name}", uploaded_file)
+
+        # fileurl = fs.url(file_with_new_name)
+        curr_file = PIFileSystem(
+            file_name=saved_path.rsplit("/", 1)[-1],
+            user=user_name,
+            file_dict=date_str,
+            file_type=f"{prefix}_{upload_file_type}",
+            original_file_name=uploaded_file.name,
+        )
+
+        try:
+            curr_file.save()
+        except Exception:
+            fs.delete(saved_path)
+        return curr_file
