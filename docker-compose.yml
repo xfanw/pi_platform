@@ -10,11 +10,52 @@ services:
       - 8000
     env_file:
       - ./config/.env
+    environment:
+      RABBITMQ_HOST: rabbitmq
     extra_hosts:
       - "host.docker.internal:host-gateway"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/login', timeout=5)"]
+      interval: 15s
+      timeout: 10s
+      retries: 5
+      start_period: 120s
     # depends_on:
     #   db:
     #     condition: service_healthy
+
+  rabbitmq:
+    image: rabbitmq:4.1-alpine
+    restart: always
+    env_file:
+      - ./config/.env
+    volumes:
+      - rabbitmq_data:/var/lib/rabbitmq
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 10s
+      timeout: 10s
+      retries: 10
+      start_period: 30s
+
+  celery:
+    build: .
+    restart: always
+    entrypoint: ["celery"]
+    command: ["-A", "config", "worker", "--loglevel=INFO"]
+    env_file:
+      - ./config/.env
+    environment:
+      RABBITMQ_HOST: rabbitmq
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    volumes:
+      - ./mediafiles:/app/mediafiles
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+      web:
+        condition: service_healthy
 
   nginx:
     image: nginx:stable-alpine
@@ -33,3 +74,4 @@ services:
 volumes:
   # postgres_data:
   static_volume:
+  rabbitmq_data:

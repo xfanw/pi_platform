@@ -8,6 +8,7 @@ local_settings.py
 db.sqlite3
 db.sqlite3-journal
 mediafiles/*
+config/rabbitmq.env
 /veolia_mes/env.json
 .idea
 .vscode

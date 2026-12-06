@@ -1,15 +1,8 @@
-from celery import shared_task
 from core._imports_for_views import *
-import time
 
 from core.models import TestCeleryEnable
+from core.tasks import send_welcome_email
 from site_setting.system_setting.sys_settings import SysSet
-
-
-@shared_task
-def send_welcome_email(user_id):
-    time.sleep(10)
-    return f"Email sent to user {user_id}"
 
 
 def register_user(request):

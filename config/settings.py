@@ -12,6 +12,9 @@ https://docs.djangoproject.com/en/6.1/ref/settings/
 
 import os
 from pathlib import Path
+from urllib.parse import quote
+
+from django.core.exceptions import ImproperlyConfigured
 from dotenv import load_dotenv
 
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
@@ -96,6 +99,17 @@ DATABASES = {
         "OPTIONS": {"connect_timeout": 10},
     }
 }
+
+CELERY_BROKER_URL = os.environ.get("CELERY_BROKER_URL")
+if not CELERY_BROKER_URL:
+    rabbit_user = os.environ.get("RABBITMQ_DEFAULT_USER")
+    rabbit_password = os.environ.get("RABBITMQ_DEFAULT_PASS")
+    if bool(rabbit_user) != bool(rabbit_password):
+        raise ImproperlyConfigured("Both RABBITMQ_DEFAULT_USER and RABBITMQ_DEFAULT_PASS are required.")
+    if rabbit_user and rabbit_password:
+        rabbit_host = os.environ.get("RABBITMQ_HOST", "localhost")
+        CELERY_BROKER_URL = f"amqp://{quote(rabbit_user, safe='')}:{quote(rabbit_password, safe='')}@{rabbit_host}:5672/%2F"
+CELERY_BROKER_CONNECTION_RETRY_ON_STARTUP = True
 
 
 # Password validation
