@@ -155,3 +155,21 @@ def sys_set_detail(request):
     context["curr_list_details"] = SysSet().get_obj(var_name)
 
     return render(request, "site_setting/sys_set_list_detail.html", context)
+
+
+@login_required
+def general_setting(request):
+    can_act, msg = check_permission(request.user, "Sys Setting", False)
+    if not can_act:
+        messages.error(request, msg)
+        return redirect("core:index_view")
+
+    sys_setting_ref = SysSet()
+
+    context = {
+        "var_dict_list": [
+            sys_setting_ref.get_obj("USE_CELERY"),
+        ],
+    }
+
+    return render(request, "site_setting/sys_set_var.html", context)

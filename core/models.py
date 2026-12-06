@@ -96,3 +96,7 @@ class PIFileSystem(models.Model):
         except Exception:
             fs.delete(saved_path)
         return curr_file
+
+
+class TestCeleryEnable(TimeStampedModel):
+    my_str = models.CharField(max_length=255)

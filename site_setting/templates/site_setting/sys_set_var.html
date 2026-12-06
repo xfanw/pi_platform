@@ -1,0 +1,84 @@
+{% extends "core/base.html" %}
+{% load static %}
+{% block title %}System VAR Management | PI Platform{% endblock %}
+{% block body %}
+<div class='col-md-12'>
+    <h1 class='fw-bold'>Sievers MES Settings</h1>
+    <h3><b class='text-danger'>DO NOT</b> change unless you are <b class='text-danger'>fully knowledgeable and qualified</b>. Actions will be recorded.</h3>
+
+    <div class='mt-3'>
+        <table class='table table-hover' >
+            <thead>
+                <tr id='table-header' class='table-header'>
+                    <th width='35%'>Function</th>
+                    <th width='50%'>Value</th>
+                    <th width='15%'>Actions</th>
+
+                </tr>
+            </thead>
+            <tbody class='bg-table'>
+                {% for var_dict in var_dict_list %}
+                    <tr>
+                        <td>{{var_dict.desc|safe}}</td>
+                        <td>
+                            {% if var_dict.var_type == 'bool' %}
+                            <select id='value_{{var_dict.name}}' class='form-control' disabled>
+                                <option value='true'>Enabled</option>
+                                <option {% if not var_dict.value %}selected{% endif %} value='false'>Disabled</option>
+                            </select>
+                            {% elif var_dict.var_type == 'time'%}
+                            <input disabled type='time' class='form-control' id='value_{{ var_dict.name }}' value='{{ var_dict.value }}'>
+                            {% else %}
+                            <input disabled class='form-control' id='value_{{ var_dict.name }}' value='{{ var_dict.value }}'>
+                            {% endif %}
+                        </td>
+                        <td>
+                            <button type="button" class='btn btn-primary rounded-pill ms-3'
+                                onclick="edit_var('{{ var_dict.name }}')"
+                                title='Edit'>
+                                <i class="fa fa-pen-to-square"></i>
+                            </button>
+                            <button type="button" class='btn btn-danger rounded-pill ms-3'
+                                onclick="save_var('{{ var_dict.name }}')"
+                                title='Save'>
+                                <i class="fa fa-floppy-disk"></i>
+                            </button>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                    {% for var_dict in immutable_dict_list %}
+                    <tr>
+                        <td>{{var_dict.desc}}</td>
+                        <td>
+                            {% if var_dict.var_type == 'bool' %}
+                            <select id='value_{{var_dict.name}}' class='form-control' disabled>
+                                <option value='true'>Enabled</option>
+                                <option {% if not var_dict.value %}selected{% endif %} value='false'>Disabled</option>
+                            </select>
+                            {% else %}
+                            <input disabled class='form-control' id='value_{{ var_dict.name }}' value='{{ var_dict.value }}'>
+                            {% endif %}
+                        </td>
+                        <td>
+                            <button type="button" class='btn btn-secondary rounded-pill ms-3'
+                                onclick=""
+                                title='Edit'>
+                                <i class="fa fa-pen-to-square"></i>
+                            </button>
+                            <button type="button" class='btn btn-secondary rounded-pill ms-3'
+                                onclick=""
+                                title='Save'>
+                                <i class="fa fa-floppy-disk"></i>
+                            </button>
+                        </td>
+                    </tr>
+                    {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="{% static 'site_setting/sys_set_var.js'%}?v=1.0"></script>
+{% endblock %}

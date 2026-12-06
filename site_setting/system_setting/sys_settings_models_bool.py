@@ -11,6 +11,16 @@ class IsLocal(SystemSettingBase):
         self._initialize()
 
 
+class UseCelery(SystemSettingBase):
+    name = "USE_CELERY"
+    desc = "Use Celery for task queue"
+    var_type = "bool"
+    value = False
+
+    def __init__(self):
+        self._initialize()
+
+
 # class FullTestServer(SystemSettingBase):
 #     name = "FULL_TEST"
 #     desc = "Test Server Print Real Label"
