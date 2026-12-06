@@ -72,7 +72,7 @@
   {% if home_can_view_captures %}
   <section class="card home-captures">
     <div class="workspace-title"><div><h2>Capture History</h2><p class="mut">Frozen Count Results, Variance Detail and KPI evidence</p></div><a href="{% url 'variance:capture_view' %}">View Capture history</a></div>
-    {% if not recent_inportant_captures or not recent_checkpoints %}
+    {% if not recent_inportant_captures and not recent_checkpoints %}
     <p class="mut">No frozen Captures for this PI Cycle. Create a Checkpoint at any time, then create the required Baseline on PI day.</p>
     {% endif %}
     <div class="row g-2">
