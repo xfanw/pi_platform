@@ -52,7 +52,7 @@
   {% if captures %}
   <div class="scroll">
     <table class="capture-history-table sortable-table">
-      <thead><tr><th>Capture</th><th>Type</th><th>PI Cycle</th><th>Variance Lines</th><th>Count Records</th><th>Captured</th><th>By</th><th>Actions</th></tr></thead>
+      <thead><tr><th>Capture</th><th>Type</th><th>PI Cycle</th><th>Variance Lines</th><th>Count Records</th><th>Captured</th><th>By</th><th>Status</th><th>Actions</th></tr></thead>
       <tbody>
       {% for item in captures %}
         <tr>
@@ -63,9 +63,14 @@
           <td class="num">{{ item.count_record_count }}</td>
           <td>{{ item.captured_at|date:"Y-m-d H:i" }}</td>
           <td>{{ item.captured_by.username }}</td>
+          <td>{{ item.processing_status|title }}</td>
           <td class="capture-actions">
+          {% if item.processing_status == 'COMPLETE' %}
           <a class="btn btn-sm btn-primary" href="{% url 'variance:capture_detail' item.id %}">View</a>
           <button class="btn btn-sm btn-outline-success" type="button" onclick="downloadFromBackend('{% url 'variance:capture_download' item.id %}');">Variance + Count Excel</button>
+          {% elif can_manage %}
+          <form method="post" action="{% url 'variance:capture_retry' item.id %}">{% csrf_token %}<button class="btn btn-sm btn-outline-primary" type="submit">{% if item.processing_status == 'FAILED' %}Retry processing{% else %}Requeue if stuck{% endif %}</button></form>
+          {% endif %}
           </td>
         </tr>
       {% endfor %}
@@ -73,7 +78,7 @@
     </table>
   </div>
   <form method="get" action="{% url 'variance:capture_compare' %}" class="capture-compare-form">
-    <div><label for="compare-left">Earlier Capture</label><select id="compare-left" name="left" required><option value="">Select</option>{% for item in captures %}<option value="{{ item.id }}" data-seconds="{{ item.captured_at|date:'U' }}" data-microseconds="{{ item.captured_at|date:'u' }}">{{ item.cycle.name }} · {{ item.name }}</option>{% endfor %}</select></div>
+    <div><label for="compare-left">Earlier Capture</label><select id="compare-left" name="left" required><option value="">Select</option>{% for item in captures %}{% if item.processing_status == 'COMPLETE' %}<option value="{{ item.id }}" data-seconds="{{ item.captured_at|date:'U' }}" data-microseconds="{{ item.captured_at|date:'u' }}">{{ item.cycle.name }} · {{ item.name }}</option>{% endif %}{% endfor %}</select></div>
     <div><label for="compare-right">Later Capture</label><select id="compare-right" name="right" required disabled><option value="">Select an earlier capture first</option></select></div>
     <button class='btn btn-sm btn-primary' type="submit">Compare Captures</button>
   </form>

@@ -20,7 +20,7 @@ class SysSet(object):
 
         # Switches
         # self.SERVER_TYPE = ServerType()
-        self.IS_LOCAL = IsLocal()
+        self.USE_CELERY = UseCelery()
 
         # Texts
         self.PRINTER_URL = PrinterURL()

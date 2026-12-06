@@ -2,10 +2,10 @@ import logging
 
 from django.core.files.base import ContentFile
 from django.core.files.storage import FileSystemStorage
-from django.db import DatabaseError, transaction
-from django.db.models import Exists, OuterRef, Subquery
+from django.db import DatabaseError, connection, transaction
 from django.db.models.functions import Abs
 from django.http import FileResponse
+from django.views.decorators.http import require_POST
 
 from audit.models import AuditCorrection, AuditPlan
 from core._imports_for_views import *
@@ -13,14 +13,17 @@ from core.context_processors import get_basic_info
 from core.models import PIFileSystem
 from count.models import CountIntakeException, CountRecord
 from cycles.models import PICycle
+from site_setting.system_setting.sys_settings import SysSet
 from variance.app_functions.report import get_live_var_context
 from variance.app_functions.excel_export import capture_export_excel_bytes
 from variance.app_functions.variance import exclude_excluded_parts
 
-from variance.models import CycleVariance, CaptureCountRecord, CaptureVarianceLine, PICapture, PostBatchLine, VarianceResolution
+from variance.models import CycleVariance, CaptureCountRecord, CaptureVarianceLine, PICapture
+from variance.app_functions.capture_snapshot import create_capture_details, stage_capture_details
+from variance.tasks import build_capture_details
+from kombu.exceptions import OperationalError
 
 PERMISSION = "5-Day Update.Capture History"
-CAPTURE_BATCH_SIZE = 1000
 logger = logging.getLogger(__name__)
 
 
@@ -116,7 +119,7 @@ def capture_create(request):
             return redirect("variance:capture_view")
 
     if capture_type == "FIVE_DAY_FINAL":
-        existing_capture = PICapture.objects.filter(cycle=active_cycle, capture_type="BASELINE").first()
+        existing_capture = PICapture.objects.filter(cycle=active_cycle, capture_type="BASELINE", processing_status="COMPLETE").first()
         if not existing_capture:
             messages.warning(
                 request, "A FIVE_DAY_FINAL capture record cannot be created without an existing BASELINE capture for this cycle."
@@ -143,9 +146,13 @@ def capture_create(request):
             )
             return redirect("variance:capture_view")
 
+    use_celery = SysSet().get_val("USE_CELERY")
     try:
         with transaction.atomic():
-            _create_capture(active_cycle, plant, curr_user, capture_type, name, note, curr_time)
+            if use_celery:
+                with connection.cursor() as cursor:
+                    cursor.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ")
+            capture = _create_capture(active_cycle, plant, curr_user, capture_type, name, note, curr_time, use_celery)
     except DatabaseError:
         logger.exception("Failed to create capture for cycle %s", active_cycle.pk)
         messages.error(request, "Capture could not be created; no changes were saved. Check the server logs for details.")
@@ -155,11 +162,23 @@ def capture_create(request):
         messages.error(request, f"Capture could not be created; no changes were saved. {clean_errors(exc)}")
         return redirect("variance:capture_view")
 
-    messages.success(request, "Capture record created successfully.")
+    if use_celery:
+        try:
+            build_capture_details.delay(capture.pk)
+        except OperationalError:
+            PICapture.objects.filter(pk=capture.pk, processing_status="PENDING").update(processing_status="FAILED")
+            logger.exception("Could not queue capture %s", capture.pk)
+            messages.error(request, "Capture was saved but could not be queued. Retry it from Capture History.")
+            return redirect("variance:capture_view")
+        messages.warning(
+            request, "Capture is processing in the background. Please allow about 2 minutes and refresh to check its status."
+        )
+    else:
+        messages.success(request, "Capture record created successfully.")
     return redirect("variance:capture_view")
 
 
-def _create_capture(active_cycle, plant, curr_user, capture_type, name, note, curr_time):
+def _create_capture(active_cycle, plant, curr_user, capture_type, name, note, curr_time, use_celery):
     curr_var_set = exclude_excluded_parts(CycleVariance.objects.filter(cycle=active_cycle, plant=plant))
     var_constant = get_live_var_context(curr_var_set)
     part_count = curr_var_set.values("part_id").distinct().count()
@@ -186,94 +205,55 @@ def _create_capture(active_cycle, plant, curr_user, capture_type, name, note, cu
         part_count=part_count,
         variance_line_count=curr_var_set.count(),
         count_record_count=count_record_set.count(),
+        processing_status="PENDING" if use_celery else "COMPLETE",
     )
-
-    first_resolution = VarianceResolution.objects.filter(variance_id=OuterRef("pk")).order_by("pk")
-    latest_posted = PostBatchLine.objects.filter(variance_id=OuterRef("pk"), batch__status="Posted").order_by("-id")
-    variance_rows = curr_var_set.select_related("part", "sap_location").annotate(
-        capture_resolution_reason=Subquery(first_resolution.values("reason")[:1]),
-        capture_document_number=Subquery(latest_posted.values("batch__sap_document_number")[:1]),
-    )
-    capture_variance = []
-    for item in variance_rows.iterator(chunk_size=CAPTURE_BATCH_SIZE):
-        capture_variance.append(
-            CaptureVarianceLine(
-                capture=pi_capture_ref,
-                variance=item,
-                source_part=item.part,
-                source_sap_location=item.sap_location,
-                part_number=item.part.part_number,
-                description=item.part.description,
-                business_unit=item.part.business_unit,
-                sap_location=item.sap_code,
-                inventory_type=item.inventory_type,
-                department=item.sap_location.department if item.sap_location else "",
-                moving_average_price=item.map_price,
-                book_quantity=item.sap_quantity,
-                book_value=item.sap_quantity * item.map_price if item.inventory_type == "TK" else 0,
-                count_quantity=item.count_quantity,
-                count_value=item.count_quantity * item.map_price if item.inventory_type == "TK" else 0,
-                variance_quantity=item.variance_quantity,
-                variance_value=item.variance_value,
-                quantity_accuracy=(
-                    abs(min(item.sap_quantity, item.count_quantity)) / max(item.sap_quantity, item.count_quantity) * 100
-                    if item.sap_quantity
-                    else 0 if item.count_quantity else 100
-                ),
-                resolution_status=item.status,
-                resolution_reason=item.capture_resolution_reason or "",
-                sap_document_number=item.capture_document_number or "",
-            )
-        )
-        if len(capture_variance) >= CAPTURE_BATCH_SIZE:
-            CaptureVarianceLine.objects.bulk_create(capture_variance, batch_size=CAPTURE_BATCH_SIZE)
-            capture_variance.clear()
-    if capture_variance:
-        CaptureVarianceLine.objects.bulk_create(capture_variance, batch_size=CAPTURE_BATCH_SIZE)
-
-    corrections = AuditCorrection.objects.filter(count_record_id=OuterRef("pk")).order_by("-id")
-    count_rows = count_record_set.select_related("part", "sap_location", "physical_location", "sub_location", "entered_by").annotate(
-        capture_has_correction=Exists(corrections),
-        capture_original_part_number=Subquery(corrections.values("original_part__part_number")[:1]),
-    )
-    capture_count_records = []
-    for item in count_rows.iterator(chunk_size=CAPTURE_BATCH_SIZE):
-        if item.entered_at is None:
-            raise ValueError(f"Count record {item.pk} has no entered time.")
-        if item.entered_by_id is None:
-            raise ValueError(f"Count record {item.pk} has no entered user.")
-        if item.capture_has_correction and item.capture_original_part_number is None:
-            raise ValueError(f"Count record {item.pk} has a correction without an original P/N.")
-        capture_count_records.append(
-            CaptureCountRecord(
-                capture=pi_capture_ref,
-                source_count_record=item,
-                source_part=item.part,
-                source_sap_location=item.sap_location,
-                source=item.source,
-                sap_location=item.sap_location.code,
-                physical_location=item.physical_location.name if item.physical_location else "",
-                sub_location=item.sub_location.name if item.sub_location else "",
-                tag_number=item.tag_number,
-                original_part_number=item.capture_original_part_number if item.capture_has_correction else item.part.part_number,
-                effective_part_number=item.part.part_number,
-                description=item.part.description,
-                original_quantity=item.initial_quantity,
-                effective_quantity=item.quantity,
-                counter_name=item.counter_name,
-                entered_by=str(item.entered_by),
-                entered_at=item.entered_at,
-                accepted_at=item.accepted_at,
-                has_applied_correction=item.capture_has_correction,
-            )
-        )
-        if len(capture_count_records) >= CAPTURE_BATCH_SIZE:
-            CaptureCountRecord.objects.bulk_create(capture_count_records, batch_size=CAPTURE_BATCH_SIZE)
-            capture_count_records.clear()
-    if capture_count_records:
-        CaptureCountRecord.objects.bulk_create(capture_count_records, batch_size=CAPTURE_BATCH_SIZE)
+    if use_celery:
+        stage_capture_details(pi_capture_ref, curr_var_set, count_record_set)
+    else:
+        create_capture_details(pi_capture_ref, curr_var_set, count_record_set)
+    return pi_capture_ref
 
 
+@login_required
+@require_POST
+def capture_retry(request, capture_id):
+    plant = get_basic_info(request)["plant_ref"]
+    if not plant:
+        messages.error(request, "No Plant is available in your approved scope.")
+        return redirect("core:home")
+    can_manage, msg = check_permission(request.user, plant, PERMISSION, True)
+    if not can_manage:
+        messages.error(request, mark_safe(f"You do NOT have permission to retry captures. {msg}"))
+        return redirect("variance:capture_view")
+
+    capture = PICapture.objects.filter(pk=capture_id, cycle__plant=plant).first()
+    if not capture or capture.processing_status == "COMPLETE":
+        messages.error(request, "Capture not found or already complete.")
+        return redirect("variance:capture_view")
+    PICapture.objects.filter(pk=capture.pk, processing_status="FAILED").update(processing_status="PENDING")
+    if SysSet().get_val("USE_CELERY"):
+        try:
+            build_capture_details.delay(capture.pk)
+        except OperationalError:
+            PICapture.objects.filter(pk=capture.pk, processing_status="PENDING").update(processing_status="FAILED")
+            logger.exception("Could not queue capture retry %s", capture.pk)
+            messages.error(request, "Capture could not be queued. Check the broker and retry.")
+            return redirect("variance:capture_view")
+        messages.error(request, "Capture processing was queued. Please allow about 2 minutes and refresh to check its status.")
+    else:
+        try:
+            build_capture_details(capture.pk)
+        except (DatabaseError, ValueError, ArithmeticError):
+            messages.error(request, "Capture processing failed. Check the server logs before retrying.")
+            return redirect("variance:capture_view")
+        if not PICapture.objects.filter(pk=capture.pk, processing_status="COMPLETE").exists():
+            messages.error(request, "Capture processing did not complete. Check the server logs before retrying.")
+            return redirect("variance:capture_view")
+        messages.success(request, "Capture processing completed successfully.")
+    return redirect("variance:capture_view")
+
+
+@login_required
 def capture_detail(request, capture_id):
     curr_user = request.user
     context = get_basic_info(request)
@@ -298,7 +278,7 @@ def capture_detail(request, capture_id):
             return render(request, "variance/capture.html", context)
     context["cycle_ref"] = active_cycle
 
-    capture = PICapture.objects.filter(pk=capture_id).first()
+    capture = PICapture.objects.filter(pk=capture_id, cycle__plant=plant, processing_status="COMPLETE").first()
     if not capture:
         messages.error(request, "Capture record not found.")
         return redirect("variance:capture_view")
@@ -322,6 +302,9 @@ def capture_download(request, capture_id):
     can_act, msg = check_permission(curr_user, plant, PERMISSION)
     if not can_act:
         return json_error(f"You do NOT have permission to view capture history. {msg}")
+
+    if not PICapture.objects.filter(pk=capture_id, cycle__plant=plant, processing_status="COMPLETE").exists():
+        return json_error("Capture not found or still processing.")
 
     storage = FileSystemStorage()
     generated_path = None
@@ -386,7 +369,9 @@ def capture_compare(request):
         messages.error(request, "Select two different captures to compare.")
         return redirect("variance:capture_view")
 
-    captures = PICapture.objects.filter(pk__in=[left_id, right_id], cycle__plant=plant).select_related("cycle__plant")
+    captures = PICapture.objects.filter(pk__in=[left_id, right_id], cycle__plant=plant, processing_status="COMPLETE").select_related(
+        "cycle__plant"
+    )
     captures_by_id = {capture.pk: capture for capture in captures}
     left_capture = captures_by_id.get(int(left_id))
     right_capture = captures_by_id.get(int(right_id))

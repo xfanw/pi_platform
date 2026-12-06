@@ -3,8 +3,7 @@
 {% block title %}System VAR Management | PI Platform{% endblock %}
 {% block body %}
 <div class='col-md-12'>
-    <h1 class='fw-bold'>Sievers MES Settings</h1>
-    <h3><b class='text-danger'>DO NOT</b> change unless you are <b class='text-danger'>fully knowledgeable and qualified</b>. Actions will be recorded.</h3>
+    <h1 class='fw-bold'>PI Platform System Settings</h1>
 
     <div class='mt-3'>
         <table class='table table-hover' >
@@ -77,8 +76,10 @@
         </table>
     </div>
 </div>
+
+  <a id="test-celery-button" class="btn btn-outline-primary" href="{% url 'core:test_celery' %}" onclick="show_loader()">Test Celery</a>
 {% endblock %}
 
 {% block scripts %}
-<script src="{% static 'site_setting/sys_set_var.js'%}?v=1.0"></script>
+<script src="{% static 'site_setting/sys_set_var.js'%}?v=1.1"></script>
 {% endblock %}

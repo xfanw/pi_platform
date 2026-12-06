@@ -50,7 +50,7 @@ def cycles(request):
     else:
         context["open_cycle"] = active_cycle
     context["cycle_history"] = PICycle.objects.filter(plant=plant).order_by("-id")
-    final_capture = PICapture.objects.filter(cycle=active_cycle, capture_type="FIVE_DAY_FINAL").first()
+    final_capture = PICapture.objects.filter(cycle=active_cycle, capture_type="FIVE_DAY_FINAL", processing_status="COMPLETE").first()
     context["close_final_capture"] = True if final_capture else False
 
     can_view_captures, _ = check_permission(curr_user, plant, "5-Day Update.Capture History")
@@ -211,9 +211,17 @@ def close_cycle(request, cycle_id):
         messages.error(request, mark_safe(f"You do NOT have permission to view PI Cycles. {msg}"))
         return redirect("core:home")
 
+    cycle = PICycle.objects.filter(pk=cycle_id, plant=plant, status="OPEN").first()
+    if not cycle:
+        messages.error(request, "Open PI Cycle not found for this plant.")
+        return redirect("cycles:cycles")
+    if not PICapture.objects.filter(cycle=cycle, capture_type="FIVE_DAY_FINAL", processing_status="COMPLETE").exists():
+        messages.error(request, "A completed 5-Day Final capture is required before closing the cycle.")
+        return redirect("cycles:cycles")
+
     curr_time = datetime.now().astimezone()
 
-    PICycle.objects.filter(id=cycle_id).update(
+    PICycle.objects.filter(pk=cycle.pk).update(
         status="CLOSED",
         closed_at=curr_time,
         closed_by=curr_user,

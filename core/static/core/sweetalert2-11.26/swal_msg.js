@@ -8,6 +8,8 @@ function show_json_message(status, msg, mode = "default") {
     }
     if (status === "success") {
         show_top_right_success(msg);
+    } else if (status === "warning") {
+        show_message_dialog(msg, "", 2000, "success");
     } else if (msg === "Connection Error.") {
         show_top_right_error(msg, "Contact PI Develoment Team");
     } else {
@@ -36,23 +38,11 @@ function hide_loader() {
     $("body").removeClass("loader-open");
 }
 
-// $(function () {
-//     $.ajax({
-//         url: "/api/server_type_api",
-//         type: "GET",
-//         success: function (response) {
-//             if (response.server_type !== "PROD") {
-//                 $("#server_type_div").text(`This is ${response.server_type} Server | MES DB: ${response.mes_db} |  MFE DB: ${response.mfe_db} !!!`);
-//             }
-//             $("#curr_version_div").text(`v ${response.curr_version}`);
-//         },
-//         error: function () {
-//             show_json_message("error", "Connection Error.");
-//         },
-//     }); // end ajax
-// });
-
 function show_top_right_error(title, msg = "", time_out = 2000) {
+    show_message_dialog(title, msg, time_out, "error");
+}
+
+function show_message_dialog(title, msg, time_out, icon) {
     let title_a_length = title.substring(title.indexOf("<a"), title.indexOf("/a>")).length;
     if (msg === "" && title.length - title_a_length >= 40) {
         msg = title;
@@ -72,7 +62,7 @@ function show_top_right_error(title, msg = "", time_out = 2000) {
         }
     });
     Swal.fire({
-        icon: "error",
+        icon: icon,
         title: title,
         html: `${msg}`,
         allowOutsideClick: false,
@@ -115,7 +105,7 @@ function show_static_message(status, msg) {
         .join("");
 
     Swal.fire({
-        icon: status === "success" ? "success" : "warning",
+        icon: status === "success" || status === "warning" ? "success" : "warning",
         title: status === "success" ? "Success" : "Please Confirm",
         html: html,
         allowOutsideClick: false,

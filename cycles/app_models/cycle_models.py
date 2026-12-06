@@ -41,7 +41,7 @@ class PICycle(TimeStampedModel):
     def final_capture(self):
         from variance.app_models.capture_models import PICapture
 
-        return PICapture.objects.filter(cycle=self, capture_type="FIVE_DAY_FINAL").first()
+        return PICapture.objects.filter(cycle=self, capture_type="FIVE_DAY_FINAL", processing_status="COMPLETE").first()
 
 
 class CycleSAPLocation(ActiveModel):

@@ -38,6 +38,7 @@ class PICapture(models.Model):
     variance_line_count = models.PositiveIntegerField(default=0)
     count_record_count = models.PositiveIntegerField(default=0)
     file_record = models.ForeignKey(PIFileSystem, on_delete=models.CASCADE, related_name="captures", null=True, blank=True)
+    processing_status = models.CharField(max_length=16, default="COMPLETE")
 
     class Meta:
         ordering = ["-captured_at"]
@@ -63,6 +64,12 @@ class PICapture(models.Model):
 
     def delete(self, *args, **kwargs):
         raise ValidationError("PI Captures are immutable evidence and cannot be deleted.")
+
+
+class CaptureStagedRow(models.Model):
+    capture = models.ForeignKey(PICapture, on_delete=models.CASCADE, related_name="staged_rows")
+    kind = models.CharField(max_length=16)
+    payload = models.JSONField()
 
 
 class CaptureVarianceLine(models.Model):

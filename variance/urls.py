@@ -1,5 +1,5 @@
 from django.urls import path
-from variance.app_views.capture import capture_compare, capture_detail, capture_download, capture_view, capture_create
+from variance.app_views.capture import capture_compare, capture_detail, capture_download, capture_view, capture_create, capture_retry
 from variance.app_views.by_sap_location import generate_recount_sheet, variance_by_sap_location
 from variance.app_views.by_location import variance_by_location
 
@@ -38,6 +38,7 @@ urlpatterns += [
 urlpatterns += [
     path("capture_view", capture_view, name="capture_view"),
     path("capture/create", capture_create, name="capture_create"),
+    path("capture/<int:capture_id>/retry", capture_retry, name="capture_retry"),
     path("capture_detail/<int:capture_id>", capture_detail, name="capture_detail"),
     path("capture_download/<int:capture_id>", capture_download, name="capture_download"),
     path("capture_compare", capture_compare, name="capture_compare"),

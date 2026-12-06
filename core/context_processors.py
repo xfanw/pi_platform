@@ -61,7 +61,7 @@ def get_basic_info(request):
                 count_ex_set = count_ex_set.filter(sap_location__code__in=my_sap_list)
             portal_pending_count = count_ex_set.filter(status="Pending").count()
 
-        base_line_capture = PICapture.objects.filter(cycle=cycle, capture_type="BASELINE").first()
+        base_line_capture = PICapture.objects.filter(cycle=cycle, capture_type="BASELINE", processing_status="COMPLETE").first()
         context["active_cycle_can_modify_counts"] = False if base_line_capture else True
 
     # Pending Station Number

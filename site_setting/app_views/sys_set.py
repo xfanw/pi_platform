@@ -8,7 +8,7 @@ PERMISSION = "Admin.Dropdown Management"
 
 @login_required
 def change_system_settings(request):
-    can_act, msg = check_permission(request.user, "Sys Setting", True)
+    can_act, msg = check_permission(request.user, PERMISSION, True)
     if not can_act:
         return json_error(msg)
 
@@ -25,7 +25,7 @@ def change_system_settings(request):
 
 @login_required
 def change_system_list_settings(request):
-    can_act, msg = check_permission(request.user, "Sys Setting", True)
+    can_act, msg = check_permission(request.user, PERMISSION, True)
     if not can_act:
         return json_error(msg)
 
@@ -54,7 +54,7 @@ def change_system_list_settings(request):
 
 @login_required
 def change_system_dict_settings(request):
-    can_act, msg = check_permission(request.user, "Sys Setting", True)
+    can_act, msg = check_permission(request.user, PERMISSION, True)
     if not can_act:
         return json_error(msg)
 
@@ -146,7 +146,7 @@ def sys_set_detail(request):
         messages.error(request, "No Plant is available in your approved scope.")
         return redirect("core:home")
 
-    can_act, msg = check_permission(curr_user, plant, PERMISSION)
+    can_act, msg = check_permission(curr_user, plant, PERMISSION, True)
     if not can_act:
         messages.error(request, mark_safe(f"You do NOT have permission to view System Setup. {msg}"))
         return redirect("core:home")
@@ -159,17 +159,22 @@ def sys_set_detail(request):
 
 @login_required
 def general_setting(request):
-    can_act, msg = check_permission(request.user, "Sys Setting", False)
+    curr_user = request.user
+    context = get_basic_info(request)
+    plant = context["plant_ref"]
+    if not plant:
+        messages.error(request, "No Plant is available in your approved scope.")
+        return redirect("core:index_view")
+
+    can_act, msg = check_permission(curr_user, plant, PERMISSION, True)
     if not can_act:
         messages.error(request, msg)
         return redirect("core:index_view")
 
     sys_setting_ref = SysSet()
 
-    context = {
-        "var_dict_list": [
-            sys_setting_ref.get_obj("USE_CELERY"),
-        ],
-    }
+    context["var_dict_list"] = [
+        sys_setting_ref.get_obj("USE_CELERY"),
+    ]
 
     return render(request, "site_setting/sys_set_var.html", context)

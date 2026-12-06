@@ -81,10 +81,10 @@
         <div class="border rounded bg-light p-2 h-100">
           <div class="row">
             <div class="col-md-6">
-            <a class='btn btn-link' href="{% url 'variance:capture_detail' item.pk %}"><b>{{ item.name }}</b></a>
+            {% if item.processing_status == 'COMPLETE' %}<a class='btn btn-link' href="{% url 'variance:capture_detail' item.pk %}"><b>{{ item.name }}</b></a>{% else %}<b>{{ item.name }}</b>{% endif %}
             </div>
             <div class="col-md-6">
-            <button class="btn btn-link text-success" type="button" aria-label="Download {{ item.name }} Excel" onclick="downloadFromBackend('{% url 'variance:capture_download' item.pk %}');">Download</button>
+            {% if item.processing_status == 'COMPLETE' %}<button class="btn btn-link text-success" type="button" aria-label="Download {{ item.name }} Excel" onclick="downloadFromBackend('{% url 'variance:capture_download' item.pk %}');">Download</button>{% else %}{{ item.processing_status|title }}{% endif %}
             </div>
             <div class="col-md-12">
             {{ item.cycle.name }} · <span class='fw-bold'>{{ item.capture_type }}</span>
@@ -101,10 +101,10 @@
         <div class="border rounded bg-light p-2 h-100">
           <div class="row">
             <div class="col-md-6">
-            <a class='btn btn-link' href="{% url 'variance:capture_detail' item.pk %}"><b>{{ item.name }}</b></a>
+            {% if item.processing_status == 'COMPLETE' %}<a class='btn btn-link' href="{% url 'variance:capture_detail' item.pk %}"><b>{{ item.name }}</b></a>{% else %}<b>{{ item.name }}</b>{% endif %}
             </div>
             <div class="col-md-6">
-            <button class="btn btn-link text-success" type="button" aria-label="Download {{ item.name }} Excel" onclick="downloadFromBackend('{% url 'variance:capture_download' item.pk %}');">Download</button>
+            {% if item.processing_status == 'COMPLETE' %}<button class="btn btn-link text-success" type="button" aria-label="Download {{ item.name }} Excel" onclick="downloadFromBackend('{% url 'variance:capture_download' item.pk %}');">Download</button>{% else %}{{ item.processing_status|title }}{% endif %}
             </div>
             <div class="col-md-12">
             {{ item.cycle.name }} · <span{% if item.capture_type == 'BASELINE' or item.capture_type == 'FIVE_DAY_FINAL' %} class="text-dark"{% endif %}>{{ item.capture_type }}</span>
