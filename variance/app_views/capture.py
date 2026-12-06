@@ -163,16 +163,7 @@ def capture_create(request):
         return redirect("variance:capture_view")
 
     if use_celery:
-        try:
-            build_capture_details.delay(capture.pk)
-        except OperationalError:
-            PICapture.objects.filter(pk=capture.pk, processing_status="PENDING").update(processing_status="FAILED")
-            logger.exception("Could not queue capture %s", capture.pk)
-            messages.error(request, "Capture was saved but could not be queued. Retry it from Capture History.")
-            return redirect("variance:capture_view")
-        messages.warning(
-            request, "Capture is processing in the background. Please allow about 2 minutes and refresh to check its status."
-        )
+        _process_capture(request, capture, use_celery=True)
     else:
         messages.success(request, "Capture record created successfully.")
     return redirect("variance:capture_view")
@@ -214,6 +205,30 @@ def _create_capture(active_cycle, plant, curr_user, capture_type, name, note, cu
     return pi_capture_ref
 
 
+def _process_capture(request, capture, use_celery):
+    if use_celery:
+        try:
+            build_capture_details.delay(capture.pk)
+        except OperationalError:
+            logger.exception("Could not queue capture %s; processing synchronously", capture.pk)
+            messages.warning(request, "The task queue is unavailable. Processing the capture synchronously.")
+        else:
+            messages.warning(
+                request, "Capture is processing in the background. Please allow about 2 minutes and refresh to check its status."
+            )
+            return
+
+    try:
+        build_capture_details(capture.pk)
+    except (DatabaseError, ValueError, ArithmeticError):
+        messages.error(request, "Capture processing failed. Check the server logs before retrying.")
+        return
+    if not PICapture.objects.filter(pk=capture.pk, processing_status="COMPLETE").exists():
+        messages.error(request, "Capture processing did not complete. Check the server logs before retrying.")
+        return
+    messages.success(request, "Capture processing completed successfully.")
+
+
 @login_required
 @require_POST
 def capture_retry(request, capture_id):
@@ -231,25 +246,7 @@ def capture_retry(request, capture_id):
         messages.error(request, "Capture not found or already complete.")
         return redirect("variance:capture_view")
     PICapture.objects.filter(pk=capture.pk, processing_status="FAILED").update(processing_status="PENDING")
-    if SysSet().get_val("USE_CELERY"):
-        try:
-            build_capture_details.delay(capture.pk)
-        except OperationalError:
-            PICapture.objects.filter(pk=capture.pk, processing_status="PENDING").update(processing_status="FAILED")
-            logger.exception("Could not queue capture retry %s", capture.pk)
-            messages.error(request, "Capture could not be queued. Check the broker and retry.")
-            return redirect("variance:capture_view")
-        messages.error(request, "Capture processing was queued. Please allow about 2 minutes and refresh to check its status.")
-    else:
-        try:
-            build_capture_details(capture.pk)
-        except (DatabaseError, ValueError, ArithmeticError):
-            messages.error(request, "Capture processing failed. Check the server logs before retrying.")
-            return redirect("variance:capture_view")
-        if not PICapture.objects.filter(pk=capture.pk, processing_status="COMPLETE").exists():
-            messages.error(request, "Capture processing did not complete. Check the server logs before retrying.")
-            return redirect("variance:capture_view")
-        messages.success(request, "Capture processing completed successfully.")
+    _process_capture(request, capture, SysSet().get_val("USE_CELERY"))
     return redirect("variance:capture_view")
 
 

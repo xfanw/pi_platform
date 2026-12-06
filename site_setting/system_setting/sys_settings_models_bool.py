@@ -13,7 +13,7 @@ class IsLocal(SystemSettingBase):
 
 class UseCelery(SystemSettingBase):
     name = "USE_CELERY"
-    desc = "Use Celery for task queue"
+    desc = "Use Celery for task queue (disable if workers are unavailable; broker errors fall back to synchronous execution)"
     var_type = "bool"
     value = False
 

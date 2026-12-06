@@ -21,8 +21,10 @@ def register_user(request):
             TestCeleryEnable.objects.create(my_str=f"Celery Enabled Before Task", created_by=curr_user)
             return_str = send_welcome_email.delay(42, celery_enabled, curr_user.username)
         except OperationalError:
-            logger.exception("Could not queue Celery test task")
-            return json_error("Could not queue the Celery test task. Check the broker and server logs.")
+            logger.exception("Could not queue Celery test task; running synchronously")
+            return_str = send_welcome_email(42, celery_enabled, curr_user.username)
+            TestCeleryEnable.objects.create(my_str="Celery fallback after task", created_by=curr_user)
+            return json_success(f"Task queue unavailable; ran the Celery test task synchronously: {return_str}.")
         TestCeleryEnable.objects.create(my_str=f"Celery Enabled After Tasks", created_by=curr_user)
         return json_success(f"Celery test task queued: {return_str}. Check the worker logs for completion.")
     else:
