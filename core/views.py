@@ -1,8 +1,9 @@
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
-from django.db.models import Sum
+from django.db.models import Case, IntegerField, Sum, When
 from django.shortcuts import redirect, render
 
+from access_control.app_functions import check_permission
 from core.context_processors import get_basic_info
 from core.init_functions.db_init import *
 from cycles.app_models.cycle_models import PICycle
@@ -11,6 +12,7 @@ from django.contrib.auth import logout
 
 from variance.app_functions.report import get_live_var_context
 from variance.app_functions.variance import exclude_excluded_parts
+from variance.app_models.capture_models import PICapture
 from variance.models import CycleVariance
 
 
@@ -94,33 +96,33 @@ def home(request):
         context["portal_book_qty_count"] = 0
         context["portal_count_record_count"] = 0
         context["portal_count_rec_count"] = 0
-    return render(request, "core/home.html", context)
 
     variance_metrics = None
     variance_group_rows = {}
-    if cycle and user_has_action(request.user, "variance.view"):
-        variance_locations, variance_allowed_ids = _variance_scope(request, plant, cycle)
-        variance_lines = build_live_variance(cycle.pk, variance_allowed_ids)
-        variance_metrics = variance_summary(variance_lines)
-        variance_group_rows = {
-            value: _variance_summary_group_rows(variance_lines, variance_locations, value) for value in VarianceSummaryGrouping.values
-        }
-    recent_captures = PICapture.objects.filter(cycle__plant=plant).select_related("cycle", "captured_by")[:5]
-    return render(
-        request,
-        "portal/home.html",
-        {
-            "plant": plant,
-            "cycle": cycle,
-            "metrics": metrics,
-            "variance_summary": variance_metrics,
-            "variance_group_rows": variance_group_rows,
-            "variance_group_choices": VarianceSummaryGrouping.choices,
-            "variance_group_default": plant.variance_summary_default,
-            "can_set_variance_default": can_set_variance_default,
-            "recent_captures": recent_captures,
-        },
-    )
+    # if cycle and user_has_action(request.user, "variance.view"):
+    #     variance_locations, variance_allowed_ids = _variance_scope(request, plant, cycle)
+    #     variance_lines = build_live_variance(cycle.pk, variance_allowed_ids)
+    #     variance_metrics = variance_summary(variance_lines)
+    #     variance_group_rows = {
+    #         value: _variance_summary_group_rows(variance_lines, variance_locations, value) for value in VarianceSummaryGrouping.values
+    #     }
+    can_view_captures, _ = check_permission(curr_user, plant, "5-Day Update.Capture History")
+    context["home_can_view_captures"] = can_view_captures
+    if can_view_captures:
+        context["recent_captures"] = (
+            PICapture.objects.filter(cycle=cycle)
+            .select_related("cycle")
+            .order_by(
+                Case(
+                    When(capture_type__in=("BASELINE", "FIVE_DAY_FINAL"), then=0),
+                    default=1,
+                    output_field=IntegerField(),
+                ),
+                "-captured_at",
+                "-pk",
+            )
+        )
+    return render(request, "core/home.html", context)
 
 
 @login_required

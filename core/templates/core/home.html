@@ -12,7 +12,7 @@
 {% else %}
   <div class="page-heading">
     <div><h1>{{ plant_ref.code }} — PI Overview</h1><a class="page-sub btn" href="{% url 'site_setting:plant_setup' %}">{{ plant_ref.name }}</a></div>
-    {% if cycle_ref %}<span class="cyclechip open">{{ cycle_ref.name }} · Open</span>{% else %}<a class="btn" href="{% url 'cycles:cycles' %}">Create PI Cycle</a>{% endif %}
+    {% if cycle_ref %}<span class="cyclechip {% if cycle_ref.status == 'OPEN' %}open{% else %}closed{% endif %}">{{ cycle_ref.name }} · {{ cycle_ref.status|title }}</span>{% else %}<a class="btn" href="{% url 'cycles:cycles' %}">Create PI Cycle</a>{% endif %}
   </div>
 
   <div class="cards">
@@ -28,7 +28,7 @@
     <div class="scope-grid">
       <div><span>Plant</span><b>{{ plant_ref.code }}</b></div>
       <div><span>PI Cycle</span><b>{% if cycle_ref %}{{ cycle_ref.name }}{% else %}Not created{% endif %}</b></div>
-      <div><span>Status</span><b>{% if cycle_ref %}Open{% else %}Setup{% endif %}</b></div>
+      <div><span>Status</span><b>{% if cycle_ref %}{{ cycle_ref.status|title }}{% else %}Setup{% endif %}</b></div>
       <div><span>Database</span><b>PostgreSQL</b></div>
     </div>
   {% comment %} </section> {% endcomment %}
@@ -69,14 +69,20 @@
   </section>
   {% endif %}
 
-  {% if can_view_captures %}
+  {% if home_can_view_captures %}
   <section class="card home-captures">
-    <div class="workspace-title"><div><h2>Capture History</h2><p class="mut">Frozen Count Results, Variance Detail and KPI evidence</p></div><a href="{% url 'captures:history' %}">{% if can_create_captures %}Capture or compare{% else %}View history{% endif %}</a></div>
+    <div class="workspace-title"><div><h2>Capture History</h2><p class="mut">Frozen Count Results, Variance Detail and KPI evidence</p></div><a href="{% url 'variance:capture_view' %}">{% if can_create_captures %}Capture or compare{% else %}View history{% endif %}</a></div>
     {% if recent_captures %}
-    <div class="home-capture-list">
-      {% for item in recent_captures %}<a href="{% url 'captures:detail' item.capture_id %}"><span><b>{{ item.name }}</b><small>{{ item.cycle.name }} · {{ item.get_capture_type_display }}</small></span><em>{{ item.captured_at|date:"Y-m-d H:i" }}</em></a>{% endfor %}
+    <div class="row g-2 home-capture-list">
+      {% for item in recent_captures %}
+      <div class="col-12 col-md-2 d-flex flex-column">
+        <a class="h-auto flex-grow-1" href="{% url 'variance:capture_detail' item.pk %}"><span><b>{{ item.name }}</b><small>{{ item.cycle.name }} · <span{% if item.capture_type == 'BASELINE' or item.capture_type == 'FIVE_DAY_FINAL' %} class="text-dark"{% endif %}>{{ item.capture_type }}</span></small></span><em>{{ item.captured_at|date:"Y-m-d H:i" }}</em></a>
+        <button class="btn btn-sm btn-outline-success mt-1" type="button" aria-label="Download {{ item.name }} Excel" onclick="downloadFromBackend('{% url 'variance:capture_download' item.pk %}');">Download Excel</button>
+      </div>
+      {% if item.capture_type == 'BASELINE' or item.capture_type == 'FIVE_DAY_FINAL' %}<div class="w-100 d-none d-md-block"></div>{% endif %}
+      {% endfor %}
     </div>
-    {% else %}<p class="mut">No frozen Capture yet. Create a Checkpoint at any time, then create the required Baseline on PI day.</p>{% endif %}
+    {% else %}<p class="mut">No frozen Captures for this PI Cycle. Create a Checkpoint at any time, then create the required Baseline on PI day.</p>{% endif %}
   </section>
   {% endif %}
 
