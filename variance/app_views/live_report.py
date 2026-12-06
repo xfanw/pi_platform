@@ -1,9 +1,12 @@
+from urllib.parse import urlencode
+
 from access_control.app_functions import is_global_manager, is_plant_manager, my_sap_loc
 from core._imports_for_views import *
 from core.app_functions import http_excel, get_paginated_obj
 from core.context_processors import get_basic_info
 from django.db import transaction
 from django.db.models import Exists, F, OuterRef, Subquery
+from django.urls import reverse
 from cycles.app_models.cycle_models import CycleSAPLocation
 from cycles.models import PICycle
 from variance.app_functions.report import get_live_var_context, get_part_sap_matrix
@@ -12,6 +15,52 @@ from variance.app_functions.variance import exclude_excluded_parts
 from variance.models import CycleVariance, PostBatch, PostBatchLine, VarianceResolution
 
 PERMISSION = "Variance.Live Variance Report"
+
+
+def _report_filters(data):
+    return {
+        "department": data.get("department", "").strip(),
+        "sap_location": data.get("sap_location", "").strip().upper(),
+        "business_unit": data.get("business_unit", "").strip(),
+        "inventory_type": data.get("inventory_type", "").strip().upper(),
+        "search": data.get("search", "").strip(),
+        "show": data.get("show", ""),
+    }
+
+
+def _apply_report_filters(variances, filters):
+    search = filters["search"]
+    if search:
+        variances = variances.filter(Q(part__part_number__icontains=search) | Q(part__description__icontains=search))
+    for key, lookup in (
+        ("department", "sap_department__icontains"),
+        ("sap_location", "sap_code__icontains"),
+        ("business_unit", "part__business_unit__icontains"),
+        ("inventory_type", "sap_inventory_type__icontains"),
+    ):
+        if filters[key]:
+            variances = variances.filter(**{lookup: filters[key]})
+    if filters["show"] != "all":
+        variances = variances.exclude(variance_quantity=0)
+    return variances
+
+
+def _report_redirect(filters):
+    return redirect(f"{reverse('variance:variance_live_report')}?{urlencode(filters)}")
+
+
+def _allowed_sap_codes(user, plant):
+    if is_global_manager(user) or is_plant_manager(user, plant):
+        return None
+    return my_sap_loc(user, plant)
+
+
+def _apply_location_filters(locations, filters):
+    if filters["department"]:
+        locations = locations.filter(sap_location__department__icontains=filters["department"])
+    if filters["sap_location"]:
+        locations = locations.filter(sap_location__code__icontains=filters["sap_location"])
+    return locations
 
 
 @login_required
@@ -38,60 +87,51 @@ def variance_live_report(request):
     can_manage, msg = check_permission(curr_user, plant, PERMISSION, True)
     context["can_decide"] = can_manage
 
+    allowed_sap_codes = _allowed_sap_codes(curr_user, plant)
+    cycle_locations = CycleSAPLocation.objects.filter(cycle=active_cycle, is_active=True)
+    curr_var_set = exclude_excluded_parts(CycleVariance.objects.filter(cycle=active_cycle, plant=plant))
+    context.update(get_live_var_context(curr_var_set))
+    if allowed_sap_codes is not None:
+        cycle_locations = cycle_locations.filter(sap_location__code__in=allowed_sap_codes)
+        curr_var_set = curr_var_set.filter(sap_location__code__in=allowed_sap_codes)
+
     cycle_sap_locations = list(
-        CycleSAPLocation.objects.filter(cycle=active_cycle, is_active=True)
-        .values(code=F("sap_location__code"), department=F("sap_location__department"))
+        cycle_locations.values(code=F("sap_location__code"), department=F("sap_location__department"))
         .order_by("sap_location__department", "sap_location__code")
     )
     context["department_list"] = sorted(set({dept["department"] for dept in cycle_sap_locations}))
     context["sap_list"] = cycle_sap_locations
     context["bu_list"] = sorted(
-        exclude_excluded_parts(CycleVariance.objects.filter(cycle=active_cycle, plant=plant))
-        .values_list("part__business_unit", flat=True).distinct()
+        curr_var_set.values_list("part__business_unit", flat=True).distinct()
     )
 
-    post_data = request.GET
-    selected_department = post_data.get("department", "").strip()
-    selected_sap = post_data.get("sap_location", "").strip().upper()
-    selected_bu = post_data.get("business_unit", "").strip()
-    selected_type = post_data.get("inventory_type", "").strip().upper()
-    search = post_data.get("search", "").strip()
-    show_var_only = post_data.get("show", "")
-    has_search = False
+    filters = _report_filters(request.GET)
+    selected_department = filters["department"]
+    selected_sap = filters["sap_location"]
+    selected_bu = filters["business_unit"]
+    selected_type = filters["inventory_type"]
+    search = filters["search"]
+    show_var_only = filters["show"]
+    has_search = bool(
+        allowed_sap_codes is not None or search or selected_department or selected_sap or selected_bu or selected_type
+        or show_var_only != "all"
+    )
 
-    curr_var_set = exclude_excluded_parts(CycleVariance.objects.filter(cycle=active_cycle, plant=plant))
-
-    tk_set = CycleSAPLocation.objects.filter(cycle=active_cycle, is_active=True, sap_location__inventory_type="FII_OWNED")
-
-    cs_set = CycleSAPLocation.objects.filter(cycle=active_cycle, is_active=True, sap_location__inventory_type="CONSIGNED")
-    context.update(get_live_var_context(curr_var_set))
+    filtered_locations = _apply_location_filters(cycle_locations, filters)
+    tk_set = filtered_locations.filter(sap_location__inventory_type="FII_OWNED")
+    cs_set = filtered_locations.filter(sap_location__inventory_type="CONSIGNED")
+    curr_var_set = _apply_report_filters(curr_var_set, filters)
     if search:
-        has_search = True
-        curr_var_set = curr_var_set.filter(Q(part__part_number__icontains=search) | Q(part__description__icontains=search))
         context["search"] = search
     if selected_department:
-        has_search = True
-        curr_var_set = curr_var_set.filter(sap_department__icontains=selected_department)
-        tk_set = tk_set.filter(sap_location__department__icontains=selected_department)
-        cs_set = cs_set.filter(sap_location__department__icontains=selected_department)
         context["selected_department"] = selected_department
     if selected_sap:
-        has_search = True
-        curr_var_set = curr_var_set.filter(sap_code__icontains=selected_sap)
-        tk_set = tk_set.filter(sap_location__code__icontains=selected_sap)
-        cs_set = cs_set.filter(sap_location__code__icontains=selected_sap)
         context["selected_sap"] = selected_sap
     if selected_bu:
-        has_search = True
-        curr_var_set = curr_var_set.filter(part__business_unit__icontains=selected_bu)
         context["selected_bu"] = selected_bu
     if selected_type:
-        has_search = True
-        curr_var_set = curr_var_set.filter(sap_inventory_type__icontains=selected_type)
         context["selected_type"] = selected_type
     if show_var_only != "all":
-        has_search = True
-        curr_var_set = curr_var_set.exclude(variance_quantity=0)
         context["show_all"] = False
     else:
         context["show_all"] = True
@@ -166,9 +206,7 @@ def get_comment(request):
     if not part_number:
         return json_error("Part number is required.")
 
-    var_set = exclude_excluded_parts(
-        CycleVariance.objects.filter(cycle=active_cycle, plant=plant, part__part_number=part_number)
-    )
+    var_set = exclude_excluded_parts(CycleVariance.objects.filter(cycle=active_cycle, plant=plant, part__part_number=part_number))
     if not is_global_manager(curr_user) and not is_plant_manager(curr_user, plant):
         my_sap_list = my_sap_loc(curr_user, plant)
         var_set = var_set.filter(sap_location__code__in=my_sap_list)
@@ -233,22 +271,23 @@ def post_batch_create(request):
     if not active_cycle:
         return json_error("No active cycle found for the plant.")
     post_data = request.POST
+    filters = _report_filters(post_data)
     batch_name = post_data.get("batch_name", "").strip()
     batch_note = post_data.get("batch_note", "").strip()
     reason = post_data.get("reason", "").strip()
     part_numbers = post_data.getlist("part_number", [])
     if not batch_name:
         messages.error(request, "Batch name is required.")
-        return redirect("variance:variance_live_report")
+        return _report_redirect(filters)
 
     if not part_numbers:
         messages.error(request, "No part numbers selected.")
-        return redirect("variance:variance_live_report")
+        return _report_redirect(filters)
 
     post_batch_ref = PostBatch.objects.filter(cycle=active_cycle, name=batch_name).first()
     if post_batch_ref:
         messages.error(request, f"A post batch with name '{batch_name}' already exists.")
-        return redirect("variance:variance_live_report")
+        return _report_redirect(filters)
 
     with transaction.atomic():
         var_set = exclude_excluded_parts(
@@ -260,6 +299,10 @@ def post_batch_create(request):
             .exclude(variance_quantity=0)
             .exclude(Q(status="Posted") | Q(status="Not Post"))
         )
+        allowed_sap_codes = _allowed_sap_codes(curr_user, plant)
+        if allowed_sap_codes is not None:
+            var_set = var_set.filter(sap_location__code__in=allowed_sap_codes)
+        var_set = _apply_report_filters(var_set, filters)
         variances = list(
             var_set.select_related("part").annotate(
                 has_included_batch=Exists(
@@ -273,7 +316,7 @@ def post_batch_create(request):
 
         if not variances:
             messages.error(request, "No eligible variance lines were found for the selected parts.")
-            return redirect("variance:variance_live_report")
+            return _report_redirect(filters)
 
         for var in variances:
             if var.has_included_batch:
@@ -281,7 +324,9 @@ def post_batch_create(request):
                     request,
                     f"Variance for part '{var.part.part_number}' in SAP {var.sap_code} already exists in a post batch.",
                 )
-                return redirect("variance:variance_live_report")
+                return _report_redirect(filters)
+
+        var_set = var_set.filter(pk__in=[var.pk for var in variances])
 
         post_batch_ref = PostBatch.objects.create(
             cycle=active_cycle,
@@ -334,7 +379,7 @@ def post_batch_create(request):
         VarianceResolution.objects.filter(variance__in=var_set).update(status="To Post")
         var_set.update(status="To Post")
     messages.success(request, f"Post batch {batch_name} created successfully.")
-    return redirect("variance:variance_live_report")
+    return _report_redirect(filters)
 
 
 @login_required
@@ -353,39 +398,27 @@ def variance_export(request):
     if not active_cycle:
         return json_error("No active cycle found for the plant.")
 
-    post_data = request.GET
-    selected_department = post_data.get("department", "").strip()
-    selected_sap = post_data.get("sap_location", "").strip().upper()
-    selected_bu = post_data.get("business_unit", "").strip()
-    selected_type = post_data.get("inventory_type", "").strip().upper()
-    search = post_data.get("search", "").strip()
-    show_var_only = post_data.get("show", "")
-
+    filters = _report_filters(request.GET)
     curr_var_set = exclude_excluded_parts(CycleVariance.objects.filter(cycle=active_cycle, plant=plant))
-    if search:
-        curr_var_set = curr_var_set.filter(Q(part__part_number__icontains=search) | Q(part__description__icontains=search))
-    if selected_department:
-        curr_var_set = curr_var_set.filter(sap_department__icontains=selected_department)
-    if selected_sap:
-        curr_var_set = curr_var_set.filter(sap_code__icontains=selected_sap)
-    if selected_bu:
-        curr_var_set = curr_var_set.filter(part__business_unit__icontains=selected_bu)
-    if selected_type:
-        curr_var_set = curr_var_set.filter(sap_inventory_type__icontains=selected_type)
-    if show_var_only != "all":
-        curr_var_set = curr_var_set.exclude(variance_quantity=0)
+    cycle_locations = CycleSAPLocation.objects.filter(cycle=active_cycle, is_active=True)
+    allowed_sap_codes = _allowed_sap_codes(curr_user, plant)
+    if allowed_sap_codes is not None:
+        curr_var_set = curr_var_set.filter(sap_location__code__in=allowed_sap_codes)
+        cycle_locations = cycle_locations.filter(sap_location__code__in=allowed_sap_codes)
+    curr_var_set = _apply_report_filters(curr_var_set, filters)
 
     excel_context = get_live_var_context(curr_var_set)
     excel_context["curr_var_set"] = curr_var_set
 
     # Get locations for matrix
+    filtered_locations = _apply_location_filters(cycle_locations, filters)
     tk_locations = list(
-        CycleSAPLocation.objects.filter(cycle=active_cycle, is_active=True, sap_location__inventory_type="FII_OWNED")
+        filtered_locations.filter(sap_location__inventory_type="FII_OWNED")
         .values(code=F("sap_location__code"), department=F("sap_location__department"))
         .order_by("sap_location__department", "sap_location__code")
     )
     cs_locations = list(
-        CycleSAPLocation.objects.filter(cycle=active_cycle, is_active=True, sap_location__inventory_type="CONSIGNED")
+        filtered_locations.filter(sap_location__inventory_type="CONSIGNED")
         .values(code=F("sap_location__code"), department=F("sap_location__department"))
         .order_by("sap_location__department", "sap_location__code")
     )
