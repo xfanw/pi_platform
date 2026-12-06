@@ -71,18 +71,50 @@
 
   {% if home_can_view_captures %}
   <section class="card home-captures">
-    <div class="workspace-title"><div><h2>Capture History</h2><p class="mut">Frozen Count Results, Variance Detail and KPI evidence</p></div><a href="{% url 'variance:capture_view' %}">{% if can_create_captures %}Capture or compare{% else %}View history{% endif %}</a></div>
-    {% if recent_captures %}
-    <div class="row g-2 home-capture-list">
-      {% for item in recent_captures %}
-      <div class="col-12 col-md-2 d-flex flex-column">
-        <a class="h-auto flex-grow-1" href="{% url 'variance:capture_detail' item.pk %}"><span><b>{{ item.name }}</b><small>{{ item.cycle.name }} · <span{% if item.capture_type == 'BASELINE' or item.capture_type == 'FIVE_DAY_FINAL' %} class="text-dark"{% endif %}>{{ item.capture_type }}</span></small></span><em>{{ item.captured_at|date:"Y-m-d H:i" }}</em></a>
-        <button class="btn btn-sm btn-outline-success mt-1" type="button" aria-label="Download {{ item.name }} Excel" onclick="downloadFromBackend('{% url 'variance:capture_download' item.pk %}');">Download Excel</button>
+    <div class="workspace-title"><div><h2>Capture History</h2><p class="mut">Frozen Count Results, Variance Detail and KPI evidence</p></div><a href="{% url 'variance:capture_view' %}">View Capture history</a></div>
+    {% if not recent_inportant_captures or not recent_checkpoints %}
+    <p class="mut">No frozen Captures for this PI Cycle. Create a Checkpoint at any time, then create the required Baseline on PI day.</p>
+    {% endif %}
+    <div class="row g-2">
+      {% for item in recent_inportant_captures %}
+      <div class="col-md-3">
+        <div class="border rounded bg-light p-2 h-100">
+          <div class="row">
+            <div class="col-md-6">
+            <a class='btn btn-link' href="{% url 'variance:capture_detail' item.pk %}"><b>{{ item.name }}</b></a>
+            </div>
+            <div class="col-md-6">
+            <button class="btn btn-link text-success" type="button" aria-label="Download {{ item.name }} Excel" onclick="downloadFromBackend('{% url 'variance:capture_download' item.pk %}');">Download</button>
+            </div>
+            <div class="col-md-12">
+            {{ item.cycle.name }} · <span class='fw-bold'>{{ item.capture_type }}</span>
+            <em>{{ item.captured_at|date:"Y-m-d H:i" }}</em>
+            </div>
+          </div>
+        </div>
       </div>
-      {% if item.capture_type == 'BASELINE' or item.capture_type == 'FIVE_DAY_FINAL' %}<div class="w-100 d-none d-md-block"></div>{% endif %}
       {% endfor %}
     </div>
-    {% else %}<p class="mut">No frozen Captures for this PI Cycle. Create a Checkpoint at any time, then create the required Baseline on PI day.</p>{% endif %}
+    <div class="row g-2 mt-1">
+      {% for item in recent_checkpoints %}
+      <div class="col-md-3">
+        <div class="border rounded bg-light p-2 h-100">
+          <div class="row">
+            <div class="col-md-6">
+            <a class='btn btn-link' href="{% url 'variance:capture_detail' item.pk %}"><b>{{ item.name }}</b></a>
+            </div>
+            <div class="col-md-6">
+            <button class="btn btn-link text-success" type="button" aria-label="Download {{ item.name }} Excel" onclick="downloadFromBackend('{% url 'variance:capture_download' item.pk %}');">Download</button>
+            </div>
+            <div class="col-md-12">
+            {{ item.cycle.name }} · <span{% if item.capture_type == 'BASELINE' or item.capture_type == 'FIVE_DAY_FINAL' %} class="text-dark"{% endif %}>{{ item.capture_type }}</span>
+            <em>{{ item.captured_at|date:"Y-m-d H:i" }}</em>
+            </div>
+          </div>
+        </div>
+      </div>
+      {% endfor %}
+    </div>
   </section>
   {% endif %}
 

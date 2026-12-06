@@ -1,6 +1,6 @@
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
-from django.db.models import Case, IntegerField, Sum, When
+from django.db.models import Sum
 from django.shortcuts import redirect, render
 
 from access_control.app_functions import check_permission
@@ -97,30 +97,16 @@ def home(request):
         context["portal_count_record_count"] = 0
         context["portal_count_rec_count"] = 0
 
-    variance_metrics = None
-    variance_group_rows = {}
-    # if cycle and user_has_action(request.user, "variance.view"):
-    #     variance_locations, variance_allowed_ids = _variance_scope(request, plant, cycle)
-    #     variance_lines = build_live_variance(cycle.pk, variance_allowed_ids)
-    #     variance_metrics = variance_summary(variance_lines)
-    #     variance_group_rows = {
-    #         value: _variance_summary_group_rows(variance_lines, variance_locations, value) for value in VarianceSummaryGrouping.values
-    #     }
     can_view_captures, _ = check_permission(curr_user, plant, "5-Day Update.Capture History")
     context["home_can_view_captures"] = can_view_captures
     if can_view_captures:
-        context["recent_captures"] = (
-            PICapture.objects.filter(cycle=cycle)
+        context["recent_inportant_captures"] = (
+            PICapture.objects.filter(cycle=cycle, capture_type__in=("BASELINE", "FIVE_DAY_FINAL"))
             .select_related("cycle")
-            .order_by(
-                Case(
-                    When(capture_type__in=("BASELINE", "FIVE_DAY_FINAL"), then=0),
-                    default=1,
-                    output_field=IntegerField(),
-                ),
-                "-captured_at",
-                "-pk",
-            )
+            .order_by("captured_at", "pk")
+        )
+        context["recent_checkpoints"] = (
+            PICapture.objects.filter(cycle=cycle, capture_type="CHECKPOINT").select_related("cycle").order_by("captured_at", "pk")
         )
     return render(request, "core/home.html", context)
 
