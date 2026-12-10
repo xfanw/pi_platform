@@ -151,6 +151,17 @@ def get_part_sap_matrix(curr_var_set, tk_locations, cs_locations):
                 else:
                     resolution_status = "Review Needed"
 
+        cs_accuracy = 0
+        if "CS" in inventory_type:
+            if cs_var_qty >= cs_book_qty:
+                cs_accuracy = 0
+            else:
+                if cs_var_qty == 0:
+                    cs_accuracy = 100
+                else:
+                    cs_accuracy = round(
+                        min(cs_book_qty, cs_book_qty + cs_var_qty) / max(cs_book_qty, cs_book_qty + cs_var_qty) * 100, 2
+                    )
         lines.append(
             {
                 "part": part_refs.get(part),
@@ -164,7 +175,7 @@ def get_part_sap_matrix(curr_var_set, tk_locations, cs_locations):
                 "cs_cells": [part_sap_matrix.get((part, cs_loc["code"]), "-- --") for cs_loc in cs_locations],
                 "cs_var_qty": cs_var_qty,
                 "cs_abs_qty": cs_abs_qty,
-                "cs_accuracy": cs_var_qty / cs_book_qty * 100 if cs_book_qty else 0 if cs_var_qty else 100,
+                "cs_accuracy": cs_accuracy,
             }
         )
     return {"rows": lines}

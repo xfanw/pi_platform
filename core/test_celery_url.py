@@ -12,7 +12,7 @@ logger = logging.getLogger(__name__)
 
 
 @login_required
-def register_user(request):
+def test_celery(request):
     curr_user = request.user
 
     celery_enabled = SysSet().get_val("USE_CELERY")

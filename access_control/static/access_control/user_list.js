@@ -19,6 +19,15 @@ function create_user() {
             const department = form.elements.department;
             const sap = form.elements.sap_location;
 
+            form.querySelectorAll(".toggle-password").forEach(function (button) {
+                button.addEventListener("click", function () {
+                    const input = document.getElementById(button.dataset.target);
+                    input.type = input.type === "password" ? "text" : "password";
+                    button.querySelector("i").classList.toggle("fa-eye");
+                    button.querySelector("i").classList.toggle("fa-eye-slash");
+                });
+            });
+
             form.addEventListener("submit", function (event) {
                 event.preventDefault();
                 if (!Swal.isLoading()) Swal.clickConfirm();

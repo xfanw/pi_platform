@@ -2,7 +2,7 @@ from django.contrib.auth import views as auth_views
 from django.urls import path
 
 from .views import *
-from .test_celery_url import register_user
+from .test_celery_url import test_celery
 
 app_name = "core"
 
@@ -21,5 +21,5 @@ urlpatterns = [
     path("signup", signup, name="signup"),
     path("select_plant", select_plant, name="select_plant"),
     path("select_role", select_role, name="select_role"),
-    path("test_celery", register_user, name="test_celery"),
+    path("test_celery", test_celery, name="test_celery"),
 ]

@@ -77,9 +77,35 @@
     </div>
 </div>
 
-  <a id="test-celery-button" class="btn btn-outline-primary" href="{% url 'core:test_celery' %}" onclick="show_loader()">Test Celery</a>
+  <button id="test-celery-button" class="btn btn-outline-primary" onclick="test_celery()">Test Celery</button>
 {% endblock %}
 
 {% block scripts %}
 <script src="{% static 'site_setting/sys_set_var.js'%}?v=1.1"></script>
+
+<script>
+function test_celery() {
+    show_loader();
+    $.ajax({
+        url: "/test_celery",
+        method: 'GET',
+        }).then(
+          function (response) {
+              hide_loader()
+              Swal.fire({
+                  icon: response.status === "success" ? "success" : "error",
+                  text: response.msg || (response.status === "success" ? "Celery test completed." : "Celery test failed.")
+              });
+          },
+          function () {
+              hide_loader();
+              Swal.fire({
+                  icon: "error",
+                  text: "Connection error. Please try again."
+              });
+          },
+      );
+
+}
+</script>
 {% endblock %}
