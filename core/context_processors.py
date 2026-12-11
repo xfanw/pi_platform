@@ -1,5 +1,6 @@
 from access_control.app_functions import active_plant_roles, available_plants, is_global_manager, is_plant_manager, my_sap_loc
 from access_control.models import RoleAction
+from core.models import Profile
 from count.models import CountIntakeException
 from cycles.models import PICycle
 from variance.app_models.capture_models import PICapture
@@ -13,13 +14,14 @@ def get_basic_info(request):
 
     # 1. Get Plant Info
     plants = available_plants(curr_user)
-    selected_id = request.session.get("selected_plant_id")
+    profile = Profile.objects.filter(user=curr_user).first()
+    last_plant_code = profile.last_plant if profile else None
 
-    plant = plants.filter(pk=selected_id).first()
+    plant = plants.filter(code=last_plant_code).first() if last_plant_code else None
     if plant is None:
         plant = plants.first()
         if plant:
-            request.session["selected_plant_id"] = plant.pk
+            Profile.objects.update_or_create(user=curr_user, defaults={"last_plant": plant.code})
 
     context["portal_plants"] = plants
     context["plant_ref"] = plant

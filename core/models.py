@@ -100,3 +100,8 @@ class PIFileSystem(models.Model):
 
 class TestCeleryEnable(TimeStampedModel):
     my_str = models.CharField(max_length=255)
+
+
+class Profile(models.Model):
+    user = models.OneToOneField(User, on_delete=models.CASCADE, related_name="profile")
+    last_plant = models.CharField(max_length=80, null=True, blank=True)

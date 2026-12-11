@@ -114,13 +114,14 @@ def home(request):
 @login_required
 def select_plant(request):
     from django.utils.http import url_has_allowed_host_and_scheme
+    from core.models import Profile
 
     plant = Plant.objects.filter(pk=request.POST.get("plant_id")).first()
     if not plant:
         messages.error(request, "Selected plant does not exist.")
         return redirect("core:home")
 
-    request.session["selected_plant_id"] = plant.pk
+    Profile.objects.update_or_create(user=request.user, defaults={"last_plant": plant.code})
     next_url = request.POST.get("next")
     if next_url and url_has_allowed_host_and_scheme(
         next_url,
