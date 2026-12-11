@@ -51,7 +51,7 @@ def count_upload(request):
     sap_scope = _count_sap_scope(curr_user, plant)
     context["my_sap_loc"] = sorted(sap_scope) if sap_scope is not None else None
 
-    context["batches"] = CountLoadBatch.objects.filter(cycle=active_cycle, upload_with_tag=False).order_by("-created_at")[:50]
+    context["batches"] = CountLoadBatch.objects.filter(cycle=active_cycle, upload_with_tag=False).order_by("-created_at")
     return render(request, "count/batches.html", context)
 
 
@@ -501,12 +501,7 @@ def count_batch_edit_imported(request, item_id):
             if not count_record or not upload_record.part_id or count_record.part_id != upload_record.part_id:
                 messages.error(request, "The corresponding count record was not found.")
                 return redirect("count:count_batch", batch_id=batch_ref.id)
-            if (
-                AuditRecord.objects.filter(source_count_record=count_record).exists()
-                or AuditCorrection.objects.filter(count_record=count_record).exists()
-            ):
-                messages.error(request, "This count record is locked for auditing.")
-                return redirect("count:count_batch", batch_id=batch_ref.id)
+
             if sap_scope is not None and count_record.sap_location.code not in sap_scope:
                 messages.error(request, "This count record is outside your approved scope.")
                 return redirect("count:count_batch", batch_id=batch_ref.id)

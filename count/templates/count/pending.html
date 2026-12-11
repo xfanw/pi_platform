@@ -41,7 +41,7 @@
 
 <section class="card pending-card">
   <div class="table-section-head"><div><h2>Count intake exceptions</h2><span class="mut">{{ total }} record(s){% if total > 300 %} · showing first 300{% endif %}</span></div></div>
-  <div class="scroll"><table class="pending-table"><thead><tr><th>Raw P/N</th><th>Source</th><th>SAP / Ownership</th><th>Location</th><th>Sub Location</th><th>Tag</th><th class="num">Qty</th><th>Counter</th><th>Entered</th><th>Status / disposition</th>{% if may_review %}<th>Review</th>{% endif %}</tr></thead>
+  <div class="scroll" style="max-height: 72vh;"><table class="pending-table"><thead class="thead-sticky"><tr><th>Raw P/N</th><th>Source</th><th>SAP / Ownership</th><th>Location</th><th>Sub Location</th><th>Tag</th><th class="num">Qty</th><th>Counter</th><th>Entered</th><th>Status / disposition</th>{% if may_review %}<th>Review</th>{% endif %}</tr></thead>
     <tbody>{% for item in count_ex_pending_set %}<tr>
       <td><b>{{ item.raw_part_number }}</b></td>
       <td>{{ item.source }}</td>

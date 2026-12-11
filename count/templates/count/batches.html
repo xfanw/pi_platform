@@ -44,7 +44,7 @@
 {% endif %}
 <section class="card">
   <div class="table-section-head"><div><h2>Batch History</h2><span class="mut">Latest 50 {{ page_title }} batches. Open a batch to inspect rows and edit results, or reverse it here.</span></div></div>
-  <div class="scroll"><table class="count-batch-history"><thead><tr><th>File / Note</th><th>Status</th><th class="num">Rows</th><th class="num">Ready</th><th class="num">Errors</th><th>Created</th><th>Actions</th></tr></thead><tbody>
+  <div class="scroll" style="max-height: 72vh"><table class="count-batch-history"><thead class='thead-sticky'><tr><th>File / Note</th><th>Status</th><th class="num">Rows</th><th class="num">Ready</th><th class="num">Errors</th><th>Created</th><th>Actions</th></tr></thead><tbody>
     {% for item in batches %}
     <tr class="{% if item.status == 'REVERSED' %}mut{% endif %}">
       <td>{{ item.source_filename|default:'—' }}{% if item.note %}<br><span class="mut">{{ item.note }}</span>{% endif %}</td>

@@ -63,8 +63,8 @@
   </form>
 </section>
 <section class="card bulk-preview-card">
-  <div class="scroll"><table class="bulk-preview-table">
-    <thead><tr><th>Row</th><th>PN</th><th>SAP Location</th><th>Location</th><th>Sub Location</th><th>Tag Number</th><th>Qty</th><th>Counter</th><th>Validation</th>
+  <div class="scroll" style="max-height: 72vh;"><table class="bulk-preview-table">
+    <thead class='thead-sticky'><tr><th>Row</th><th>PN</th><th>SAP Location</th><th>Location</th><th>Sub Location</th><th>Tag Number</th><th>Qty</th><th>Counter</th><th>Validation</th>
     {% if batch.status == 'Imported' %}<th>Edit</th>{% endif %}
     </tr></thead>
     <tbody>

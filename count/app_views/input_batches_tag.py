@@ -46,7 +46,7 @@ def count_upload_tag(request):
     sap_scope = _count_sap_scope(curr_user, plant)
     context["my_sap_loc"] = sorted(sap_scope) if sap_scope is not None else None
 
-    context["batches"] = CountLoadBatch.objects.filter(cycle=active_cycle).order_by("-created_at")[:50]
+    context["batches"] = CountLoadBatch.objects.filter(cycle=active_cycle, upload_with_tag=True).order_by("-created_at")
     return render(request, "count/batches_tag.html", context)
 
 

@@ -63,8 +63,8 @@
   </form>
 </section>
 <section class="card bulk-preview-card">
-  <div class="scroll"><table class="bulk-preview-table">
-    <thead><tr><th>Row</th><th>PN</th><th>SAP Location</th><th>Location</th><th>Sub Location</th><th>Receive Date</th><th>Serial Number</th><th>Qty</th><th>Counter</th><th>Validation</th>
+  <div class="scroll" style="max-height: 72vh;"><table class="bulk-preview-table">
+    <thead class='thead-sticky'><tr><th>Row</th><th>PN</th><th>SAP Location</th><th>Location</th><th>Sub Location</th><th>Receive Date</th><th>Serial Number</th><th>Qty</th><th>Counter</th><th>Validation</th>
     {% if batch.status == 'Imported' %}<th>Edit</th>{% endif %}
     </tr></thead>
     <tbody>
@@ -77,7 +77,7 @@
         <td>{{ row.sub_location.name|default:"--" }}</td>
         <td>{{ row.receive_date|default:"--" }}</td>
         <td>{{ row.serial_number|default:"--" }}</td>
-        <td>{{ row.quantity|default:"--" }}</td>
+        <td>{{ row.quantity|floatformat:-4|default:"--" }}</td>
         <td>{{ row.counter_name|default:"--" }}</td>
         <td>{% if row.is_valid %}<span class="positive"><b>Ready</b></span>{% else %}<span class="negative"><b>Fix required</b></span>{% for error in row.validation_errors %}<small>{{ error }}</small>{% endfor %}{% endif %}</td>
         {% if batch.status == 'Imported' %}
@@ -91,7 +91,7 @@
           data-sap-location="{{ row.imported_record.sap_location.code }}"
           data-location="{{ row.imported_record.physical_location.name|default:'' }}"
           data-sub-location="{{ row.imported_record.sub_location.name|default:'' }}"
-          data-quantity="{{ row.imported_record.quantity }}"
+          data-quantity="{{ row.imported_record.quantity|floatformat:-4 }}"
           data-counter-name="{{ row.imported_record.counter_name|default:'' }}"
           data-receive-date="{{ row.imported_record.receive_date|default:'' }}"
           data-serial-number="{{ row.imported_record.serial_number|default:'' }}"
