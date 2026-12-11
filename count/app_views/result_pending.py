@@ -1,6 +1,7 @@
 from access_control.app_functions import is_global_manager, is_plant_manager, my_sap_loc
 from core._imports_for_views import *
 from core.context_processors import get_basic_info
+from django.db import transaction
 from count.models import CountIntakeException, CountRecord, CycleTagDetail
 from cycles.app_models.inventory_models import PartMaster
 from site_setting.system_setting.sys_settings import SysSet
@@ -72,6 +73,49 @@ def pending_station(request):
     return render(request, "count/pending.html", context)
 
 
+def _resolve_pending_group(ex_item, part, status, reason, curr_user, curr_time, active_cycle):
+    """Resolve the clicked pending item and every other pending item with the same part number,
+    cycle and SAP location, creating a count record for each."""
+    group = CountIntakeException.objects.select_for_update().filter(
+        cycle=active_cycle,
+        raw_part_number=ex_item.raw_part_number,
+        status="Pending",
+    )
+    resolved = 0
+    for ex_part in group:
+        ex_part.status = status
+        ex_part.disposition_part = part
+        if reason is not None:
+            ex_part.disposition_reason = reason
+        ex_part.reviewed_by = curr_user
+        ex_part.reviewed_at = curr_time
+        ex_part.save(update_fields=["status", "disposition_part", "disposition_reason", "reviewed_by", "reviewed_at"])
+        count_ref = CountRecord.objects.create(
+            part=part,
+            cycle=active_cycle,
+            source=ex_part.source,
+            source_record_key=f"{ex_part.counter_name}_{ex_part.created_at.strftime('%Y%m%d_%H%M%S')}",
+            sap_location=ex_part.sap_location,
+            physical_location=ex_part.physical_location,
+            sub_location=ex_part.sub_location,
+            tag_number=ex_part.tag_number,
+            quantity=ex_part.quantity,
+            receive_date=ex_part.receive_date,
+            serial_number=ex_part.serial_number,
+            initial_quantity=ex_part.quantity,
+            counter_name=ex_part.counter_name,
+            entered_by=ex_part.created_by,
+            entered_at=ex_part.created_at,
+        )
+        if ex_part.tag_number:
+            CycleTagDetail.objects.filter(tag_number=ex_part.tag_number, tag_range__cycle=active_cycle).update(
+                count_record=count_ref, exception_record=None, is_counted=True, updated_by=curr_user
+            )
+        update_variance_count(count_ref)
+        resolved += 1
+    return resolved
+
+
 @login_required
 def pending_part_create(request):
     curr_user = request.user
@@ -112,53 +156,24 @@ def pending_part_create(request):
             ),
         )
         return redirect("count:pending_station")
-    # Create the new part here
     try:
-        new_pat_ref = PartMaster.objects.create(
-            cycle=active_cycle,
-            part_number=raw_part_no,
-            description=description,
-            business_unit=business_unit,
-            price=price,
-            created_at=curr_time,
-            created_by=curr_user,
-            updated_by=curr_user,
-        )
-        # CountIntakeException.objects.filter(cycle=active_cycle, raw_part_number=raw_part_no).update(
-        #     status="Approved New Part", part=new_pat_ref
-        # )
-        CountIntakeException.objects.filter(id=item_id).update(
-            status="Approved New Part",
-            disposition_part=new_pat_ref,
-            disposition_reason=note,
-            reviewed_by=curr_user,
-            reviewed_at=curr_time,
-        )
-        ex_part = CountIntakeException.objects.filter(id=item_id).first()
-        count_ref = CountRecord.objects.create(
-            part=ex_part.disposition_part,
-            cycle=active_cycle,
-            source=ex_part.source,
-            source_record_key=f"{ex_part.counter_name}_{ex_part.created_at.strftime('%Y%m%d_%H%M%S')}",
-            sap_location=ex_part.sap_location,
-            physical_location=ex_part.physical_location,
-            sub_location=ex_part.sub_location,
-            tag_number=ex_part.tag_number,
-            quantity=ex_part.quantity,
-            receive_date=ex_part.receive_date,
-            serial_number=ex_part.serial_number,
-            initial_quantity=ex_part.quantity,
-            counter_name=ex_part.counter_name,
-            entered_by=ex_part.created_by,
-            entered_at=ex_part.created_at,
-        )
-        tag_ref = CycleTagDetail.objects.filter(tag_number=ex_part.tag_number, tag_range__cycle=active_cycle).first()
-        update_variance_count(count_ref)
-        if tag_ref:
-            CycleTagDetail.objects.filter(tag_number=tag_ref.tag_number).update(
-                count_record=count_ref, exception_record=None, is_counted=True, updated_by=curr_user
+        with transaction.atomic():
+            ex_item = CountIntakeException.objects.filter(id=item_id, cycle=active_cycle, status="Pending").first()
+            if not ex_item:
+                messages.error(request, "Pending item not found or already resolved.")
+                return redirect("count:pending_station")
+            new_pat_ref = PartMaster.objects.create(
+                cycle=active_cycle,
+                part_number=raw_part_no,
+                description=description,
+                business_unit=business_unit,
+                price=price,
+                created_at=curr_time,
+                created_by=curr_user,
+                updated_by=curr_user,
             )
-        messages.success(request, f"New part {raw_part_no} created successfully.")
+            resolved = _resolve_pending_group(ex_item, new_pat_ref, "Approved New Part", note, curr_user, curr_time, active_cycle)
+        messages.success(request, f"New part {raw_part_no} created successfully. {resolved} pending record(s) resolved.")
     except Exception as e:
         messages.error(request, f"Failed to create new part: {str(e)}")
 
@@ -198,35 +213,17 @@ def pending_part_map(request):
         return redirect("count:pending_station")
 
     try:
-        CountIntakeException.objects.filter(id=item_id).update(
-            status="Mapped to Existing Part", disposition_part=existing_part, reviewed_by=curr_user, reviewed_at=curr_time
+        with transaction.atomic():
+            ex_item = CountIntakeException.objects.filter(id=item_id, cycle=active_cycle, status="Pending").first()
+            if not ex_item:
+                messages.error(request, "Pending item not found or already resolved.")
+                return redirect("count:pending_station")
+            resolved = _resolve_pending_group(
+                ex_item, existing_part, "Mapped to Existing Part", None, curr_user, curr_time, active_cycle
+            )
+        messages.success(
+            request, f"Part {existing_part_number} mapped to existing part successfully. {resolved} pending record(s) resolved."
         )
-        ex_part = CountIntakeException.objects.filter(id=item_id).first()
-        count_ref = CountRecord.objects.create(
-            part=ex_part.disposition_part,
-            cycle=active_cycle,
-            source=ex_part.source,
-            source_record_key=f"{ex_part.counter_name}_{ex_part.created_at.strftime('%Y%m%d_%H%M%S')}",
-            sap_location=ex_part.sap_location,
-            physical_location=ex_part.physical_location,
-            sub_location=ex_part.sub_location,
-            tag_number=ex_part.tag_number,
-            quantity=ex_part.quantity,
-            receive_date=ex_part.receive_date,
-            serial_number=ex_part.serial_number,
-            initial_quantity=ex_part.quantity,
-            counter_name=ex_part.counter_name,
-            entered_by=ex_part.created_by,
-            entered_at=ex_part.created_at,
-        )
-        if ex_part.tag_number:
-            tag_ref = CycleTagDetail.objects.filter(tag_number=ex_part.tag_number, tag_range__cycle=active_cycle).first()
-            if tag_ref:
-                CycleTagDetail.objects.filter(tag_number=tag_ref.tag_number).update(
-                    count_record=count_ref, exception_record=None, is_counted=True, updated_by=curr_user
-                )
-        update_variance_count(count_ref)
-        messages.success(request, f"Part {existing_part_number} mapped to existing part successfully.")
     except Exception as e:
         messages.error(request, f"Failed to map part: {str(e)}")
 

@@ -7,9 +7,9 @@ from variance.models import CycleVariance
 
 def exclude_excluded_parts(queryset):
     """Keep source variances up to date, but omit excluded part/location pairs from results."""
-    exclusions = ExcludedPart.objects.filter(
-        cycle_id=OuterRef("cycle_id"), part_id=OuterRef("part_id")
-    ).filter(Q(sap_location__isnull=True) | Q(sap_location_id=OuterRef("sap_location_id")))
+    exclusions = ExcludedPart.objects.filter(cycle_id=OuterRef("cycle_id"), part_id=OuterRef("part_id")).filter(
+        Q(sap_location__isnull=True) | Q(sap_location_id=OuterRef("sap_location_id"))
+    )
     return queryset.filter(~Exists(exclusions))
 
 
@@ -53,7 +53,7 @@ def create_variance(sap_book_ref, count_ref):
         sap_quantity=sap_qty,
         count_quantity=count_qty,
         variance_quantity=count_qty - sap_qty,
-        variance_value=(count_qty - sap_qty) * (part.price if part else 0),
+        variance_value=float(count_qty - sap_qty) * float(part.price if part else 0),
         map_price=part.price if part else 0,
     )
 
@@ -133,7 +133,9 @@ def replace_variance_sap(cycle, plant, old_lines, new_lines):
             cycle=cycle,
             part_id__in=new_book_lines.values("part_id"),
             sap_location_id__in=new_book_lines.values("sap_location_id"),
-        ).values("part_id", "sap_location_id").annotate(total_quantity=Sum("quantity"))
+        )
+        .values("part_id", "sap_location_id")
+        .annotate(total_quantity=Sum("quantity"))
     }
 
     created = []
@@ -235,10 +237,7 @@ def update_variance_counts(count_records, cycle, plant):
     ):
         existing.setdefault((variance.part_id, variance.sap_code), variance)
 
-    missing = {
-        key: group for key, group in groups.items()
-        if (key[0], group[0].sap_location.code) not in existing
-    }
+    missing = {key: group for key, group in groups.items() if (key[0], group[0].sap_location.code) not in existing}
     book_quantities = {}
     if missing:
         for book in (
@@ -283,9 +282,7 @@ def update_variance_counts(count_records, cycle, plant):
         created.append(variance)
 
     if updated:
-        CycleVariance.objects.bulk_update(
-            updated, ["count_quantity", "variance_quantity", "variance_value", "status"], batch_size=500
-        )
+        CycleVariance.objects.bulk_update(updated, ["count_quantity", "variance_quantity", "variance_value", "status"], batch_size=500)
     if created:
         CycleVariance.objects.bulk_create(created, batch_size=500)
 
@@ -338,6 +335,4 @@ def delete_variance_counts(count_records, cycle, plant):
             _subtract_variance_count(variance, group["total_quantity"], group["sap_location__inventory_type"])
             updated.append(variance)
     if updated:
-        CycleVariance.objects.bulk_update(
-            updated, ["count_quantity", "variance_quantity", "variance_value", "status"], batch_size=500
-        )
+        CycleVariance.objects.bulk_update(updated, ["count_quantity", "variance_quantity", "variance_value", "status"], batch_size=500)
