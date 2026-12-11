@@ -69,7 +69,7 @@ def sap_part_setup(request):
     context.update(updated_context)
 
     if (search or sap_location_filter) and not line_set.exists():
-        messages.warning(request, "No SAP inventory lines match this search.")
+        messages.error(request, "No SAP inventory lines match this search.")
     return render(request, "inventory/sap_parts.html", context)
 
 

@@ -4,6 +4,23 @@
 // }
 "use strict";
 
+function confirm_close_cycle(form) {
+    Swal.fire({
+        title: "Close this PI?",
+        text: "Count, Audit and Variance become read-only, and unresolved Close Final lines move to Follow-up.",
+        icon: "warning",
+        showCancelButton: true,
+        confirmButtonColor: "#d33",
+        cancelButtonColor: "#3085d6",
+        confirmButtonText: "Yes, close PI",
+        cancelButtonText: "Cancel",
+    }).then(function (result) {
+        if (result.isConfirmed) {
+            form.submit();
+        }
+    });
+}
+
 function review_cycle() {
     let pi_name = $("#cycle_name").val().trim();
     if (!pi_name) {

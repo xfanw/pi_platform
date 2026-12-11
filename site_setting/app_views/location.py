@@ -99,7 +99,7 @@ def location_setup(request):
     context.update(updated_context)
 
     if has_search and not location_rows.exists():
-        messages.warning(request, "No Physical Locations found matching your search criteria.")
+        messages.error(request, "No Physical Locations found matching your search criteria.")
 
     return render(request, "site_setting/location_setup.html", context)
 
@@ -571,7 +571,7 @@ def sub_location_setup(request):
     ).values_list("sub_location_id", flat=True)
 
     if has_search and not sub_location_rows.exists():
-        messages.warning(request, "No Physical Sub-locations found matching your search criteria.")
+        messages.error(request, "No Physical Sub-locations found matching your search criteria.")
 
     return render(request, "site_setting/location_sub_setup.html", context)
 

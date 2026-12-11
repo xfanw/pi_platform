@@ -26,12 +26,12 @@ def audit_planning(request):
         messages.error(request, mark_safe(f"You do NOT have permission to view audit planning. {msg}"))
         return redirect("core:home")
 
+    can_act, msg = check_permission(curr_user, plant, PERMISSION, True)
+    context["may_create"] = can_act
+
     active_cycle = context["cycle_ref"]
     if not active_cycle:
         return render(request, "audit/audit_plan.html", context)
-
-    can_act, msg = check_permission(curr_user, plant, PERMISSION, True)
-    context["may_create"] = can_act
 
     cycle_sap_locations = list(
         CycleSAPLocation.objects.filter(cycle=active_cycle, is_active=True)
@@ -60,7 +60,10 @@ def audit_planning(request):
     plans = list(AuditPlan.objects.filter(cycle=active_cycle).order_by("-id"))
     selected_counts = dict(
         eligible_audit_records(AuditRecord.objects.filter(plan__cycle=active_cycle, selected=True))
-        .order_by().values("plan_id").annotate(total=Count("id")).values_list("plan_id", "total")
+        .order_by()
+        .values("plan_id")
+        .annotate(total=Count("id"))
+        .values_list("plan_id", "total")
     )
     for plan in plans:
         plan.visible_selected_count = selected_counts.get(plan.pk, 0)

@@ -98,7 +98,7 @@ def count_manual(request):
     context["count_record_set"] = count_record_set
 
     if has_search and not count_record_set.exists():
-        messages.warning(request, "No Count Records found matching your search criteria.")
+        messages.error(request, "No Count Records found matching your search criteria.")
     return render(request, "count/manual.html", context)
 
 

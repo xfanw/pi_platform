@@ -5,7 +5,7 @@
 <div class="page-head">
   <div>
     <a class="back-link" href="{% url 'count:count_upload' %}">← Count Result Upload</a>
-    <h1>{% if batch.status == 'Imported' %}Imported Counte Record File{% else %}FilePreview{% endif %}</h1>
+    <h1>{% if batch.status == 'Imported' %}Imported Count Record File{% else %}FilePreview{% endif %}</h1>
     <p class="page-sub">{{ batch.source_filename }} ·  uploaded {{ batch.created_at|date:"Y-m-d H:i" }}</p>
   </div>
       

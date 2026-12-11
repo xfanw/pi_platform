@@ -26,7 +26,7 @@ def audit_correction(request):
 
     active_cycle = context["cycle_ref"]
     if not active_cycle:
-        return render(request, "audit/audit_plan.html", context)
+        return render(request, "audit/audit_correction.html", context)
 
     audit_plan_set = AuditPlan.objects.filter(cycle=active_cycle)
     if not audit_plan_set.exists():

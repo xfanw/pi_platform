@@ -3,6 +3,14 @@
 {% load humanize %}
 {% block title %}{{ audit_plan.name }} | Audit Plan{% endblock %}
 {% block body %}
+{% if not cycle_ref %}
+<section class="tag-range-context disabled row">
+  <div class='col-md-4'><span>Current PI only</span><h2>No Open PI Cycle for Plant {{plant_ref.code}}</h2></div>
+  <div class='col-md-7'>
+    <h6 class='fw-bold text-danger'>Create or open a <a class='btn btn-sm btn-danger fw-bold' href='{% url "cycles:cycles" %}'>PI Cycle</a> to enable Pending Station. </h6>
+  </div>
+</section>
+{% else %}
 <div class="audit-title-row"><div><a href="{% url 'audit:audit_planning' %}">← Audit Planning</a><h1>{{ audit_plan.name }}</h1><p class="page-sub">{{ audit_plan.department.name }} · {{ audit_plan.get_status_display }} · generated selection remains editable until Finalize. Excluded P/Ns are omitted from active plans.</p></div>
 <div class="frow">{% if audit_plan.status != 'Draft' %}
   <button class="btn btn-sm btn-outline-success" onclick="downloadFromBackend('{% url 'audit:audit_workbook' audit_plan.id %}')">Audit Sheet Excel</button>
@@ -69,6 +77,7 @@
   </tr>{% empty %}<tr><td colspan="10" class="mut">No candidates match this view.</td></tr>{% endfor %}
   </tbody></table></div>
 </section>
+{% endif %}
 {% endblock %}
 {% block scripts %}
 <script src="{% static 'audit/audit_plan_detail.js' %}?v=1.0"></script>

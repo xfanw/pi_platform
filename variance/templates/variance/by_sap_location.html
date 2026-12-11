@@ -15,7 +15,7 @@
 <form method="get" class="frow">
     <div><label>Ownership</label>
       <select name="department" onchange="filter_by_department(this.value)">
-        <option value="">All</option>
+        <option value="" disabled selected>-- Select Ownership --</option>
         {% for item in department_list %}
         <option value="{{ item }}" {% if selected_department == item %}selected{% endif %}>{{ item }}</option>
         {% endfor %}
@@ -108,6 +108,14 @@
 {% block scripts %}
 <script>
 $(function () {
+  const $sapSelect = $('select[name="sap_location"]');
+  const selectedSap = $sapSelect.val();
+  filter_by_department($('select[name="department"]').val());
+  if (selectedSap) {
+    $sapSelect.find('option').filter(function () { return this.value === selectedSap; }).show();
+    $sapSelect.val(selectedSap);
+  }
+
   const $top = $('#varianceTopScroll');
   const $body = $('#varianceTableScroll');
   const $table = $('.capture-detail-table');

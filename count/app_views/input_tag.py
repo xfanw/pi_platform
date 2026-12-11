@@ -44,13 +44,16 @@ def count_tag(request):
     has_search = False
     if search:
         has_search = True
-        tag_set = tag_set.filter(
+        search_filter = (
             Q(count_record__part__part_number__icontains=search)
-            | Q(tag_number=search)
             | Q(tag_range__sap_location__code__icontains=search)
             | Q(tag_range__sap_location__department__icontains=search)
             | Q(tag_range__physical_location__name__icontains=search)
         )
+        # tag_number is a BigIntegerField, so only match it for numeric input
+        if search.isdecimal():
+            search_filter |= Q(tag_number=int(search))
+        tag_set = tag_set.filter(search_filter)
     if sap_location_filter:
         has_search = True
         tag_set = tag_set.filter(tag_range__sap_location__code=sap_location_filter)
@@ -59,14 +62,18 @@ def count_tag(request):
     context["sap_location_filter"] = sap_location_filter
 
     if has_search and not tag_set.exists():
-        messages.warning(request, "No Count Records found matching your search criteria.")
+        messages.error(request, "No Count Records found matching your search criteria.")
 
     if not tag_number:
         context["blank_tag_set"] = tag_set.filter(is_counted=False).order_by("tag_number")[:20]
         context["counted_tag_set"] = tag_set.filter(is_counted=True).order_by("-updated_at")[:50]
         return render(request, "count/tag.html", context)
 
-    curr_tag = CycleTagDetail.objects.filter(tag_range__cycle=active_cycle, tag_number=tag_number, is_counted=False).first()
+    curr_tag = (
+        CycleTagDetail.objects.filter(tag_range__cycle=active_cycle, tag_number=int(tag_number), is_counted=False).first()
+        if tag_number.isdecimal()
+        else None
+    )
     if not curr_tag:
         messages.error(
             request, mark_safe(f"Tag number {tag_number} is <b>NOT found</b> or <b>already counted</b> in cycle {active_cycle.name}.")
@@ -79,6 +86,7 @@ def count_tag(request):
     context["curr_location"] = curr_tag.tag_range.physical_location.name
     context["sub_location_list"] = (
         CycleSubLocation.objects.filter(cycle=active_cycle, is_active=True)
+        .filter(sub_location__physical_location=curr_tag.tag_range.physical_location)
         .values_list("sub_location__name", flat=True)
         .order_by("sub_location__name")
     )
@@ -122,8 +130,8 @@ def count_tag_create(request):
     quantity = post_data.get("quantity", "").strip()
     counter_name = post_data.get("counter_name", "").strip()
     sub_location = post_data.get("sub_location", "").strip()
-    if not tag_number or not part_number or not quantity or not sub_location:
-        messages.error(request, "Tag Number, Part Number, Quantity and Sub Location are required.")
+    if not tag_number or not part_number or not quantity:
+        messages.error(request, "Tag Number, Part Number and Quantity are required.")
         return redirect("count:count_tag")
 
     if not counter_name:
@@ -134,9 +142,13 @@ def count_tag_create(request):
         messages.error(request, f"Tag number {tag_number} not found or already counted in cycle {active_cycle_ref.name}.")
         return redirect(f"/count/count_tag?tag_number={tag_number}")
 
-    sub_location_ref = CycleSubLocation.objects.filter(cycle=active_cycle_ref, sub_location__name=sub_location).first()
+    sub_location_ref = CycleSubLocation.objects.filter(
+        cycle=active_cycle_ref,
+        sub_location__physical_location=tag_ref.tag_range.physical_location,
+        is_active=True,
+    ).first()
     if not sub_location_ref:
-        messages.error(request, f"Sub Location {sub_location} not found in cycle {active_cycle_ref.name}.")
+        messages.error(request, f"No active Sub Location found for tag number {tag_number} in cycle {active_cycle_ref.name}.")
         return redirect(f"/count/count_tag?tag_number={tag_number}")
 
     part_ref = PartMaster.objects.filter(cycle=active_cycle_ref, part_number=part_number).first()

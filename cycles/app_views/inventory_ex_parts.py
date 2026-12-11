@@ -57,7 +57,7 @@ def ex_part_setup(request):
     context.update(updated_context)
 
     if (search or sap_location_filter) and not ex_set.exists():
-        messages.warning(request, "No excluded P/Ns match this search.")
+        messages.error(request, "No excluded P/Ns match this search.")
     return render(request, "inventory/ex_parts.html", context)
 
 

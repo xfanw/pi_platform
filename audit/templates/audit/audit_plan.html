@@ -4,6 +4,14 @@
 {% block body %}
 <div class="page-heading"><div><h1>Audit Planning</h1><p class="page-sub">Set the audit scope and capacity, then let the system recommend count records for review before the sample is frozen.</p></div></div>
 
+{% if not cycle_ref %}
+<section class="tag-range-context disabled row">
+  <div class='col-md-4'><span>Current PI only</span><h2>No Open PI Cycle for Plant {{plant_ref.code}}</h2></div>
+  <div class='col-md-7'>
+    <h6 class='fw-bold text-danger'>Create or open a <a class='btn btn-sm btn-danger fw-bold' href='{% url "cycles:cycles" %}'>PI Cycle</a> to enable Pending Station. </h6>
+  </div>
+</section>
+{% else %}
 {% if may_create %}
 <form method="post" class="audit-builder" id="audit-builder" action="{% url 'audit:audit_planning_create' %}" onsubmit="show_loader(true)">
   {% csrf_token %}
@@ -116,6 +124,7 @@
   {% empty %}<tr><td colspan="7" class="mut">No Audit Plans for this PI yet.</td></tr>{% endfor %}
   </tbody></table></div>
 </section>
+{% endif %}
 {% endblock %}
 {% block scripts %}
 <script>

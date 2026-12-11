@@ -1,8 +1,16 @@
 {% extends "core/base.html" %}
 {% block title %}Audit Accuracy | PI Platform{% endblock %}
 {% block body %}
-<div class="page-heading"><div><h1>Audit Accuracy</h1><p class="page-sub">Accuracy of sampled Count Records after audit review. This is <b class='text-danger fw-bold'>NOT</b> Inventory Variance Accuracy, which compares Count Qty against SAP book inventory.</p></div></div>
 
+<div class="page-heading"><div><h1>Audit Accuracy</h1><p class="page-sub">Accuracy of sampled Count Records after audit review. This is <b class='text-danger fw-bold'>NOT</b> Inventory Variance Accuracy, which compares Count Qty against SAP book inventory.</p></div></div>
+{% if not cycle_ref %}
+<section class="tag-range-context disabled row">
+  <div class='col-md-4'><span>Current PI only</span><h2>No Open PI Cycle for Plant {{plant_ref.code}}</h2></div>
+  <div class='col-md-7'>
+    <h6 class='fw-bold text-danger'>Create or open a <a class='btn btn-sm btn-danger fw-bold' href='{% url "cycles:cycles" %}'>PI Cycle</a> to enable Pending Station. </h6>
+  </div>
+</section>
+{% else %}
 <div class="cards audit-accuracy-kpis">
   <div class="kpi"><div class="lbl">Sampled Records</div><div class="val">{{ combined_total }}</div><div class="sub">Frozen across visible plans</div></div>
   <div class="kpi"><div class="lbl">Reviewed</div><div class="val">{{ combined_correct|add:combined_errors }}</div><div class="sub">Correct + Error</div></div>
@@ -29,5 +37,5 @@
   </tbody></table></div>
 </section>
 
-
+{% endif %}
 {% endblock %}

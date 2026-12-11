@@ -109,19 +109,19 @@ def capture_create(request):
         return redirect("variance:capture_view")
     existing_capture = PICapture.objects.filter(cycle=active_cycle, name=name).first()
     if existing_capture:
-        messages.warning(request, f"A capture record already exists for this cycle and name: {name}.")
+        messages.error(request, f"A capture record already exists for this cycle and name: {name}.")
         return redirect("variance:capture_view")
 
     if capture_type != "CHECKPOINT":
         existing_capture = PICapture.objects.filter(cycle=active_cycle, capture_type=capture_type).first()
         if existing_capture:
-            messages.warning(request, f"A capture record already exists for this cycle and capture type: {capture_type}.")
+            messages.error(request, f"A capture record already exists for this cycle and capture type: {capture_type}.")
             return redirect("variance:capture_view")
 
     if capture_type == "FIVE_DAY_FINAL":
         existing_capture = PICapture.objects.filter(cycle=active_cycle, capture_type="BASELINE", processing_status="COMPLETE").first()
         if not existing_capture:
-            messages.warning(
+            messages.error(
                 request, "A FIVE_DAY_FINAL capture record cannot be created without an existing BASELINE capture for this cycle."
             )
             return redirect("variance:capture_view")
@@ -211,7 +211,7 @@ def _process_capture(request, capture, use_celery):
             build_capture_details.delay(capture.pk)
         except OperationalError:
             logger.exception("Could not queue capture %s; processing synchronously", capture.pk)
-            messages.warning(request, "The task queue is unavailable. Processing the capture synchronously.")
+            messages.error(request, "The task queue is unavailable. Processing the capture synchronously.")
         else:
             messages.warning(
                 request, "Capture is processing in the background. Please allow about 2 minutes and refresh to check its status."

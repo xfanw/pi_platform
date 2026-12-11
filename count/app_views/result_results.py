@@ -80,5 +80,5 @@ def count_result(request):
     context.update(updated_context)
 
     if has_search and not count_records_ordered.exists():
-        messages.warning(request, "No Count Exceptions / Pending Items found matching your search criteria.")
+        messages.error(request, "No Count Exceptions / Pending Items found matching your search criteria.")
     return render(request, "count/results.html", context)

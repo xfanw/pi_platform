@@ -31,9 +31,9 @@
         <button class='btn btn-primary' type="button" id="search-tag-btn" onclick="search_tag()">&rArr;</button>
       </div>
     </div>
-    <div><label>SAP Location</label><input class="form-control" id="sap_location" disabled placeholder="Input/Select Tag" value="{{ curr_sap_code }}"></div>
-    <div><label>Location</label><input class='form-control' id="physical_location" disabled placeholder="Input/Select Tag" value="{{ curr_location }}"></div>
-    <div><label>Sub Location</label>
+    <div><label>SAP Location <a href="{% url 'site_setting:plant_setup' %}" rel='noopener noreferrer' target='_blank'><i class='text-primary fa fa-pen-to-square'></i></a></label><input class="form-control" id="sap_location" disabled placeholder="Input/Select Tag" value="{{ curr_sap_code }}"></div>
+    <div><label>Location <a href="{% url 'site_setting:location_setup' %}" rel='noopener noreferrer' target='_blank'><i class='text-primary fa fa-pen-to-square'></i></a></label><input class='form-control' id="physical_location" disabled placeholder="Input/Select Tag" value="{{ curr_location }}"></div>
+    <div><label>Sub Location <a href="{% url 'site_setting:location_setup' %}?search={{ curr_location }}" rel='noopener noreferrer' target='_blank'><i class='text-primary fa fa-pen-to-square'></i></a></label>
     {% if sub_location_list %}
     <select class='form-control' id="sub_location" name="sub_location" required>
       <option value="">Select Sub Location</option>

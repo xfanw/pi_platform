@@ -3,7 +3,14 @@
 {% block title %}Audit Corrections | PI Platform{% endblock %}
 {% block body %}
 <div class="page-heading"><div><h1>Audit Corrections</h1><p class="page-sub">Audit exceptions are reviewed here, separately from Pending Station. Count Results and live variance change only after an approved correction is applied.</p></div></div>
-
+{% if not cycle_ref %}
+<section class="tag-range-context disabled row">
+  <div class='col-md-4'><span>Current PI only</span><h2>No Open PI Cycle for Plant {{plant_ref.code}}</h2></div>
+  <div class='col-md-7'>
+    <h6 class='fw-bold text-danger'>Create or open a <a class='btn btn-sm btn-danger fw-bold' href='{% url "cycles:cycles" %}'>PI Cycle</a> to enable Pending Station. </h6>
+  </div>
+</section>
+{% else %}
 <div class="cards audit-correction-kpis">
   <a class="kpi" href="?status="><div class="lbl">All Audit Corrections</div><div class="val">{{ all_count }}</div><div class="sub">All Audit Corrections in current Cycle</div></a>
   <a class="kpi" href="?status=Submitted"><div class="lbl">Pending Approval</div><div class="val {% if submitted_count %}warn-text{% endif %}">{{ submitted_count }}</div><div class="sub">Submitted audit exceptions</div></a>
@@ -57,6 +64,7 @@
   </tr>{% empty %}<tr><td colspan="11" class="mut">No Audit Corrections match these filters.</td></tr>{% endfor %}
   </tbody></table></div>
 </section>
+{% endif %}
 {% endblock %}
 
 {% block scripts %}

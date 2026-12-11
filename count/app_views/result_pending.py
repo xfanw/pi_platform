@@ -69,7 +69,7 @@ def pending_station(request):
     context["count_ex_finished_set"] = count_ex_set.exclude(status="Pending").order_by("-created_at")
 
     if has_search and not count_ex_set.exists():
-        messages.warning(request, "No Count Exceptions / Pending Items found matching your search criteria.")
+        messages.error(request, "No Count Exceptions / Pending Items found matching your search criteria.")
     return render(request, "count/pending.html", context)
 
 

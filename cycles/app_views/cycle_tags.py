@@ -68,7 +68,7 @@ def tag_setup(request):
 
     context["search"] = search
     if has_search and not tag_range_set.exists():
-        messages.warning(request, "No Tag Ranges found matching your search criteria.")
+        messages.error(request, "No Tag Ranges found matching your search criteria.")
         return render(request, "cycles/cycle_tags.html", context)
     # Bottom Display
     tag_range_rows = tag_range_set.order_by("-id").select_related("sap_location", "physical_location")

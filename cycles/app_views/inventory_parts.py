@@ -53,7 +53,7 @@ def part_setup(request):
     context.update(updated_context)
 
     if has_search and not part_range_set.exists():
-        messages.warning(request, "No Part Numbers match this search..")
+        messages.error(request, "No Part Numbers match this search..")
     return render(request, "inventory/parts.html", context)
 
 

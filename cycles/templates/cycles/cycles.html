@@ -20,9 +20,8 @@
     {% if close_final_capture %}
       <p><b>5-Day Final (= Close Final) ready:</b> {{ close_final_capture.name }}. Undecided non-zero lines will open automatically in Follow-up.</p>
         <form method="post" action="{% url 'cycles:close_cycle' open_cycle.pk %}">
-        {% comment %} <form method="post" action="{% url 'cycles:close_cycle' open_cycle.pk %}" onsubmit="return confirm('Close this PI? Count, Audit and Variance become read-only, and unresolved Close Final lines move to Follow-up.');"> {% endcomment %}
         {% csrf_token %}
-        <button type="submit" class="btn btn-sm btn-outline-danger">Close this PI</button>
+        <button type="button" class="btn btn-sm btn-outline-danger" onclick="confirm_close_cycle(this.form)">Close this PI</button>
         </form>
     {% else %}
       <p><b>Close is not ready.</b> Create the 5-Day Final (= Close Final) after clearing every update request. Individual Post / Not Post decisions are not required.</p>
@@ -103,5 +102,5 @@
 
 
 {% block scripts %}
-<script src="{% static 'cycles/cycles.js'%}?v=1.2"></script>
+<script src="{% static 'cycles/cycles.js'%}?v=1.3"></script>
 {% endblock %}

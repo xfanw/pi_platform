@@ -24,7 +24,7 @@ def audit_accuracy(request):
 
     active_cycle = context["cycle_ref"]
     if not active_cycle:
-        return render(request, "audit/audit_plan.html", context)
+        return render(request, "audit/audit_accuracy.html", context)
 
     audit_plan_set = AuditPlan.objects.filter(cycle=active_cycle)
     # if not audit_plan_set.exists():
@@ -40,8 +40,7 @@ def audit_accuracy(request):
     )
 
     rows = (
-        combined_set
-        .values("plan")
+        combined_set.values("plan")
         .annotate(
             plan_name=F("plan__name"),
             plan_ownership=F("plan__department"),
