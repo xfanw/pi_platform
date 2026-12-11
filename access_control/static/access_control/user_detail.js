@@ -19,6 +19,7 @@ function reset_password(user_id) {
                           <i id='password_icon' class="fa-solid fa-eye-slash text-primary"></i>
                       </button>
                   </div>
+                  <button type="button" class="btn btn-outline-secondary mt-2" onclick="fill_generated_password()">Gen Random Password</button>
                 </div>
               `,
         showCancelButton: true,
@@ -54,6 +55,11 @@ function reset_password(user_id) {
             }); // end ajax
         }
     }); // end swal
+}
+
+function fill_generated_password() {
+    $("#new_password").val(generate_password_string()).attr("type", "text");
+    $("#password_icon").removeClass("fa-eye-slash").addClass("fa-eye");
 }
 
 function toggle_password() {

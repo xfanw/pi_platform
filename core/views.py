@@ -35,11 +35,7 @@ def log_out(request):
 
 @login_required
 def password_change(request):
-    curr_user = request.user
     context = get_basic_info(request)
-    plant = context["plant_ref"]
-    if not plant:
-        return redirect("core:home")
     form = PasswordChangeForm(request.user, request.POST or None)
     for field in form.fields.values():
         field.widget.attrs["autocomplete"] = "new-password"
@@ -47,7 +43,7 @@ def password_change(request):
     if request.method == "POST" and form.is_valid():
         user = form.save()
         update_session_auth_hash(request, user)
-        Profile.objects.update_or_create(user=user, defaults={"password_changed": True})
+        Profile.objects.update_or_create(user=user, defaults={"password_changed": False})
         messages.success(request, "Password changed successfully.")
         return redirect("core:home")
     return render(request, "core/password_change.html", context)

@@ -14,21 +14,9 @@ class UserCreateForm(forms.ModelForm):
         validators=[validate_password],
     )
 
-    password_confirm = forms.CharField(
-        widget=forms.PasswordInput(attrs={"autocomplete": "new-password"}),
-    )
-
     class Meta:
         model = User
         fields = ["username", "email"]
-
-    def clean(self):
-        cleaned = super().clean()
-        password = cleaned.get("password")
-        confirm = cleaned.get("password_confirm")
-        if password and confirm and password != confirm:
-            self.add_error("password_confirm", "Passwords do not match.")
-        return cleaned
 
     def save(self, commit=True):
         user = super().save(commit=False)

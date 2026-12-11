@@ -24,6 +24,7 @@ from access_control.app_functions import (
 )
 from access_control.forms import InitialRoleAssignmentForm, PasswordResetForm, UserCreateForm, UserProfileForm
 from access_control.models import RoleAssignment, RoleGroup
+from core.models import Profile
 from site_setting.models import Plant, SAPLocation
 
 PERMISSION = "Admin.User Management"
@@ -111,6 +112,7 @@ def create_user(request):
         try:
             with transaction.atomic():
                 user = form.save()
+                Profile.objects.update_or_create(user=user, defaults={"password_changed": True})
                 assignment = assignment_form.cleaned_data
                 RoleAssignment.objects.create(
                     user=user,
@@ -245,6 +247,7 @@ def reset_password(request, user_id):
     if form.is_valid():
         target.set_password(form.cleaned_data["password"])
         target.save(update_fields=["password"])
+        Profile.objects.update_or_create(user=target, defaults={"password_changed": True})
         # TODO: Keep Log
         # _write_log(
         #     request,
