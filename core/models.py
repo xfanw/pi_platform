@@ -105,3 +105,5 @@ class TestCeleryEnable(TimeStampedModel):
 class Profile(models.Model):
     user = models.OneToOneField(User, on_delete=models.CASCADE, related_name="profile")
     last_plant = models.CharField(max_length=80, null=True, blank=True)
+    password_changed = models.BooleanField(default=False)
+    pending_approval = models.BooleanField(default=False)

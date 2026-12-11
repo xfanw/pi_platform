@@ -24,7 +24,8 @@
     <div class="input-group"><label class="input-group-text" style="min-width:11em" for="new-display-name">Display Name</label><input class="form-control" id="new-display-name" name="display_name" maxlength="150" required placeholder="First Last" autocomplete="off"></div>
     <div class="input-group"><label class="input-group-text" style="min-width:11em" for="new-email">Email</label><input class="form-control" id="new-email" name="email" type="email" required placeholder="user@foxconn.com" autocomplete="off"></div>
     <div class="input-group"><label class="input-group-text" style="min-width:11em" for="new-password">Password</label><input class="form-control" id="new-password" name="password" type="password" required autocomplete="new-password"><button class="btn btn-outline-secondary toggle-password" type="button" title="Show/Hide password" data-target="new-password"><i class="fa-solid fa-eye-slash text-primary"></i></button></div>
-        <div class="input-group"><label class="input-group-text" style="min-width:11em" for="new-password-confirm">Retype Password</label><input class="form-control" id="new-password-confirm" name="password_confirm" type="password" required autocomplete="new-password"><button class="btn btn-outline-secondary toggle-password" type="button" title="Show/Hide password" data-target="new-password-confirm"><i class="fa-solid fa-eye-slash text-primary"></i></button></div>
+    <div class="input-group"><label class="input-group-text" style="min-width:11em" for="new-password-confirm">Retype Password</label><input class="form-control" id="new-password-confirm" name="password_confirm" type="password" required autocomplete="new-password"><button class="btn btn-outline-secondary toggle-password" type="button" title="Show/Hide password" data-target="new-password-confirm"><i class="fa-solid fa-eye-slash text-primary"></i></button></div>
+    <button type="button" class="btn btn-outline-secondary" onclick="generate_random_password()">Gen Random Password</button>
     <div class="fw-bold mt-2">Add Role Assignment</div>
     <div class="input-group"><label class="input-group-text" style="min-width:11em" for="new-role">Role</label>
       <select class="form-control" id="new-role" name="role" required><option value="">-- Select Role --</option>{% for role in create_roles %}<option value="{{ role }}">{{ role }}</option>{% endfor %}</select>
@@ -92,5 +93,5 @@
     })
 </script>
 
-<script src="{% static 'access_control/user_list.js' %}?v=1.4"></script>
+<script src="{% static 'access_control/user_list.js' %}?v=1.5"></script>
 {% endblock %}

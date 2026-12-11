@@ -5,9 +5,8 @@
 {% if not plant_ref %}
   <div class="empty-state">
     <div class="empty-kicker">First-time setup</div>
-    <h1>Create the first Plant</h1>
-    <p>The PostgreSQL environment is ready. Start by defining the Plant and its operating scope.</p>
-    <a class="btn" href="{% url 'site_setting:plant_setup' %}">Open Plant Setup</a>
+    <h1>You are not authorised to any plant or role yet</h1>
+    <p>Please wait for an administrator to assign you a plant and role before using the platform.</p>
   </div>
 {% else %}
   <div class="page-heading">

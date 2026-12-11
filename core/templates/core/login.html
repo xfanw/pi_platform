@@ -16,7 +16,7 @@
       {% if next %}<input type="hidden" name="next" value="{{ next }}">{% endif %}
       <button class='btn btn-sm btn-primary' type="submit">Sign in</button>
     </form>
-    {% comment %} <div class='text-center mt-2'><a class='text-danger' href="{% url 'core:signup' %}">click here to sign up</a></div> {% endcomment %}
+    {% comment %} <div class='text-center mt-2'><a href="{% url 'core:signup' %}">Don't have an account? Sign up</a></div> {% endcomment %}
   </div>
 </div>
 {% endblock %}

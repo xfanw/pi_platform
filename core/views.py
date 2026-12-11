@@ -8,8 +8,11 @@ from core.context_processors import get_basic_info
 from core.init_functions.db_init import *
 from cycles.app_models.cycle_models import PICycle
 from site_setting.models import Plant
-from django.contrib.auth import logout
-
+from django.contrib.auth import logout, update_session_auth_hash
+from django.contrib.auth.forms import PasswordChangeForm
+from django.db import transaction
+from access_control.forms import UserCreateForm
+from core.models import Profile
 from variance.app_functions.report import get_live_var_context
 from variance.app_functions.variance import exclude_excluded_parts
 from variance.app_models.capture_models import PICapture
@@ -30,17 +33,45 @@ def log_out(request):
     return redirect("core:home")
 
 
+@login_required
+def password_change(request):
+    curr_user = request.user
+    context = get_basic_info(request)
+    plant = context["plant_ref"]
+    if not plant:
+        return redirect("core:home")
+    form = PasswordChangeForm(request.user, request.POST or None)
+    for field in form.fields.values():
+        field.widget.attrs["autocomplete"] = "new-password"
+    context["form"] = form
+    if request.method == "POST" and form.is_valid():
+        user = form.save()
+        update_session_auth_hash(request, user)
+        Profile.objects.update_or_create(user=user, defaults={"password_changed": True})
+        messages.success(request, "Password changed successfully.")
+        return redirect("core:home")
+    return render(request, "core/password_change.html", context)
+
+
 def signup(request):
-    if request.method == "POST":
-        # Handle sign-up form submission
-        username = request.POST.get("username")
-        password = request.POST.get("password")
-        # Add logic to create a new user
-        # For example:
-        # User.objects.create_user(username=username, password=password)
-        messages.success(request, "Account created successfully. Please log in.")
-        return redirect("core:login")
-    return render(request, "core/signup.html")
+    if request.user.is_authenticated:
+        return redirect("core:home")
+
+    form = UserCreateForm(request.POST or None)
+    if request.method == "POST" and form.is_valid():
+        try:
+            with transaction.atomic():
+                user = form.save()
+                Profile.objects.update_or_create(user=user, defaults={"pending_approval": True})
+        except Exception as e:
+            messages.error(request, f"Could not create account: {e}")
+        else:
+            messages.success(
+                request,
+                "Account created successfully. An administrator must assign you a role before you can use the platform. Please log in.",
+            )
+            return redirect("core:login")
+    return render(request, "core/signup.html", {"form": form})
 
 
 @login_required

@@ -18,6 +18,7 @@ urlpatterns = [
         name="login",
     ),
     path("log_out", log_out, name="log_out"),
+    path("password_change", password_change, name="password_change"),
     path("signup", signup, name="signup"),
     path("select_plant", select_plant, name="select_plant"),
     path("select_role", select_role, name="select_role"),

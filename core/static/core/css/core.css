@@ -156,6 +156,38 @@ h2 {
 .userchip b {
     color: var(--ink);
 }
+.user-menu {
+    position: relative;
+}
+.user-menu summary {
+    cursor: pointer;
+    list-style: none;
+}
+.user-menu summary::-webkit-details-marker {
+    display: none;
+}
+.user-menu-list {
+    position: absolute;
+    right: 0;
+    top: 100%;
+    margin-top: 6px;
+    min-width: 170px;
+    background: #fff;
+    border: 1px solid #d9dee7;
+    border-radius: 6px;
+    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.12);
+    z-index: 1000;
+}
+.user-menu-list a {
+    display: block;
+    padding: 8px 12px;
+    font-size: 13px;
+    color: var(--ink);
+    text-decoration: none;
+}
+.user-menu-list a:hover {
+    background: var(--blue-soft);
+}
 .rolechip {
     background: var(--blue-soft);
     color: var(--blue-deep);

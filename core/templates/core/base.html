@@ -6,7 +6,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{% block title %}PI Platform{% endblock %}</title>
-  <link rel="stylesheet" href="{% static 'core/css/core.css' %}?v=1.3">
+  <link rel="stylesheet" href="{% static 'core/css/core.css' %}?v=1.4">
   <link rel="stylesheet" href="{% static 'core/css/style.css' %}?v=1.0">
   <link rel="stylesheet" href="{% static 'core/bootstrap-5.3/all.css' %}?v=1.0">
   <link rel="stylesheet" href="{% static 'core/fontawesome-7.3.1/all.css' %}?v=1.0">
@@ -49,7 +49,12 @@
     </form>
     {% endif %}
     
-    <span class="userchip"><b>{{ user.first_name }}</b></span>
+    <details class="user-menu">
+      <summary class="userchip"><b>{{ user.first_name|default:user.username }}</b> <i class="fa-solid fa-caret-down"></i></summary>
+      <div class="user-menu-list">
+        <a href="{% url 'core:password_change' %}"><i class="fa-solid fa-key"></i> Change Password</a>
+      </div>
+    </details>
 
     <form method="post" action="{% url 'core:select_role' %}">
       {% csrf_token %}
@@ -95,6 +100,12 @@
 function setChecks(name, checked) {
   document.querySelectorAll('input[name="' + name + '"]').forEach(input => input.checked = checked);
 }
+
+document.addEventListener('click', event => {
+  document.querySelectorAll('details.user-menu[open]').forEach(menu => {
+    if (!menu.contains(event.target)) menu.removeAttribute('open');
+  });
+});
 
 document.addEventListener('submit', event => {
   const button = event.submitter;
