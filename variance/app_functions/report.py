@@ -133,11 +133,11 @@ def get_part_sap_matrix(curr_var_set, tk_locations, cs_locations):
             resolution_status = statuses.get(part, set())
             if len(resolution_status) > 1:
                 if "To Post" in resolution_status:
-                    resolution_status = "Mixed / Review"
+                    resolution_status = "Partially Settled"
                 elif "Not Post" in resolution_status and "Posted" in resolution_status:
-                    resolution_status = "Partially Resolved"
+                    resolution_status = "Partially Settled"
                 else:
-                    resolution_status = "Mixed / Review"
+                    resolution_status = "Partially Settled"
             else:
                 if "To Post" in resolution_status:
                     resolution_status = "To Post"
