@@ -12,7 +12,7 @@ from cycles.models import PICycle
 from variance.app_functions.report import get_live_var_context, get_part_sap_matrix
 from variance.app_functions.excel_export import variance_export_excel_bytes
 from variance.app_functions.variance import exclude_excluded_parts
-from variance.models import CycleVariance, PostBatch, PostBatchLine, VarianceResolution
+from variance.models import CycleVariance, VarianceComment, PostBatch, PostBatchLine, VarianceResolution
 
 PERMISSION = "Variance.Live Variance Report"
 
@@ -96,14 +96,13 @@ def variance_live_report(request):
         curr_var_set = curr_var_set.filter(sap_location__code__in=allowed_sap_codes)
 
     cycle_sap_locations = list(
-        cycle_locations.values(code=F("sap_location__code"), department=F("sap_location__department"))
-        .order_by("sap_location__department", "sap_location__code")
+        cycle_locations.values(code=F("sap_location__code"), department=F("sap_location__department")).order_by(
+            "sap_location__department", "sap_location__code"
+        )
     )
     context["department_list"] = sorted(set({dept["department"] for dept in cycle_sap_locations}))
     context["sap_list"] = cycle_sap_locations
-    context["bu_list"] = sorted(
-        curr_var_set.values_list("part__business_unit", flat=True).distinct()
-    )
+    context["bu_list"] = sorted(curr_var_set.values_list("part__business_unit", flat=True).distinct())
 
     filters = _report_filters(request.GET)
     selected_department = filters["department"]
@@ -113,7 +112,12 @@ def variance_live_report(request):
     search = filters["search"]
     show_var_only = filters["show"]
     has_search = bool(
-        allowed_sap_codes is not None or search or selected_department or selected_sap or selected_bu or selected_type
+        allowed_sap_codes is not None
+        or search
+        or selected_department
+        or selected_sap
+        or selected_bu
+        or selected_type
         or show_var_only != "all"
     )
 
@@ -171,7 +175,7 @@ def variance_live_report(request):
     # Apply pagination using existing function
     rows_ordered = sorted(rows, key=lambda x: x["tk_abs_var"], reverse=True)
 
-    pagination_context = get_paginated_obj(rows_ordered, request.GET.get("page_num", 1), request.GET.get("per_page_element", 30))
+    pagination_context = get_paginated_obj(rows_ordered, request.GET.get("page_num", 1), request.GET.get("per_page_element", 12))
 
     context["variance_row_count"] = len(rows_ordered)
     context.update(pagination_context)
@@ -216,6 +220,7 @@ def get_comment(request):
         return json_error("No variance found for the given part number in your scope.")
 
     json_context = {}
+    json_context["can_comment"] = bool(can_manage and not context.get("is_closed"))
     json_context["var_sap_code"] = var_sap_code
     review_rows = []
     for sap_code in var_sap_code:
@@ -225,6 +230,7 @@ def get_comment(request):
 
         review_rows.append(
             {
+                "variance_id": curr_var.id,
                 "sap_code": sap_code,
                 "sap_department": curr_var.sap_department,
                 "sap_inventory": curr_var.sap_inventory_type,
@@ -251,6 +257,41 @@ def get_comment(request):
         )
     json_context["review_rows"] = review_rows
     return json_success("", **json_context)
+
+
+@login_required
+def add_live_comment(request):
+    if request.method != "POST":
+        return json_error("Invalid request method.")
+    curr_user = request.user
+    context = get_basic_info(request)
+    plant = context["plant_ref"]
+    if not plant:
+        return json_error("No Plant is available in your approved scope.")
+
+    can_act, msg = check_permission(curr_user, plant, PERMISSION, True)
+    if not can_act:
+        return json_error(mark_safe(f"You do NOT have permission to add variance comment. {msg}"))
+
+    active_cycle = context["cycle_ref"]
+    if not active_cycle:
+        return json_error("Comments are locked because there is no active cycle.")
+
+    comment = request.POST.get("comment", "").strip()
+    if not comment:
+        return json_error("Comment cannot be empty.")
+    if len(comment) > 2000:
+        return json_error("Comment cannot exceed 2000 characters.")
+
+    var_set = exclude_excluded_parts(CycleVariance.objects.filter(cycle=active_cycle, plant=plant, id=request.POST.get("variance_id") or 0))
+    if not is_global_manager(curr_user) and not is_plant_manager(curr_user, plant):
+        var_set = var_set.filter(sap_location__code__in=my_sap_loc(curr_user, plant))
+    variance = var_set.first()
+    if not variance:
+        return json_error("Variance not found in your scope.")
+
+    VarianceComment.objects.create(created_by=curr_user, body=comment, variance=variance)
+    return json_success("Comment added successfully.")
 
 
 @login_required

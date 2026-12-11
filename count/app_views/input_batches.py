@@ -1,18 +1,23 @@
 from django.db import DatabaseError, transaction
-from django.db.models import Exists, OuterRef
+from django.core.exceptions import ValidationError
+from django.db.models import Exists, Max, OuterRef
 from django.utils import timezone
+from django.views.decorators.http import require_POST
 
 from access_control.app_functions import is_global_manager, is_plant_manager, my_sap_loc
 from audit.models import AuditCorrection, AuditRecord
 from core._imports_for_views import *
+from core.constants import COUNT_BATCH_HEADERS
 from core.context_processors import get_basic_info
 from core.excel_file_handler.count_batch import count_batch_upload, count_batch_validate, count_excel_bytes
 from count.models import CountIntakeException, CountRecord, CycleTagDetail, TempCountLoadDetail, CountLoadBatch
 from cycles.app_models.cycle_models import CycleSAPLocation, CycleSubLocation
 from cycles.app_models.cycle_models import CyclePhysicalLocation
-from cycles.app_models.cycle_tag_models import CycleTagRange
+from cycles.app_models.inventory_models import PartMaster
 from variance.app_functions.variance import (
+    delete_variance_count,
     delete_variance_counts,
+    update_variance_count,
     update_variance_counts,
 )
 
@@ -46,7 +51,7 @@ def count_upload(request):
     sap_scope = _count_sap_scope(curr_user, plant)
     context["my_sap_loc"] = sorted(sap_scope) if sap_scope is not None else None
 
-    context["batches"] = CountLoadBatch.objects.filter(cycle=active_cycle).order_by("-created_at")[:50]
+    context["batches"] = CountLoadBatch.objects.filter(cycle=active_cycle, upload_with_tag=False).order_by("-created_at")[:50]
     return render(request, "count/batches.html", context)
 
 
@@ -175,7 +180,7 @@ def count_batch(request, batch_id):
         )
     # Bottom Display
     location_rows = rows.select_related("part", "sap_location", "physical_location", "sub_location").order_by("id")
-    updated_context = get_paginated_obj(location_rows, request.GET.get("page_num", 1), request.GET.get("per_page_element", 30))
+    updated_context = get_paginated_obj(location_rows, request.GET.get("page_num", 1), request.GET.get("per_page_element", 12))
     context["location_row_count"] = location_rows.count()
     context.update(updated_context)
     if batch_ref.status == "Imported" and context["cycle_ref"] and batch_ref.cycle_id == context["cycle_ref"].id:
@@ -201,6 +206,7 @@ def count_batch(request, batch_id):
     context["batch"] = batch_ref
     context["filter_type"] = filter_type
     context["search"] = search
+    context["count_batch_headers"] = COUNT_BATCH_HEADERS
     context["total_count"] = all_rows.count()
     context["ready_count"] = all_rows.filter(is_valid=True).count()
     context["error_count"] = error_count
@@ -208,6 +214,193 @@ def count_batch(request, batch_id):
 
 
 @login_required
+@require_POST
+def count_batch_add_record(request, batch_id):
+    curr_user = request.user
+    context = get_basic_info(request)
+    plant = context["plant_ref"]
+    if not plant:
+        messages.error(request, "No Plant is available in your approved scope.")
+        return redirect("core:home")
+
+    can_act, msg = check_permission(curr_user, plant, PERMISSION, True)
+    if not can_act:
+        messages.error(request, mark_safe(f"You do NOT have permission to add count records. {msg}"))
+        return redirect("count:count_upload")
+
+    active_cycle_ref = context["cycle_ref"]
+    if not active_cycle_ref or not context["active_cycle_can_modify_counts"]:
+        messages.error(request, "Count records cannot be modified for the active cycle.")
+        return redirect("count:count_upload")
+
+    part_number = request.POST.get("part_number", "").strip().upper()
+    sap_code = request.POST.get("sap_location", "").strip().upper()
+    location_name = request.POST.get("location", "").strip()
+    sub_location_name = request.POST.get("sub_location", "").strip()
+    quantity_value = request.POST.get("quantity", "").strip()
+    counter_name = request.POST.get("counter_name", "").strip()
+    receive_date = request.POST.get("receive_date", "").strip()
+    serial_number = request.POST.get("serial_number", "").strip()
+
+    if not part_number or not sap_code or not location_name or not quantity_value:
+        messages.error(request, "PN, SAP Location, Location and Qty are required.")
+        return redirect("count:count_batch", batch_id=batch_id)
+
+    try:
+        quantity = CountRecord._meta.get_field("quantity").clean(quantity_value, None)
+    except ValidationError:
+        messages.error(request, "Qty must be a valid number of 0 or more.")
+        return redirect("count:count_batch", batch_id=batch_id)
+    if not quantity.is_finite() or quantity < 0:
+        messages.error(request, "Qty must be a valid number of 0 or more.")
+        return redirect("count:count_batch", batch_id=batch_id)
+
+    field_limits = {
+        "PN": (part_number, 80),
+        "Location": (location_name, 160),
+        "Sub Location": (sub_location_name, 160),
+        "Counter": (counter_name, 160),
+        "Receive Date": (receive_date, 80),
+        "S/N": (serial_number, 80),
+    }
+    for field_name, (value, limit) in field_limits.items():
+        if len(value) > limit:
+            messages.error(request, f"{field_name} cannot exceed {limit} characters.")
+            return redirect("count:count_batch", batch_id=batch_id)
+
+    sap_scope = _count_sap_scope(curr_user, plant)
+    if sap_scope is not None and sap_code not in sap_scope:
+        messages.error(request, f"SAP Location {sap_code} is outside your approved scope.")
+        return redirect("count:count_batch", batch_id=batch_id)
+
+    try:
+        with transaction.atomic():
+            batch_ref = (
+                CountLoadBatch.objects.select_for_update().filter(id=batch_id, cycle__plant=plant, upload_with_tag=False).first()
+            )
+            if not batch_ref:
+                messages.error(request, "Batch does not exist.")
+                return redirect("count:count_upload")
+            if batch_ref.cycle_id != active_cycle_ref.id or batch_ref.status != "Imported":
+                messages.error(request, "Records can only be added to an imported batch in the active cycle.")
+                return redirect("count:count_batch", batch_id=batch_ref.id)
+            if batch_ref.created_by_id != curr_user.id:
+                messages.error(request, "Only the uploader can add records to this batch.")
+                return redirect("count:count_batch", batch_id=batch_ref.id)
+
+            cycle_sap_location = (
+                CycleSAPLocation.objects.filter(
+                    plant=plant,
+                    cycle=batch_ref.cycle,
+                    sap_location__code=sap_code,
+                    is_active=True,
+                )
+                .select_related("sap_location")
+                .first()
+            )
+            if not cycle_sap_location:
+                messages.error(request, f"SAP Location {sap_code} does not exist in this cycle.")
+                return redirect("count:count_batch", batch_id=batch_ref.id)
+            sap_location = cycle_sap_location.sap_location
+
+            part = PartMaster.objects.filter(cycle=batch_ref.cycle, part_number=part_number).first()
+            if not part:
+                messages.error(request, f"Part Number {part_number} does not exist in this cycle.")
+                return redirect("count:count_batch", batch_id=batch_ref.id)
+
+            cycle_physical_location = (
+                CyclePhysicalLocation.objects.filter(
+                    plant=plant,
+                    cycle=batch_ref.cycle,
+                    physical_location__sap_location=sap_location,
+                    physical_location__name=location_name,
+                    is_active=True,
+                )
+                .select_related("physical_location")
+                .first()
+            )
+            if not cycle_physical_location:
+                messages.error(request, f"Location {location_name} does not exist in {sap_code}.")
+                return redirect("count:count_batch", batch_id=batch_ref.id)
+            physical_location = cycle_physical_location.physical_location
+
+            sub_location = None
+            if sub_location_name:
+                cycle_sub_location = (
+                    CycleSubLocation.objects.filter(
+                        plant=plant,
+                        cycle=batch_ref.cycle,
+                        sub_location__physical_location=physical_location,
+                        sub_location__name=sub_location_name,
+                        is_active=True,
+                    )
+                    .select_related("sub_location")
+                    .first()
+                )
+                if not cycle_sub_location:
+                    messages.error(
+                        request,
+                        f"Sub Location {sub_location_name} does not exist in {sap_code} > {location_name}.",
+                    )
+                    return redirect("count:count_batch", batch_id=batch_ref.id)
+                sub_location = cycle_sub_location.sub_location
+
+            now = timezone.now()
+            counter_name = counter_name.title() if counter_name else curr_user.first_name
+            row_number = (TempCountLoadDetail.objects.filter(batch=batch_ref).aggregate(max_row=Max("row_number"))["max_row"] or 0) + 1
+            upload_detail = TempCountLoadDetail.objects.create(
+                row_number=row_number,
+                batch=batch_ref,
+                part=part,
+                raw_part_number="",
+                cycle=batch_ref.cycle,
+                sap_location=sap_location,
+                physical_location=physical_location,
+                sub_location=sub_location,
+                quantity=quantity,
+                counter_name=counter_name,
+                receive_date=receive_date,
+                serial_number=serial_number,
+                validation_errors=[],
+                is_valid=True,
+                created_by=curr_user,
+                updated_by=curr_user,
+            )
+            count_record = CountRecord.objects.create(
+                part=part,
+                cycle=batch_ref.cycle,
+                batch=batch_ref,
+                source=batch_ref.source,
+                source_record_key=str(upload_detail.id),
+                sap_location=sap_location,
+                physical_location=physical_location,
+                sub_location=sub_location,
+                quantity=quantity,
+                counter_name=counter_name,
+                receive_date=receive_date,
+                serial_number=serial_number,
+                initial_quantity=quantity,
+                entered_by=curr_user,
+                entered_at=now,
+                accepted_at=now,
+                accepted_by=curr_user,
+                editable=False,
+            )
+            update_variance_count(count_record)
+
+            batch_ref.imported_count += 1
+            batch_ref.updated_by = curr_user
+            batch_ref.save(update_fields=["imported_count", "updated_by", "updated_at"])
+    except (DatabaseError, ValidationError, ValueError) as e:
+        messages.error(request, f"Could not add count record. {clean_errors(e)}")
+        return redirect("count:count_batch", batch_id=batch_id)
+
+    messages.success(request, "Count record added successfully.")
+    return redirect("count:count_batch", batch_id=batch_id)
+
+
+@login_required
+@require_POST
 def count_batch_edit_imported(request, item_id):
     curr_user = request.user
     context = get_basic_info(request)
@@ -218,55 +411,192 @@ def count_batch_edit_imported(request, item_id):
 
     can_act, msg = check_permission(curr_user, plant, PERMISSION, True)
     if not can_act:
-        messages.error(request, mark_safe(f"You do NOT have permission to view counter roster. {msg}"))
+        messages.error(request, mark_safe(f"You do NOT have permission to edit count records. {msg}"))
         return redirect("count:count_upload")
 
     active_cycle_ref = context["cycle_ref"]
-    if not active_cycle_ref:
-        messages.error(request, "No active cycle is available.")
+    if not active_cycle_ref or not context["active_cycle_can_modify_counts"]:
+        messages.error(request, "Count records cannot be modified for the active cycle.")
         return redirect("count:count_upload")
 
-    upload_record = TempCountLoadDetail.objects.filter(pk=item_id).first()
-    if not upload_record:
+    batch_id = (
+        TempCountLoadDetail.objects.filter(
+            pk=item_id,
+            batch__cycle__plant=plant,
+            batch__upload_with_tag=False,
+        )
+        .values_list("batch_id", flat=True)
+        .first()
+    )
+    if not batch_id:
         messages.error(request, "The uploaded record was not found.")
         return redirect("count:count_upload")
 
-    count_record = CountRecord.objects.filter(batch=upload_record.batch, source_record_key=item_id).first()
-    if not count_record:
-        messages.error(request, "The corresponding count record was not found.")
-        return redirect("count:count_batch", batch_id=upload_record.batch.id)
-    post_data = request.GET
-    print(post_data)
-    sap_location = post_data.get("sap_location", "")
-    quantity = post_data.get("quantity", "")
-    sub_location = post_data.get("sub_location", "")
-    tag_number = post_data.get("tag_number", "")
-    physical_location = post_data.get("physical_location", "")
-    if not sap_location or not quantity:
-        messages.error(request, "SAP location and quantity are required.")
-        return redirect("count:count_batch", batch_id=upload_record.batch.id)
-    sap_ref = CycleSAPLocation.objects.filter(plan=plant, cycle=active_cycle_ref, sap_location__code=sap_location).first()
-    if not sap_ref:
-        messages.error(request, f"SAP location '{sap_location}' does not exist in current cycle.")
-        return redirect("count:count_batch", batch_id=upload_record.batch.id)
-    physical_location_ref = CyclePhysicalLocation.objects.filter(
-        plan=plant, cycle=active_cycle_ref, physical_location__name=physical_location
-    ).first()
-    if not physical_location_ref:
-        messages.error(request, f"Physical location '{physical_location}' does not exist in current cycle.")
-        return redirect("count:count_batch", batch_id=upload_record.batch.id)
-    sub_location_ref = CycleSubLocation.objects.filter(plan=plant, cycle=active_cycle_ref, sub_location__name=sub_location).first()
-    if not sub_location_ref:
-        messages.error(request, f"Sub location '{sub_location}' does not exist in current cycle.")
-        return redirect("count:count_batch", batch_id=upload_record.batch.id)
+    sap_code = request.POST.get("sap_location", "").strip().upper()
+    location_name = request.POST.get("location", "").strip()
+    sub_location_name = request.POST.get("sub_location", "").strip()
+    quantity_value = request.POST.get("quantity", "").strip()
+    counter_name = request.POST.get("counter_name", "").strip()
+    receive_date = request.POST.get("receive_date", "").strip()
+    serial_number = request.POST.get("serial_number", "").strip()
+    if not sap_code or not location_name or not quantity_value:
+        messages.error(request, "SAP Location, Location and Qty are required.")
+        return redirect("count:count_batch", batch_id=batch_id)
 
-    tag_range = CycleTagRange.objects.filter(plan=plant, cycle=active_cycle_ref, tag_number=tag_number).first()
-    if not tag_range:
-        messages.error(request, f"Tag number '{tag_number}' does not exist in current cycle.")
-        return redirect("count:count_batch", batch_id=upload_record.batch.id)
+    try:
+        quantity = CountRecord._meta.get_field("quantity").clean(quantity_value, None)
+    except ValidationError:
+        messages.error(request, "Qty must be a valid number of 0 or more.")
+        return redirect("count:count_batch", batch_id=batch_id)
+    if not quantity.is_finite() or quantity < 0:
+        messages.error(request, "Qty must be a valid number of 0 or more.")
+        return redirect("count:count_batch", batch_id=batch_id)
 
-    # sap_location = SAPLocation.objects.filter(code=).first()
-    return redirect("count:count_batch", batch_id=upload_record.batch.id)
+    field_limits = {
+        "Location": (location_name, 160),
+        "Sub Location": (sub_location_name, 160),
+        "Counter": (counter_name, 160),
+        "Receive Date": (receive_date, 80),
+        "S/N": (serial_number, 80),
+    }
+    for field_name, (value, limit) in field_limits.items():
+        if len(value) > limit:
+            messages.error(request, f"{field_name} cannot exceed {limit} characters.")
+            return redirect("count:count_batch", batch_id=batch_id)
+
+    sap_scope = _count_sap_scope(curr_user, plant)
+    if sap_scope is not None and sap_code not in sap_scope:
+        messages.error(request, f"SAP Location {sap_code} is outside your approved scope.")
+        return redirect("count:count_batch", batch_id=batch_id)
+
+    try:
+        with transaction.atomic():
+            upload_record = (
+                TempCountLoadDetail.objects.select_for_update(of=("self",))
+                .filter(pk=item_id, batch__cycle__plant=plant, batch__upload_with_tag=False)
+                .first()
+            )
+            if not upload_record:
+                messages.error(request, "The uploaded record was not found.")
+                return redirect("count:count_upload")
+
+            batch_ref = CountLoadBatch.objects.select_for_update().filter(pk=upload_record.batch_id).first()
+            if not batch_ref or batch_ref.cycle_id != active_cycle_ref.id or batch_ref.status != "Imported":
+                messages.error(request, "Only records in an imported batch in the active cycle can be edited.")
+                return redirect("count:count_batch", batch_id=upload_record.batch_id)
+            if batch_ref.created_by_id != curr_user.id:
+                messages.error(request, "Only the uploader can edit records in this batch.")
+                return redirect("count:count_batch", batch_id=upload_record.batch_id)
+
+            count_record = (
+                CountRecord.objects.select_for_update()
+                .filter(
+                    batch=batch_ref,
+                    cycle=active_cycle_ref,
+                    source=batch_ref.source,
+                    source_record_key=str(upload_record.id),
+                )
+                .first()
+            )
+            if not count_record or not upload_record.part_id or count_record.part_id != upload_record.part_id:
+                messages.error(request, "The corresponding count record was not found.")
+                return redirect("count:count_batch", batch_id=batch_ref.id)
+            if (
+                AuditRecord.objects.filter(source_count_record=count_record).exists()
+                or AuditCorrection.objects.filter(count_record=count_record).exists()
+            ):
+                messages.error(request, "This count record is locked for auditing.")
+                return redirect("count:count_batch", batch_id=batch_ref.id)
+            if sap_scope is not None and count_record.sap_location.code not in sap_scope:
+                messages.error(request, "This count record is outside your approved scope.")
+                return redirect("count:count_batch", batch_id=batch_ref.id)
+
+            cycle_sap_location = (
+                CycleSAPLocation.objects.filter(
+                    plant=plant,
+                    cycle=batch_ref.cycle,
+                    sap_location__code=sap_code,
+                    is_active=True,
+                )
+                .select_related("sap_location")
+                .first()
+            )
+            if not cycle_sap_location:
+                messages.error(request, f"SAP Location {sap_code} does not exist in this cycle.")
+                return redirect("count:count_batch", batch_id=batch_ref.id)
+            sap_location = cycle_sap_location.sap_location
+
+            cycle_physical_location = (
+                CyclePhysicalLocation.objects.filter(
+                    plant=plant,
+                    cycle=batch_ref.cycle,
+                    physical_location__sap_location=sap_location,
+                    physical_location__name=location_name,
+                    is_active=True,
+                )
+                .select_related("physical_location")
+                .first()
+            )
+            if not cycle_physical_location:
+                messages.error(request, f"Location {location_name} does not exist in {sap_code}.")
+                return redirect("count:count_batch", batch_id=batch_ref.id)
+            physical_location = cycle_physical_location.physical_location
+
+            sub_location = None
+            if sub_location_name:
+                cycle_sub_location = (
+                    CycleSubLocation.objects.filter(
+                        plant=plant,
+                        cycle=batch_ref.cycle,
+                        sub_location__physical_location=physical_location,
+                        sub_location__name=sub_location_name,
+                        is_active=True,
+                    )
+                    .select_related("sub_location")
+                    .first()
+                )
+                if not cycle_sub_location:
+                    messages.error(
+                        request,
+                        f"Sub Location {sub_location_name} does not exist in {sap_code} > {location_name}.",
+                    )
+                    return redirect("count:count_batch", batch_id=batch_ref.id)
+                sub_location = cycle_sub_location.sub_location
+
+            old_sap_location_id = count_record.sap_location_id
+            if old_sap_location_id != sap_location.id:
+                delete_variance_count(count_record)
+
+            now = timezone.now()
+            counter_name = counter_name.title()
+            count_record.sap_location = sap_location
+            count_record.physical_location = physical_location
+            count_record.sub_location = sub_location
+            count_record.quantity = quantity
+            count_record.counter_name = counter_name
+            count_record.receive_date = receive_date
+            count_record.serial_number = serial_number
+            count_record.entered_by = curr_user
+            count_record.entered_at = now
+            count_record.save()
+
+            upload_record.sap_location = sap_location
+            upload_record.physical_location = physical_location
+            upload_record.sub_location = sub_location
+            upload_record.quantity = quantity
+            upload_record.counter_name = counter_name
+            upload_record.receive_date = receive_date
+            upload_record.serial_number = serial_number
+            upload_record.updated_by = curr_user
+            upload_record.save()
+
+            update_variance_count(count_record)
+    except (DatabaseError, ValidationError, ValueError) as e:
+        messages.error(request, f"Could not update count record. {clean_errors(e)}")
+        return redirect("count:count_batch", batch_id=batch_id)
+
+    messages.success(request, "Count record updated successfully.")
+    return redirect("count:count_batch", batch_id=batch_ref.id)
 
 
 @login_required
@@ -326,6 +656,8 @@ def count_batch_confirm(request, batch_id):
                             physical_location_id=count_detail.physical_location_id,
                             sub_location_id=count_detail.sub_location_id,
                             tag_number=count_detail.tag_number,
+                            receive_date=count_detail.receive_date,
+                            serial_number=count_detail.serial_number,
                             quantity=count_detail.quantity,
                             counter_name=count_detail.counter_name,
                             initial_quantity=count_detail.quantity,
@@ -345,6 +677,8 @@ def count_batch_confirm(request, batch_id):
                             source=batch_ref.source,
                             status="Pending",
                             tag_number=count_detail.tag_number,
+                            receive_date=count_detail.receive_date,
+                            serial_number=count_detail.serial_number,
                             quantity=count_detail.quantity,
                             counter_name=count_detail.counter_name,
                             sap_location=count_detail.sap_location,
@@ -395,7 +729,7 @@ def count_batch_confirm(request, batch_id):
 
 
 @login_required
-def cuount_batch_revoke(request, batch_id):
+def count_batch_revoke(request, batch_id):
     curr_user = request.user
     curr_time = datetime.now().astimezone()
     context = get_basic_info(request)

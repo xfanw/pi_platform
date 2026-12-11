@@ -64,7 +64,7 @@ def sap_part_setup(request):
 
     # Bottom Display
     sap_part_lines = line_set.order_by("part__part_number", "sap_location__code")
-    updated_context = get_paginated_obj(sap_part_lines, request.GET.get("page_num", 1), request.GET.get("per_page_element", 30))
+    updated_context = get_paginated_obj(sap_part_lines, request.GET.get("page_num", 1), request.GET.get("per_page_element", 12))
     context["sap_part_line_row_count"] = sap_part_lines.count()
     context.update(updated_context)
 

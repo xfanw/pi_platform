@@ -85,16 +85,14 @@ def part_batch_upload(curr_file, sheet_name, plant, cycle, actor):
                 curr_desc = text_val(row[1]).strip() if row[1] else ""
                 curr_price = row[2] if row[2] else 0
                 curr_bu = text_val(row[3]).strip() if row[3] else ""
-                if not curr_part_number or not curr_price or not curr_bu:
+                if not curr_part_number or not curr_bu:
                     curr_valid = False
-                    curr_error.append("PN, MAP$, BU are required. This line has empty fields. ")
+                    curr_error.append("PN, BU are required. This line has empty fields. ")
 
                 try:
                     curr_price = float(curr_price)
-                except ValueError:
+                except:
                     curr_price = 0
-                    curr_valid = False
-                    curr_error.append("MAP$ must be a valid number. ")
 
                 part_list.append(
                     TempPartDetail(

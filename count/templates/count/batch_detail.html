@@ -15,8 +15,8 @@
       {% csrf_token %}<button class='btn btn-primary' type="submit">Confirm Import</button>
     </form>
     {% endif %}
-    {% if batch.status == 'Imported' and active_cycle_can_modify_counts %}
-      <button class='btn btn-sm btn-primary' type='button' onclick='show_under_developing()'>Add Record</button>
+    {% if batch.status == 'Imported' and active_cycle_can_modify_counts and batch.created_by_id == request.user.id %}
+      <button class='btn btn-sm btn-primary' type='button' onclick="add_count_record('{% url 'count:count_batch_add_record' batch.id %}')">Add Record</button>
     {% endif %}
   </div>
 </div>
@@ -64,7 +64,7 @@
 </section>
 <section class="card bulk-preview-card">
   <div class="scroll"><table class="bulk-preview-table">
-    <thead><tr><th>Row</th><th>PN</th><th>SAP Location</th><th>Location</th><th>Sub Location</th><th>Tag Number</th><th>Qty</th><th>Counter</th><th>Validation</th>
+    <thead><tr><th>Row</th><th>PN</th><th>SAP Location</th><th>Location</th><th>Sub Location</th><th>Receive Date</th><th>Serial Number</th><th>Qty</th><th>Counter</th><th>Validation</th>
     {% if batch.status == 'Imported' %}<th>Edit</th>{% endif %}
     </tr></thead>
     <tbody>
@@ -75,15 +75,27 @@
         <td><span class="role-tag">{{ row.sap_location.code|default:"--" }}</span></td>
         <td>{{ row.physical_location.name|default:"--" }}</td>
         <td>{{ row.sub_location.name|default:"--" }}</td>
-        <td>{{ row.tag_number|default:"--" }}</td>
+        <td>{{ row.receive_date|default:"--" }}</td>
+        <td>{{ row.serial_number|default:"--" }}</td>
         <td>{{ row.quantity|default:"--" }}</td>
         <td>{{ row.counter_name|default:"--" }}</td>
         <td>{% if row.is_valid %}<span class="positive"><b>Ready</b></span>{% else %}<span class="negative"><b>Fix required</b></span>{% for error in row.validation_errors %}<small>{{ error }}</small>{% endfor %}{% endif %}</td>
         {% if batch.status == 'Imported' %}
-        {% comment %} <td><button type='button' class='btn btn-sm btn-primary' onclick="edit_imported_record('{{ row.id }}', '{{ row.part.part_number|default:"" }}', '{{ row.quantity|floatformat:-2|default:"" }}', '{{ row.sap_location.code|default:"" }}', '{{ row.physical_location.name|default:"" }}', '{{ row.sub_location.name|default:"" }}', '{{ row.tag_number|default:"" }}')">Edit</button></td> {% endcomment %}
         <td>
-        {% if active_cycle_can_modify_counts %}
-        <button type='button' class='btn btn-sm btn-primary' onclick="show_under_developing()">Edit</button>
+        {% if active_cycle_can_modify_counts and row.imported_record and batch.created_by_id == request.user.id %}
+        <button
+          type="button"
+          class="btn btn-sm btn-primary"
+          onclick="edit_imported_record(this, '{% url 'count:count_batch_edit_imported' row.id %}')"
+          data-part-number="{{ row.imported_record.part.part_number }}"
+          data-sap-location="{{ row.imported_record.sap_location.code }}"
+          data-location="{{ row.imported_record.physical_location.name|default:'' }}"
+          data-sub-location="{{ row.imported_record.sub_location.name|default:'' }}"
+          data-quantity="{{ row.imported_record.quantity }}"
+          data-counter-name="{{ row.imported_record.counter_name|default:'' }}"
+          data-receive-date="{{ row.imported_record.receive_date|default:'' }}"
+          data-serial-number="{{ row.imported_record.serial_number|default:'' }}"
+        >Edit</button>
         {% else %}
         <span class="mut">Locked</span>
         {% endif %}
@@ -91,7 +103,7 @@
         {% endif %}
       </tr>
     {% empty %}
-      <tr><td colspan="{% if batch.status == 'Imported' %}11{% else %}9{% endif %}">No rows match the current filters.</td></tr>
+      <tr><td colspan="99">No rows match the current filters.</td></tr>
     {% endfor %}
     </tbody>
   </table></div>
@@ -114,5 +126,7 @@
 {% endblock %}
 
 {% block scripts %}
-<script src="{% static 'count/batches.js' %}?v=1.0"></script>
+{{ count_batch_headers|json_script:"count-batch-headers" }}
+<div id="count-batch-csrf" hidden>{% csrf_token %}</div>
+<script src="{% static 'count/batches.js' %}?v=1.2"></script>
 {% endblock %}

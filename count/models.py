@@ -21,6 +21,7 @@ class CountLoadBatch(TimeStampedModel):
     part_count = models.PositiveIntegerField(default=0)
     ex_part_count = models.PositiveIntegerField(default=0)
     imported_count = models.PositiveIntegerField(default=0)
+    upload_with_tag = models.BooleanField(default=False)
 
     class Meta:
         indexes = [
@@ -45,6 +46,8 @@ class TempCountLoadDetail(TimeStampedModel):
     counter_name = models.CharField(max_length=160, blank=True)
     validation_errors = models.JSONField(default=list, blank=True)
     is_valid = models.BooleanField(default=False)
+    receive_date = models.CharField(max_length=80, blank=True, null=True)
+    serial_number = models.CharField(max_length=80, blank=True)
 
 
 class CountRecord(models.Model):
@@ -59,6 +62,8 @@ class CountRecord(models.Model):
     tag_number = models.CharField(max_length=80, blank=True)
     quantity = models.DecimalField(max_digits=QUANTITY_MAX_DIGITS, decimal_places=QUANTITY_DECIMAL_PLACES)
     counter_name = models.CharField(max_length=160, blank=True)
+    receive_date = models.CharField(max_length=80, blank=True, null=True)
+    serial_number = models.CharField(max_length=80, blank=True)
     initial_quantity = models.DecimalField(max_digits=QUANTITY_MAX_DIGITS, decimal_places=QUANTITY_DECIMAL_PLACES)
     entered_by = models.ForeignKey(User, null=True, blank=True, on_delete=models.CASCADE, related_name="entered_count_records")
     entered_at = models.DateTimeField(null=True)
@@ -96,6 +101,8 @@ class CountIntakeException(TimeStampedModel):
     )
     sub_location = models.ForeignKey(SubLocation, null=True, blank=True, on_delete=models.CASCADE, related_name="count_exceptions")
     tag_number = models.CharField(max_length=80, blank=True)
+    receive_date = models.CharField(max_length=80, blank=True, null=True)
+    serial_number = models.CharField(max_length=80, blank=True)
     raw_part_number = models.CharField(max_length=80)
     quantity = models.DecimalField(max_digits=QUANTITY_MAX_DIGITS, decimal_places=QUANTITY_DECIMAL_PLACES)
     counter_name = models.CharField(max_length=160, blank=True)

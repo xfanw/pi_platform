@@ -94,7 +94,7 @@ def location_setup(request):
         .select_related("sap_location")
         .prefetch_related(Prefetch("sub_locations", queryset=SubLocation.objects.filter(plant=plant), to_attr="edit_sub_locations"))
     )
-    updated_context = get_paginated_obj(location_rows, request.GET.get("page_num", 1), request.GET.get("per_page_element", 30))
+    updated_context = get_paginated_obj(location_rows, request.GET.get("page_num", 1), request.GET.get("per_page_element", 12))
     context["location_row_count"] = location_rows.count()
     context.update(updated_context)
 

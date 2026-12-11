@@ -49,10 +49,10 @@ def ex_part_setup(request):
     context["search"] = search
     context["sap_location_filter"] = sap_location_filter
     context["sap_locations"] = SAPLocation.objects.filter(plant=plant).order_by("code")
-    
+
     # Bottom Display
     ex_part_lines = ex_set.order_by("part__part_number", "sap_location__code")
-    updated_context = get_paginated_obj(ex_part_lines, request.GET.get("page_num", 1), request.GET.get("per_page_element", 30))
+    updated_context = get_paginated_obj(ex_part_lines, request.GET.get("page_num", 1), request.GET.get("per_page_element", 12))
     context["ex_part_line_row_count"] = ex_part_lines.count()
     context.update(updated_context)
 
@@ -102,7 +102,9 @@ def ex_part_create(request):
     raw_ids = post_data.getlist("sap_location_ids")
     sap_location_refs = []
     if raw_ids:
-        if any(not value.isascii() or not value.isdecimal() or len(value) > 19 or int(value) > 9223372036854775807 for value in raw_ids):
+        if any(
+            not value.isascii() or not value.isdecimal() or len(value) > 19 or int(value) > 9223372036854775807 for value in raw_ids
+        ):
             messages.error(request, "Invalid SAP Location selection.")
             return redirect("cycles:ex_part_setup")
         selected_ids = {int(value) for value in raw_ids}
@@ -136,17 +138,19 @@ def ex_part_create(request):
         return redirect("cycles:ex_part_setup")
 
     try:
-        ExcludedPart.objects.bulk_create([
-            ExcludedPart(
-                cycle=active_cycle_ref,
-                sap_location_id=sap_location_id,
-                part=part_ref,
-                reason=reason,
-                created_by=curr_user,
-                updated_by=curr_user,
-            )
-            for sap_location_id in target_ids
-        ])
+        ExcludedPart.objects.bulk_create(
+            [
+                ExcludedPart(
+                    cycle=active_cycle_ref,
+                    sap_location_id=sap_location_id,
+                    part=part_ref,
+                    reason=reason,
+                    created_by=curr_user,
+                    updated_by=curr_user,
+                )
+                for sap_location_id in target_ids
+            ]
+        )
     except IntegrityError:
         messages.error(request, "The exclusions could not be created due to a conflicting record. No changes were saved.")
         return redirect("cycles:ex_part_setup")
@@ -326,9 +330,9 @@ def ex_part_batch_confirm(request, batch_id):
 
             details = list(detail_set.values_list("part_id", "sap_location_id", "reason"))
             existing = set(
-                ExcludedPart.objects.filter(
-                    cycle=active_cycle_ref, part_id__in={part_id for part_id, _, _ in details}
-                ).values_list("part_id", "sap_location_id")
+                ExcludedPart.objects.filter(cycle=active_cycle_ref, part_id__in={part_id for part_id, _, _ in details}).values_list(
+                    "part_id", "sap_location_id"
+                )
             )
             new_exclusions = []
             skipped = 0

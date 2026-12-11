@@ -6,7 +6,7 @@ from variance.app_views.by_location import variance_by_location
 from variance.app_views.post_batches import post_batches_view, post_batch_detail, post_batch_confirm
 from variance.app_views.live_report import post_batch_create, variance_export
 from variance.app_views.by_part import add_comment, add_decision, variance_by_part
-from variance.app_views.live_report import get_comment
+from variance.app_views.live_report import add_live_comment, get_comment
 from variance.app_views.live_report import variance_live_report
 
 app_name = "variance"
@@ -26,6 +26,7 @@ urlpatterns += [
 urlpatterns += [
     path("variance_live_report", variance_live_report, name="variance_live_report"),
     path("get_comment", get_comment, name="get_comment"),
+    path("add_live_comment", add_live_comment, name="add_live_comment"),
     path("post_batch_create", post_batch_create, name="post_batch_create"),
     path("variance_export", variance_export, name="variance_export"),
 ]

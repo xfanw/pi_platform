@@ -61,7 +61,8 @@
   <div class="filter-actions"><button class='btn btn-sm btn-primary' type="submit">Apply</button><a class="btn btn-sm btn-outline-primary" href="{% url 'cycles:tag_setup' %}">Clear</a></div>
 </form></section>
 
-<section class="card location-data-card tag-range-card"><div class="table-section-head"><div><h2>Current PI Tag Ranges</h2><p class="mut">A range cannot be removed after an accepted Count Record uses one of its tags.</p></div><span class="record-count">{{ tag_range_row_count }} range{{ tag_range_row_count|pluralize }}</span></div><div class="scroll"><table class="location-table"><thead><tr><th>SAP Location</th><th>Location</th><th class="num">Start</th><th class="num">End</th><th class="num">Tags</th><th>Action</th></tr></thead><tbody>
+<section class="card location-data-card tag-range-card"><div class="table-section-head"><div><h2>Current PI Tag Ranges</h2><p class="mut">A range cannot be removed after an accepted Count Record uses one of its tags.</p></div><span class="record-count">{{ tag_range_row_count }} range{{ tag_range_row_count|pluralize }}</span></div>
+<div class="scroll" style="max-height: 72vh;"><table class="location-table"><thead class="thead-sticky"><tr><th>SAP Location</th><th>Location</th><th class="num">Start</th><th class="num">End</th><th class="num">Tags</th><th>Action</th></tr></thead><tbody>
 {% for item in current_page_obj.object_list %}<tr>
 <td><b>{{ item.sap_location.code }}</b></td>
 <td>{{ item.physical_location.name }}</td>

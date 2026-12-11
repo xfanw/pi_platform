@@ -1,6 +1,6 @@
 "use strict";
 
-function show_comments(part_number) {
+function show_comments(part_number, selectedIndex = 0) {
     $.ajax({
         url: "/variance/get_comment",
         data: {
@@ -24,6 +24,8 @@ function show_comments(part_number) {
                             })[character],
                     );
                 const reviewRows = Array.isArray(response.review_rows) ? response.review_rows : [];
+                const csrfInput = document.querySelector("#live-comment-csrf [name=csrfmiddlewaretoken]");
+                const canComment = Boolean(response.can_comment && csrfInput);
                 const statusClasses = {
                     Posted: "posted",
                     "To Post": "to-post",
@@ -83,11 +85,17 @@ function show_comments(part_number) {
                     } else {
                         html_text += `<p class="mut">No comments yet.</p>`;
                     }
+                    if (canComment) {
+                        html_text += `<div class="input-group mt-2">
+                        <input type="text" class="form-control live-comment-input" maxlength="2000" placeholder="Add evidence, explanation or follow-up">
+                        <button type="button" class="btn btn-sm btn-outline-primary live-comment-add" data-variance-id="${escapeHtml(row.variance_id)}">Add Comment</button>
+                        </div>`;
+                    }
                     html_text += `</div></div>`;
                 }
 
                 Swal.fire({
-                    title: `Live Comments`,
+                    title: `Live Comments - ${escapeHtml(part_number)}`,
                     html: html_text,
                     confirmButtonColor: "#3085d6",
                     confirmButtonText: `OK`,
@@ -105,7 +113,43 @@ function show_comments(part_number) {
                             });
                         };
                         locationSelect.addEventListener("change", showSelectedLocation);
+                        if (selectedIndex < reviewRows.length) {
+                            locationSelect.value = String(selectedIndex);
+                        }
                         showSelectedLocation();
+
+                        popup.querySelectorAll(".live-comment-add").forEach((button) => {
+                            button.addEventListener("click", () => {
+                                const input = button.parentElement.querySelector(".live-comment-input");
+                                const comment = input.value.trim();
+                                if (!comment) {
+                                    show_top_right_error("error", "Comment cannot be empty.");
+                                    return;
+                                }
+                                button.disabled = true;
+                                $.ajax({
+                                    url: "/variance/add_live_comment",
+                                    method: "POST",
+                                    data: {
+                                        variance_id: button.dataset.varianceId,
+                                        comment: comment,
+                                        csrfmiddlewaretoken: csrfInput ? csrfInput.value : "",
+                                    },
+                                    success: function (addResponse) {
+                                        if (addResponse.status !== "success") {
+                                            button.disabled = false;
+                                            show_top_right_error(addResponse.status || "error", addResponse.msg || "Unable to add comment.");
+                                            return;
+                                        }
+                                        show_comments(part_number, Number(locationSelect.value));
+                                    },
+                                    error: function () {
+                                        button.disabled = false;
+                                        show_json_message("error", "Connection Error.");
+                                    },
+                                });
+                            });
+                        });
                     },
                 }).then(function (result) {
                     if (result.isConfirmed) {

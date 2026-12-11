@@ -75,7 +75,7 @@ def count_result(request):
     count_records_ordered = count_records.order_by("-id").select_related(
         "part", "sap_location", "physical_location", "sub_location", "entered_by"
     )
-    updated_context = get_paginated_obj(count_records_ordered, request.GET.get("page_num", 1), request.GET.get("per_page_element", 30))
+    updated_context = get_paginated_obj(count_records_ordered, request.GET.get("page_num", 1), request.GET.get("per_page_element", 12))
     context["count_record_row_count"] = count_records_ordered.count()
     context.update(updated_context)
 

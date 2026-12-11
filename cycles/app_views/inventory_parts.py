@@ -48,7 +48,7 @@ def part_setup(request):
 
     # Bottom Display
     part_range_rows = part_range_set.order_by("-id")
-    updated_context = get_paginated_obj(part_range_rows, request.GET.get("page_num", 1), request.GET.get("per_page_element", 30))
+    updated_context = get_paginated_obj(part_range_rows, request.GET.get("page_num", 1), request.GET.get("per_page_element", 12))
     context["part_range_row_count"] = part_range_rows.count()
     context.update(updated_context)
 

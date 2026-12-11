@@ -103,17 +103,18 @@
   <div class="table-section-head"><div><h2>SAP Location</h2><p class="mut">Each separated row is one SAP Location. Location and Sub-location maintenance is managed on its dedicated page.</p></div><div class="page-actions">
   <button class="btn btn-sm btn-primary" type="button" onclick="add_sap_location()">Add SAP Location</button>
   <button class="btn btn-sm btn-outline-success" type="button" onclick="upload_sap_location()">Upload SAP Locations</button>
-  <a class="btn btn-sm btn-outline-primary" href="{% url 'site_setting:location_setup' %}">Manage Loc & Sub-Loc</a></div></div>
-  <div class="scroll"><table class="setup-table setup-edit-table">
-    <thead><tr><th>Ownership</th><th>SAP Location</th><th>Inventory Type</th><th>Count Methods</th><th>Address</th><th class="center">Locations</th><th class="center">Sub-locations</th><th>Active</th><th class='center'>Action</th></tr></thead>
+  {% comment %} <a class="btn btn-sm btn-outline-primary" href="{% url 'site_setting:location_setup' %}">Manage Loc & Sub-Loc</a> {% endcomment %}
+  </div></div>
+  <div class="scroll" style="max-height: 72vh;"><table class="setup-table setup-edit-table sortable-table">
+    <thead class="thead-sticky"><tr><th>Ownership</th><th>SAP Location</th><th>Inventory Type</th><th>Count Methods</th><th>Address</th><th class="center">Locations</th><th class="center">Sub-locations</th><th>Active</th><th class='center'>Action</th></tr></thead>
     <tbody>
     {% for item in sap_locations %}
       <tr>
-        <td><select disabled name="department_id" id="department_id_{{ item.pk }}" form="sap-location-{{ item.pk }}" aria-label="Ownership for {{ item.code }}">{% for department in departments %}<option value="{{ department }}" {% if item.department == department %}selected{% endif %}>{{ department }}</option>{% endfor %}</select></td>
-        <td><input disabled name="code" id="code_{{ item.pk }}" value="{{ item.code }}" maxlength="16" required form="sap-location-{{ item.pk }}" aria-label="SAP Location code for {{ item.code }}" onkeyup='upper_case(this)'></td>
-        <td><select disabled name="inventory_type" id="inventory_type_{{ item.pk }}" form="sap-location-{{ item.pk }}" aria-label="Inventory Type for {{ item.code }}">{% for inventory_type in inventory_types %}<option value="{{ inventory_type }}" {% if item.inventory_type == inventory_type %}selected{% endif %}>{{ inventory_type }}</option>{% endfor %}</select></td>
+        <td data-sort="{{ item.department }}"><select disabled name="department_id" id="department_id_{{ item.pk }}" form="sap-location-{{ item.pk }}" aria-label="Ownership for {{ item.code }}">{% for department in departments %}<option value="{{ department }}" {% if item.department == department %}selected{% endif %}>{{ department }}</option>{% endfor %}</select></td>
+        <td data-sort="{{ item.code }}"><input disabled name="code" id="code_{{ item.pk }}" value="{{ item.code }}" maxlength="16" required form="sap-location-{{ item.pk }}" aria-label="SAP Location code for {{ item.code }}" onkeyup='upper_case(this)'></td>
+        <td data-sort="{{ item.inventory_type }}"><select disabled name="inventory_type" id="inventory_type_{{ item.pk }}" form="sap-location-{{ item.pk }}" aria-label="Inventory Type for {{ item.code }}">{% for inventory_type in inventory_types %}<option value="{{ inventory_type }}" {% if item.inventory_type == inventory_type %}selected{% endif %}>{{ inventory_type }}</option>{% endfor %}</select></td>
         <td><div class="count-method-options table-method-options">{% for entry_method in entry_methods %}<label><input disabled type="checkbox" name="count_methods" id="count_methods_{{ item.pk }}_{{ forloop.counter }}" value="{{ entry_method }}" form="sap-location-{{ item.pk }}" {% if entry_method in item.configured_entry_methods %}checked{% endif %}> {{ entry_method }}</label>{% endfor %}</div></td>
-        <td><input disabled name="address" id="address_{{ item.pk }}" value="{{ item.address }}" maxlength="160" form="sap-location-{{ item.pk }}" aria-label="Address for {{ item.code }}"></td>
+        <td data-sort="{{ item.address }}"><input disabled name="address" id="address_{{ item.pk }}" value="{{ item.address }}" maxlength="160" form="sap-location-{{ item.pk }}" aria-label="Address for {{ item.code }}"></td>
         <td class="center">{{ item.setup_active_locations }} / {{ item.setup_total_locations }}</td>
         <td class="center">{{ item.setup_active_sub_locations }} / {{ item.setup_total_sub_locations }}</td>
         <td class="center"><input data-readonly type="checkbox" name="is_active" id="is_active_{{ item.pk }}" value="active" form="sap-location-{{ item.pk }}" {% if item.is_active %}checked{% endif %} aria-label="{{ item.code }} active"></td>

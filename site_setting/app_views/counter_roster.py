@@ -44,7 +44,7 @@ def counter_setup(request):
         )
 
     # Bottom Display
-    updated_context = get_paginated_obj(roster, request.GET.get("page_num", 1), request.GET.get("per_page_element", 30))
+    updated_context = get_paginated_obj(roster, request.GET.get("page_num", 1), request.GET.get("per_page_element", 12))
     context["roster_row_count"] = roster.count()
     context.update(updated_context)
     return render(request, "site_setting/counter_setup.html", context)

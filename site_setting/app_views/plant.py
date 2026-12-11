@@ -36,7 +36,7 @@ def plant_setup(request):
             "physical_locations__sub_locations", filter=Q(physical_locations__sub_locations__is_active=True), distinct=True
         ),
     )
-    context["sap_locations"] = sap_locations
+    context["sap_locations"] = sap_locations.order_by("department", "code")
 
     return render(request, "site_setting/plant_setup.html", context)
 

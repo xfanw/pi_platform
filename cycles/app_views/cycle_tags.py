@@ -72,7 +72,7 @@ def tag_setup(request):
         return render(request, "cycles/cycle_tags.html", context)
     # Bottom Display
     tag_range_rows = tag_range_set.order_by("-id").select_related("sap_location", "physical_location")
-    updated_context = get_paginated_obj(tag_range_rows, request.GET.get("page_num", 1), request.GET.get("per_page_element", 30))
+    updated_context = get_paginated_obj(tag_range_rows, request.GET.get("page_num", 1), request.GET.get("per_page_element", 12))
     context["tag_range_row_count"] = tag_range_rows.count()
     context.update(updated_context)
 
@@ -312,9 +312,7 @@ def tag_batch_confirm(request, batch_id):
 
     try:
         with transaction.atomic():
-            batch_ref = TempCycleTagMain.objects.select_for_update().filter(
-                id=batch_id, plant=plant, cycle=active_cycle
-            ).first()
+            batch_ref = TempCycleTagMain.objects.select_for_update().filter(id=batch_id, plant=plant, cycle=active_cycle).first()
             if not batch_ref:
                 messages.error(request, "Batch does not exist in the active cycle.")
                 return redirect("cycles:tag_setup")
@@ -322,8 +320,10 @@ def tag_batch_confirm(request, batch_id):
                 messages.error(request, "Only a valid preview batch can be confirmed.")
                 return redirect("cycles:tag_batch", batch_id=batch_id)
 
-            tag_rows = TempCycleTagDetail.objects.filter(batch=batch_ref).order_by("id").values(
-                "plant_id", "cycle_id", "sap_location_id", "physical_location_id", "start_number", "end_number", "is_valid"
+            tag_rows = (
+                TempCycleTagDetail.objects.filter(batch=batch_ref)
+                .order_by("id")
+                .values("plant_id", "cycle_id", "sap_location_id", "physical_location_id", "start_number", "end_number", "is_valid")
             )
             new_tag_ranges = []
             for row in tag_rows.iterator(chunk_size=1000):
@@ -365,9 +365,9 @@ def tag_batch_confirm(request, batch_id):
             batch_ref.confirmed_by = curr_user
             batch_ref.updated_by = curr_user
             batch_ref.updated_at = curr_time
-            batch_ref.save(update_fields=[
-                "status", "imported_count", "skipped_row", "confirmed_at", "confirmed_by", "updated_by", "updated_at"
-            ])
+            batch_ref.save(
+                update_fields=["status", "imported_count", "skipped_row", "confirmed_at", "confirmed_by", "updated_by", "updated_at"]
+            )
     except (DatabaseError, ValueError) as e:
         messages.error(request, f"Error creating Cycle Tag Ranges. {clean_errors(e)}")
         return redirect("cycles:tag_batch", batch_id=batch_id)

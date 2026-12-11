@@ -1,5 +1,99 @@
 "use strict";
 
+const countBatchFields = {
+    "PN": { name: "part_number", required: true, maxLength: 80 },
+    "SAP Location": { name: "sap_location", required: true, maxLength: 16 },
+    "Location": { name: "location", required: true, maxLength: 160 },
+    "Sub Location": { name: "sub_location", maxLength: 160 },
+    "Qty": { name: "quantity", type: "number", required: true, min: 0, step: "any" },
+    "Counter": { name: "counter_name", maxLength: 160 },
+    "Receive Date": { name: "receive_date", placeholder: "YYYY-MM-DD" },
+    "S/N": { name: "serial_number", maxLength: 80 },
+};
+
+function escape_count_batch_value(value) {
+    return String(value ?? "").replace(/[&<>"']/g, (character) => {
+        const entities = {
+            "&": "&amp;",
+            "<": "&lt;",
+            ">": "&gt;",
+            '"': "&quot;",
+            "'": "&#39;",
+        };
+        return entities[character];
+    });
+}
+
+function build_count_batch_form_fields(headers, values, readOnlyFields) {
+    return headers
+        .map((header, index) => {
+            const field = countBatchFields[header];
+            const required = field.required ? "required" : "";
+            const maxLength = field.maxLength ? `maxlength="${field.maxLength}"` : "";
+            const min = field.min !== undefined ? `min="${field.min}"` : "";
+            const step = field.step ? `step="${field.step}"` : "";
+            const readOnly = readOnlyFields.includes(field.name) ? "readonly" : "";
+            const type = field.type || "text";
+            const placeholder = field.placeholder ? `placeholder="${field.placeholder}"` : "";
+            const value = escape_count_batch_value(values[field.name]);
+            return `<div class="input-group mt-2">
+                      <label class="input-group-text" for="count-field-${index}" style="min-width: 11em;">${header}</label>
+                      <input id="count-field-${index}" class="form-control" name="${field.name}" type="${type}" value="${value}" ${required} ${maxLength} ${min} ${step} ${readOnly} ${placeholder} autocomplete="off">
+                    </div>`;
+        })
+        .join("");
+}
+
+function open_count_batch_form(actionUrl, title, confirmText, values = {}, readOnlyFields = []) {
+    const headerElement = document.getElementById("count-batch-headers");
+    const csrfInput = document.querySelector("#count-batch-csrf [name=csrfmiddlewaretoken]");
+    if (!headerElement || !csrfInput) {
+        Swal.fire({
+            title: "Unable to open count form",
+            text: "The count form could not be initialized. Refresh the page and try again.",
+            icon: "error",
+        });
+        return;
+    }
+
+    const headers = JSON.parse(headerElement.textContent);
+    const missingHeader = headers.find((header) => !countBatchFields[header]);
+    if (missingHeader) {
+        Swal.fire({
+            title: "Unable to open count form",
+            text: `The "${missingHeader}" field is not supported. Refresh the page and try again.`,
+            icon: "error",
+        });
+        return;
+    }
+
+    const formFields = build_count_batch_form_fields(headers, values, readOnlyFields);
+    Swal.fire({
+        title,
+        html: `<form id="count-batch-record-form" action="${actionUrl}" method="post">
+                 <input type="hidden" name="csrfmiddlewaretoken" value="${escape_count_batch_value(csrfInput.value)}">
+                 ${formFields}
+               </form>`,
+        showCancelButton: true,
+        confirmButtonColor: "#3085d6",
+        cancelButtonColor: "#d33",
+        confirmButtonText: confirmText,
+        allowOutsideClick: false,
+        didOpen: () => {
+            Swal.getHtmlContainer().querySelector('input:not([readonly]):not([type="hidden"])').focus();
+        },
+        preConfirm: () => {
+            const form = document.getElementById("count-batch-record-form");
+            if (!form.reportValidity()) {
+                return false;
+            }
+            Swal.getConfirmButton().disabled = true;
+            form.requestSubmit();
+            return false;
+        },
+    });
+}
+
 function upload_count_batch() {
     Swal.fire({
         title: "Upload Completed Count Template",
@@ -21,6 +115,10 @@ function upload_count_batch() {
     });
 }
 
+function add_count_record(actionUrl) {
+    open_count_batch_form(actionUrl, "Add Count Record", "Add Record");
+}
+
 function confirm_reverse(batch_id) {
     Swal.fire({
         title: "Reverse Batch Records?",
@@ -40,31 +138,16 @@ function confirm_reverse(batch_id) {
     });
 }
 
-function edit_imported_record(row_id, raw_part_number, quantity, sap_location, physical_location, sub_location, tag_number) {
-    Swal.fire({
-        title: "Edit Imported Count",
-        html: `<form id="edit_imported_record_form" action="/count/count_batch_edit_imported/${row_id}">
-                  <div class="input-group mt-2"><label class="input-group-text" for="edit_part_number" style="min-width: 10em;">P/N</label>
-                    <input id="edit_part_number" class="form-control" name="part_number" maxlength="80" readonly disabled value="${raw_part_number}"></div>
-                  <div class="input-group mt-2"><label class="input-group-text" for="edit_quantity" style="min-width: 10em;">Quantity</label>
-                    <input id="edit_quantity" class="form-control" name="quantity" inputmode="decimal" required value="${quantity}"></div>
-                  <div class="input-group mt-2"><label class="input-group-text" for="edit_sap_location" style="min-width: 10em;">SAP Location</label>
-                    <input id="edit_sap_location" class="form-control" name="sap_location" maxlength="16" required value="${sap_location}"></div>
-                  <div class="input-group mt-2"><label class="input-group-text" for="edit_physical_location" style="min-width: 10em;">Location</label>
-                    <input id="edit_physical_location" class="form-control" name="physical_location" maxlength="160" required value="${physical_location}"></div>
-                  <div class="input-group mt-2"><label class="input-group-text" for="edit_sub_location" style="min-width: 10em;">Sub Location</label>
-                    <input id="edit_sub_location" class="form-control" name="sub_location" maxlength="160" value="${sub_location}"></div>
-                  <div class="input-group mt-2"><label class="input-group-text" for="edit_tag_number" style="min-width: 10em;">Tag Number</label>
-                    <input id="edit_tag_number" class="form-control" name="tag_number" inputmode="numeric" pattern="[0-9]*" maxlength="80" value="${tag_number}"></div>
-               </form>`,
-        showCancelButton: true,
-        confirmButtonColor: "#3085d6",
-        cancelButtonColor: "#d33",
-        confirmButtonText: `Save`,
-        allowOutsideClick: false,
-    }).then(function (result) {
-        if (result.isConfirmed) {
-            $("#edit_imported_record_form").submit();
-        }
-    });
+function edit_imported_record(button, actionUrl) {
+    const values = {
+        part_number: button.dataset.partNumber,
+        sap_location: button.dataset.sapLocation,
+        location: button.dataset.location,
+        sub_location: button.dataset.subLocation,
+        quantity: button.dataset.quantity,
+        counter_name: button.dataset.counterName,
+        receive_date: button.dataset.receiveDate,
+        serial_number: button.dataset.serialNumber,
+    };
+    open_count_batch_form(actionUrl, "Edit Count Record", "Save", values, ["part_number"]);
 }

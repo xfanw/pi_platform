@@ -1,0 +1,118 @@
+{% extends "core/base.html" %}
+{% load static %}
+{% block title %}Batch Preview | PI Platform{% endblock %}
+{% block body %}
+<div class="page-head">
+  <div>
+    <a class="back-link" href="{% url 'count:count_upload' %}">← Count Result Upload</a>
+    <h1>{% if batch.status == 'Imported' %}Imported Counte Record File{% else %}FilePreview{% endif %}</h1>
+    <p class="page-sub">{{ batch.source_filename }} ·  uploaded {{ batch.created_at|date:"Y-m-d H:i" }}</p>
+  </div>
+      
+  <div class="page-actions">
+    {% if batch.status == 'Preview' and batch.error_count == 0 %}
+    <form method="post" action="{% url 'count:count_batch_confirm' batch_id=batch.id %}" onsubmit="show_loader(true)">
+      {% csrf_token %}<button class='btn btn-primary' type="submit">Confirm Import</button>
+    </form>
+    {% endif %}
+    {% if batch.status == 'Imported' and active_cycle_can_modify_counts %}
+      <button class='btn btn-sm btn-primary' type='button' onclick='show_under_developing()'>Add Record</button>
+    {% endif %}
+  </div>
+</div>
+
+{% if batch.status == 'Imported' %}
+<div class="cards bulk-preview-kpis">
+  <div class="kpi good"><span>Imported</span><strong class='fw-bold'> {{ batch.imported_count }}</strong></div>
+  <div class="kpi warm"><strong class='fw-bold'> {{ batch.status }}</strong> {{ batch.source_filename }} </div>
+</div>
+{% else %}
+<div class="cards bulk-preview-kpis">
+  <a href="?filter=all{% if search %}&amp;search={{ search|urlencode }}{% endif %}" class="kpi-link">
+    <div class="kpi cool {% if filter_type == 'all' %}active{% endif %}"><span>Total Rows</span><strong class='fw-bold'> {{ total_count }}</strong></div>
+  </a>
+  <a href="?filter=ready{% if search %}&amp;search={{ search|urlencode }}{% endif %}" class="kpi-link">
+    <div class="kpi good {% if filter_type == 'ready' %}active{% endif %}"><span>Ready</span><strong class='fw-bold'> {{ ready_count }}</strong></div>
+  </a>
+  <a href="?filter=errors{% if search %}&amp;search={{ search|urlencode }}{% endif %}" class="kpi-link">
+    <div class="kpi bad {% if filter_type == 'errors' %}active{% endif %}"><span>Errors</span><strong class="{% if error_count %}negative{% endif %} fw-bold"> {{ error_count }}</strong></div>
+  </a>
+  <div class="kpi warm"><span>Status: </span><strong class='fw-bold'> {{ batch.status }}</strong></div>
+</div>
+{% endif %}
+{% if batch.error_count %}
+<section class="card count-channel-note warning-note">
+  <b>Import is blocked</b><span>Correct every highlighted row in Excel and upload the workbook again.</span>
+</section>
+{% elif batch.status == 'Preview' %}
+<section class="card count-channel-note"><b>Ready to confirm</b><span>Review the information below. </span></section>
+{% else %}
+<section class="card count-channel-note"><b>Import complete</b><span>{{ batch.imported_count }} records were applied at {{ batch.updated_at|date:"Y-m-d H:i" }} by {{ batch.updated_by.username }}. This evidence is read-only.</span></section>
+{% endif %}
+
+<section class="card search-card">
+  <form method="get" class="frow">
+    <input type="hidden" name="filter" value="{{ filter_type }}">
+    <input type="hidden" name="per_page_element" value="{{ per_page_element }}">
+    <div class="field-grow">
+      <label for="batch-search">Search</label>
+      <input id="batch-search" type="search" name="search" value="{{ search }}" placeholder="P/N, description, SAP, location, tag or counter">
+    </div>
+    <button class="btn btn-sm btn-primary" type="submit">Search</button>
+    <a class="btn btn-sm btn-outline-primary" href="?filter={{ filter_type }}">Clear</a>
+  </form>
+</section>
+<section class="card bulk-preview-card">
+  <div class="scroll"><table class="bulk-preview-table">
+    <thead><tr><th>Row</th><th>PN</th><th>SAP Location</th><th>Location</th><th>Sub Location</th><th>Tag Number</th><th>Qty</th><th>Counter</th><th>Validation</th>
+    {% if batch.status == 'Imported' %}<th>Edit</th>{% endif %}
+    </tr></thead>
+    <tbody>
+    {% for row in current_page_obj %}
+      <tr class="{% if not row.is_valid %}bulk-error-row{% endif %}">
+        <td><b>{{ row.row_number }}</b></td>
+        <td>{% if row.part %}<b class="mono">{{ row.part.part_number }}</b>{% else %}<b class="mono text-danger">{{ row.raw_part_number|default:"--" }}</b>{% endif %}</td>
+        <td><span class="role-tag">{{ row.sap_location.code|default:"--" }}</span></td>
+        <td>{{ row.physical_location.name|default:"--" }}</td>
+        <td>{{ row.sub_location.name|default:"--" }}</td>
+        <td>{{ row.tag_number|default:"--" }}</td>
+        <td>{{ row.quantity|default:"--" }}</td>
+        <td>{{ row.counter_name|default:"--" }}</td>
+        <td>{% if row.is_valid %}<span class="positive"><b>Ready</b></span>{% else %}<span class="negative"><b>Fix required</b></span>{% for error in row.validation_errors %}<small>{{ error }}</small>{% endfor %}{% endif %}</td>
+        {% if batch.status == 'Imported' %}
+        {% comment %} <td><button type='button' class='btn btn-sm btn-primary' onclick="edit_imported_record('{{ row.id }}', '{{ row.part.part_number|default:"" }}', '{{ row.quantity|floatformat:-2|default:"" }}', '{{ row.sap_location.code|default:"" }}', '{{ row.physical_location.name|default:"" }}', '{{ row.sub_location.name|default:"" }}', '{{ row.tag_number|default:"" }}')">Edit</button></td> {% endcomment %}
+        <td>
+        {% if active_cycle_can_modify_counts %}
+        <button type='button' class='btn btn-sm btn-primary' onclick="show_under_developing()">Edit</button>
+        {% else %}
+        <span class="mut">Locked</span>
+        {% endif %}
+        </td>
+        {% endif %}
+      </tr>
+    {% empty %}
+      <tr><td colspan="{% if batch.status == 'Imported' %}11{% else %}9{% endif %}">No rows match the current filters.</td></tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+</section>
+
+<style>
+.kpi-link {
+  text-decoration: none;
+  color: inherit;
+}
+.kpi-link .kpi.active {
+  border: 2px solid #0066cc;
+  box-shadow: 0 0 8px rgba(0, 102, 204, 0.3);
+}
+.kpi-link .kpi:hover {
+  cursor: pointer;
+  opacity: 0.9;
+}
+</style>
+{% endblock %}
+
+{% block scripts %}
+<script src="{% static 'count/batches_tag.js' %}?v=1.0"></script>
+{% endblock %}
