@@ -43,10 +43,6 @@ class CycleVariance(models.Model):
             return 0
 
         if self.inventory_type == "CS":
-            if self.variance_quantity >= self.sap_quantity:
-                return 0
-            elif self.variance_quantity == 0:
-                return 100
             return round(
                 min(self.sap_quantity, self.count_quantity) / max(self.sap_quantity, self.count_quantity) * 100,
                 2,

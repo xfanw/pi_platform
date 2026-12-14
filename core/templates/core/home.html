@@ -1,7 +1,37 @@
 {% extends "core/base.html" %}
-{% load humanize %}
+{% load humanize l10n %}
 {% block title %}Home | PI Platform{% endblock %}
 {% block body %}
+<style>
+  .home-dashboard{color:#1f2937}
+  .home-dashboard .dash-heading{display:flex;align-items:baseline;gap:12px;margin-bottom:16px}
+  .dash-heading h1{font-size:24px;color:#173367;margin:0}.dash-muted{color:#5b6575;font-size:12px}
+  .dash-card{background:#fff;border-radius:14px;box-shadow:0 2px 18px rgba(16,36,80,.08);padding:16px 18px;margin-bottom:16px}
+  .dash-card h2{font-size:16px;color:#173367;margin:0}.dash-head{display:flex;justify-content:space-between;align-items:start;gap:12px;margin-bottom:12px}
+  .dash-head a,.dash-link{font-size:13px;font-weight:600;color:#2f6fd6}
+  .dash-strip{display:flex;align-items:center;gap:24px;flex-wrap:wrap}
+  .dash-cycle strong,.dash-cycle span{display:block}.dash-cycle strong{color:#173367}.dash-cycle span{font-size:12px;color:#5b6575}
+  .dash-stages{display:flex;flex:1;min-width:560px}
+  .dash-stage{position:relative;display:flex;flex:1;align-items:center;flex-direction:column;gap:5px;text-align:center;color:#94a3b8;font-size:11px}
+  .dash-stage:before{content:"";position:absolute;top:7px;right:50%;width:100%;height:2px;background:#dce3ee}
+  .dash-stage:first-child:before{display:none}.dash-stage i{z-index:1;width:16px;height:16px;background:#fff;border:2px solid #c9d3e3;border-radius:50%}
+  .dash-stage.done{color:#5b6575}.dash-stage.done i{background:#15803d;border-color:#15803d}.dash-stage.done:before{background:#15803d}
+  .dash-stage.cur{color:#173367;font-weight:700}.dash-stage.cur i{border:5px solid #2f6fd6}.dash-stage em{font-size:10px;font-style:normal;color:#2f6fd6}
+  .dash-kpis{display:grid;grid-template-columns:1fr 1fr;gap:16px}.dash-kgrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+  .dash-k{background:#f6f8fc;border-radius:10px;padding:10px;min-width:0}.dash-k span{display:block;min-height:28px;color:#5b6575;font-size:11px;font-weight:600}
+  .dash-k strong{display:block;font-size:clamp(14px,1.2vw,20px);overflow-wrap:anywhere}.dash-good{color:#15803d}.dash-bad{color:#c0273d}
+  .dash-columns{display:grid;grid-template-columns:minmax(0,1fr) 360px;gap:16px;align-items:start}
+  .dash-table-wrap{overflow:auto}.dash-table{border-collapse:collapse;width:100%;font-size:13px}
+  .dash-table th,.dash-table td{padding:9px 10px;white-space:nowrap;border-bottom:1px solid #f0f2f7}
+  .dash-table th{background:#f6f8fc;color:#5b6575;font-size:11px}.dash-table .numeric{text-align:right}
+  .dash-accuracy{border-radius:6px;padding:3px 6px;font-weight:700}.dash-accuracy.dash-good{background:#e8f5ec}.dash-accuracy.dash-bad{background:#fdecee}
+  .dash-audit-total{font-size:32px;font-weight:700}.dash-audit-row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:7px 0;border-bottom:1px solid #f0f2f7}
+  .dash-audit-label{min-width:100px}.dash-audit-metrics{flex:1;min-width:0}.dash-audit-metric{display:flex;align-items:center;gap:6px;font-size:11px}.dash-audit-metric+.dash-audit-metric{margin-top:5px}.dash-audit-metric-label{width:48px;color:#5b6575}.dash-audit-metric strong{min-width:52px;text-align:right}.dash-audit-bar{flex:1;height:6px;border-radius:4px;background:#eef1f6;overflow:hidden}.dash-audit-bar i{display:block;height:100%;background:#c0273d}.dash-audit-bar i.dash-good{background:#15803d}.dash-audit-bar i.dash-progress{background:#2f6fd6}
+  .dash-captures{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:10px}
+  .dash-capture{background:#f6f8fc;border-radius:10px;padding:10px 12px}.dash-capture span{display:block;color:#5b6575;font-size:12px}
+  @media(max-width:1250px){.dash-columns,.dash-kpis{grid-template-columns:1fr}}
+  @media(max-width:800px){.dash-stages{min-width:0;flex-basis:100%;overflow-x:auto}.dash-stage{min-width:80px}.dash-kgrid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+</style>
 {% if not plant_ref %}
   <div class="empty-state">
     <div class="empty-kicker">First-time setup</div>
@@ -9,138 +39,126 @@
     <p>Please wait for an administrator to assign you a plant and role before using the platform.</p>
   </div>
 {% else %}
-  <div class="page-heading">
-    <div><h1>{{ plant_ref.code }} — PI Overview</h1><a class="page-sub btn" href="{% url 'site_setting:plant_setup' %}">{{ plant_ref.name }}</a></div>
-    {% if cycle_ref %}<span class="cyclechip {% if cycle_ref.status == 'OPEN' %}open{% else %}closed{% endif %}">{{ cycle_ref.name }} · {{ cycle_ref.status|title }}</span>{% else %}<a class="btn" href="{% url 'cycles:cycles' %}">Create PI Cycle</a>{% endif %}
-  </div>
+<div class="home-dashboard">
+  <div class="dash-heading"><h1>{{ plant_ref.code }} — PI Overview</h1><span class="dash-muted">{{ plant_ref.name }}</span></div>
+  {% if not cycle_ref %}
+    <section class="dash-card">
+      <h2>No PI cycle yet</h2>
+      {% if user.is_superuser or "Setting.PI Cycles" in page_access_list %}<a class="dash-link" href="{% url 'cycles:cycles' %}">Create PI Cycle</a>{% endif %}
+    </section>
+  {% else %}
+    <section class="dash-card dash-strip">
+      <div class="dash-cycle"><strong>{{ cycle_ref.name }}</strong><span>Status: {{ cycle_ref.status|title }}</span></div>
+      <div class="dash-stages" aria-label="PI stages">
+        {% for stage in home_stages %}<div class="dash-stage {{ stage.state }}" title="{{ stage.tooltip }}"><i></i>{{ stage.label }}{% if stage.note %}<em>{{ stage.note }}</em>{% endif %}</div>{% endfor %}
+      </div>
+    </section>
 
-  <div class="cards">
-    <div class="kpi"><div class="lbl">SAP Locations</div><div class="val">{{ portal_sap_count|intcomma }}</div><div class="sub">{{ portal_sap_department_count|intcomma }} ownership group(s)</div></div>
-    <div class="kpi"><div class="lbl">Physical Locations</div><div class="val">{{ portal_physical_count|intcomma }}</div></div>
-    <div class="kpi"><div class="lbl">PN Master </div><div class="val">{{ portal_part_count|intcomma }}</div></div>
-    <div class="kpi"><div class="lbl">Book Lines</div><div class="val">{{ portal_book_line_count|intcomma }}</div><div class="sub">Qty {{ portal_book_qty_count|floatformat:-2|intcomma }}</div></div>
-    <div class="kpi"><div class="lbl">Count Records</div><div class="val">{{ portal_count_record_count|intcomma }}</div><div class="sub">Qty {{ portal_count_rec_count|floatformat:-2|intcomma }}</div></div>
-  </div>
-
-  {% comment %} <section class="workspace-band"> {% endcomment %}
-    <div class="workspace-title"><h2>Current operating scope</h2></div>
-    <div class="scope-grid">
-      <div><span>Plant</span><b>{{ plant_ref.code }}</b></div>
-      <div><span>PI Cycle</span><b>{% if cycle_ref %}{{ cycle_ref.name }}{% else %}Not created{% endif %}</b></div>
-      <div><span>Status</span><b>{% if cycle_ref %}{{ cycle_ref.status|title }}{% else %}Setup{% endif %}</b></div>
-      <div><span>Database</span><b>PostgreSQL</b></div>
+    {% if home_can_live or home_can_location %}
+    <div class="dash-kpis">
+      <section class="dash-card">
+        <div class="dash-head"><h2>Value</h2>{% if home_can_live %}<a href="{% url 'variance:variance_live_report' %}">Open Live Variance Report →</a>{% endif %}</div>
+        <div class="dash-kgrid">
+          <div class="dash-k"><span>TK Book Value</span><strong>{% if home_has_tk %}${{ tk_book_value|floatformat:0|intcomma }}{% else %}-- --{% endif %}</strong></div>
+          <div class="dash-k"><span>TK Count Value</span><strong>{% if home_has_tk %}${{ tk_count_value|floatformat:0|intcomma }}{% else %}-- --{% endif %}</strong></div>
+          <div class="dash-k"><span>TK Net Variance</span><strong class="{% if home_has_tk and tk_net_val < 0 %}dash-bad{% endif %}">{% if home_has_tk %}${{ tk_net_val|floatformat:0|intcomma }}{% else %}-- --{% endif %}</strong></div>
+          <div class="dash-k"><span>TK Abs. Variance</span><strong>{% if home_has_tk %}${{ tk_abs_val|floatformat:0|intcomma }}{% else %}-- --{% endif %}</strong></div>
+        </div>
+      </section>
+      <section class="dash-card">
+        <div class="dash-head"><h2>Accuracy <span class="dash-muted">· target ≥ 99%</span></h2></div>
+        <div class="dash-kgrid">
+          <div class="dash-k"><span>TK Net Accuracy</span><strong class="{% if home_has_tk %}{% if tk_net_acc >= 99 %}dash-good{% else %}dash-bad{% endif %}{% endif %}">{% if home_has_tk %}{{ tk_net_acc|floatformat:1 }}%{% else %}-- --{% endif %}</strong></div>
+          <div class="dash-k"><span>TK Abs. Accuracy</span><strong class="{% if home_has_tk %}{% if tk_abs_acc >= 99 %}dash-good{% else %}dash-bad{% endif %}{% endif %}">{% if home_has_tk %}{{ tk_abs_acc|floatformat:1 }}%{% else %}-- --{% endif %}</strong></div>
+          <div class="dash-k"><span>CS Avg P/N Qty Accuracy</span><strong class="{% if home_has_cs %}{% if cs_avg_acc >= 99 %}dash-good{% else %}dash-bad{% endif %}{% endif %}">{% if home_has_cs %}{{ cs_avg_acc|floatformat:1 }}%{% else %}-- --{% endif %}</strong></div>
+          <div class="dash-k"><span>CS Abs. Qty Variance</span><strong>{% if home_has_cs %}{{ cs_abs_qty|floatformat:-4|intcomma }}{% else %}-- --{% endif %}</strong></div>
+        </div>
+      </section>
     </div>
-  {% comment %} </section> {% endcomment %}
+    {% endif %}
 
-  {% if variance_summary %}
-  <section class="home-variance mt-2">
-    <div class="workspace-title"><div><h2>Live Variance KPI</h2><p class="mut">Same approved scope and live calculation as the Live Variance Report.</p></div><a href="{% url 'variance:variance_live_report' %}" onclick="show_loader(true)">Open Live Variance Report</a></div>
-    <div class="cards variance-kpis" id="varianceKpiCards">
-      <div class="kpi"><div class="lbl">TK Book Value</div><div class="val">${{ tk_book_value|floatformat:0|intcomma }}</div></div>
-      <div class="kpi green"><div class="lbl">TK Count Value</div><div class="val">${{ tk_count_value|floatformat:0|intcomma }}</div></div>
-      <div class="kpi amber"><div class="lbl">TK Net Variance</div><div class="val {% if tk_net_val < 0 %}neg{% endif %}">${{ tk_net_val|floatformat:0|intcomma }}</div></div>
-      <div class="kpi"><div class="lbl">TK Variance Accuracy</div><div class="val">{{ tk_net_acc|floatformat:1 }}%</div></div>
-      <div class="kpi"><div class="lbl">TK Abs. Variance</div><div class="val">${{ tk_abs_val|floatformat:0|intcomma }}</div></div>
-      <div class="kpi"><div class="lbl">TK Abs. Variance Accuracy</div><div class="val">{{ tk_abs_acc|floatformat:1 }}%</div></div>
-      <div class="kpi cs-kpi"><div class="lbl">CS Avg P/N Qty Accuracy</div><div class="val">{% if cs_avg_acc is not None %}{{ cs_avg_acc|floatformat:1 }}%{% else %}—{% endif %}</div></div>
-      <div class="kpi amber"><div class="lbl">CS Abs. Qty Variance</div><div class="val">{{ cs_abs_qty|floatformat:-4|intcomma }}</div></div>
-    </div>
-    <div class="card home-variance-summary">
-      <div class="table-section-head"><div><h2>Variance Summary</h2><span class="mut">Target accuracy ≥ 99.0% · red is below target; green has reached target.</span></div><div class="home-summary-controls"><label>View by <select id="homeVarianceGrouping"><option value="SAP_LOCATION" {% if variance_group_default == 'SAP_LOCATION' %}selected{% endif %}>SAP Location</option><option value="BUSINESS_UNIT" {% if variance_group_default == 'BUSINESS_UNIT' %}selected{% endif %}>BU</option><option value="OWNERSHIP" {% if variance_group_default == 'OWNERSHIP' %}selected{% endif %}>Ownership</option></select></label><a href="{% url 'variance:variance_by_location' %}">Open full summary</a></div></div>
-      <div class="home-summary-panel" data-group="SAP_LOCATION">
-      {% comment %} {% include "portal/_variance_summary_group_table.html" with rows=variance_group_rows.SAP_LOCATION %} {% endcomment %}
+    <div class="dash-columns">
+      <div>
+        {% if home_can_live or home_can_location %}
+        <section class="dash-card">
+          <div class="dash-head">
+            <div><h2>Variance Summary</h2><span class="dash-muted">Red is below the 99% target.</span></div>
+            <form method="get"><label class="dash-muted" for="home-view">View by</label>
+              <select id="home-view" name="view" onchange="this.form.submit()">
+                <option value="sap" {% if home_view == 'sap' %}selected{% endif %}>SAP Location</option>
+                <option value="own" {% if home_view == 'own' %}selected{% endif %}>Ownership</option>
+                <option value="bu" {% if home_view == 'bu' %}selected{% endif %}>BU</option>
+              </select><noscript><button type="submit">Show</button></noscript>
+            </form>
+          </div>
+          <div class="dash-table-wrap"><table class="dash-table">
+            <thead><tr><th>{% if home_view == 'own' %}Ownership{% elif home_view == 'bu' %}BU{% else %}SAP Location{% endif %}</th><th>Types</th><th class="numeric">P/Ns</th><th class="numeric">Var. P/Ns</th><th class="numeric">TK Book</th><th class="numeric">TK Net Var.</th><th class="numeric">TK Acc.</th><th class="numeric">TK Abs Acc.</th><th class="numeric">CS Abs Qty</th><th class="numeric">CS Qty Acc.</th></tr></thead>
+            <tbody>{% for row in home_summary_rows %}
+              <tr><td>{% if row.url %}<a href="{{ row.url }}">{{ row.group }}</a>{% else %}{{ row.group }}{% endif %}</td><td>{{ row.types }}</td><td class="numeric">{{ row.pns|intcomma }}</td><td class="numeric">{{ row.var_pns|intcomma }}</td>
+                <td class="numeric">{% if row.tk_count %}${{ row.tk_book|floatformat:0|intcomma }}{% else %}-- --{% endif %}</td>
+                <td class="numeric">{% if row.tk_count %}${{ row.tk_net|floatformat:0|intcomma }}{% else %}-- --{% endif %}</td>
+                <td class="numeric">{% if row.tk_acc is not None %}<span class="dash-accuracy {% if row.tk_acc >= 99 %}dash-good{% else %}dash-bad{% endif %}">{{ row.tk_acc|floatformat:1 }}%</span>{% else %}-- --{% endif %}</td>
+                <td class="numeric">{% if row.tk_abs_acc is not None %}<span class="dash-accuracy {% if row.tk_abs_acc >= 99 %}dash-good{% else %}dash-bad{% endif %}">{{ row.tk_abs_acc|floatformat:1 }}%</span>{% else %}-- --{% endif %}</td>
+                <td class="numeric">{% if row.cs_count %}{{ row.cs_abs_qty|floatformat:-4|intcomma }}{% else %}-- --{% endif %}</td>
+                <td class="numeric">{% if row.cs_qty_acc is not None %}<span class="dash-accuracy {% if row.cs_qty_acc >= 99 %}dash-good{% else %}dash-bad{% endif %}">{{ row.cs_qty_acc|floatformat:1 }}%</span>{% else %}-- --{% endif %}</td>
+              </tr>
+            {% empty %}<tr><td colspan="10" class="dash-muted">No variance data yet.</td></tr>{% endfor %}</tbody>
+          </table></div>
+          {% if home_can_location %}<div style="text-align:right;margin-top:10px"><a class="dash-link" href="{% url 'variance:variance_by_location' %}">Open full summary →</a></div>{% endif %}
+        </section>
+        {% endif %}
+
+        {% if home_can_view_captures %}
+        <section class="dash-card">
+          <div class="dash-head"><div><h2>Capture History</h2><span class="dash-muted">Frozen count results, variance detail and KPI evidence</span></div><a href="{% url 'variance:capture_view' %}">Capture or compare →</a></div>
+          <div class="dash-captures">{% for item in important_captures %}
+            <div class="dash-capture">
+              {% if item.processing_status == 'COMPLETE' %}<a href="{% url 'variance:capture_detail' item.pk %}"><strong>{{ item.name }}</strong></a>{% else %}<strong>{{ item.name }}</strong>{% endif %}
+              <span>{{ item.capture_type }} · {{ item.captured_at|date:"Y-m-d H:i" }} · {{ item.captured_by }}</span>
+              {% if item.processing_status == 'COMPLETE' %}<button class="btn btn-link btn-sm p-0" type="button" onclick="downloadFromBackend('{% url 'variance:capture_download' item.pk %}');">Download</button>{% else %}<span>{{ item.processing_status|title }}</span>{% endif %}
+            </div>{% endfor %}</div>
+          <div class="dash-captures">{% for item in home_captures %}
+            <div class="dash-capture">
+              {% if item.processing_status == 'COMPLETE' %}<a href="{% url 'variance:capture_detail' item.pk %}"><strong>{{ item.name }}</strong></a>{% else %}<strong>{{ item.name }}</strong>{% endif %}
+              <span>{{ item.capture_type }} · {{ item.captured_at|date:"Y-m-d H:i" }} · {{ item.captured_by }}</span>
+              {% if item.processing_status == 'COMPLETE' %}<button class="btn btn-link btn-sm p-0" type="button" onclick="downloadFromBackend('{% url 'variance:capture_download' item.pk %}');">Download</button>{% else %}<span>{{ item.processing_status|title }}</span>{% endif %}
+            </div>
+          {% empty %}<span class="dash-muted">No captures yet.</span>{% endfor %}</div>
+        </section>
+        {% endif %}
       </div>
-      <div class="home-summary-panel" data-group="BUSINESS_UNIT" hidden>
-      {% comment %} {% include "portal/_variance_summary_group_table.html" with rows=variance_group_rows.BUSINESS_UNIT %} {% endcomment %}
-      </div>
-      <div class="home-summary-panel" data-group="OWNERSHIP" hidden>
-      {% comment %} {% include "portal/_variance_summary_group_table.html" with rows=variance_group_rows.OWNERSHIP %} {% endcomment %}
-      </div>
-      {% if can_set_variance_default %}
-        <form method="post" class="home-summary-default-form">{% csrf_token %}
-          <input type="hidden" name="action" value="variance_summary_default">
-          <input type="hidden" name="variance_summary_default" id="homeVarianceDefaultValue" value="{{ variance_group_default }}">
-          <span class="mut">Plant default: {{ plant.get_variance_summary_default_display }}</span>
-          <button class='btn btn-sm btn-primary' type="submit" class="btn ghost small">Save current view as Plant default</button>
-        </form>
+
+      {% if home_can_audit %}
+      <section class="dash-card">
+        <div class="dash-head"><div><h2>Audit Accuracy</h2><span class="dash-muted">From reviewed audit results</span></div><a href="{% url 'audit:audit_accuracy' %}">Details →</a></div>
+        {% if home_audit.accuracy is not None %}
+          <div><strong class="dash-audit-total {% if home_audit.accuracy >= 99 %}dash-good{% else %}dash-bad{% endif %}">{{ home_audit.accuracy|floatformat:1 }}%</strong> <span class="dash-muted">target ≥ 99%</span></div>
+          <p class="dash-muted">{{ home_audit.lines|intcomma }} lines audited · {{ home_audit.errors|intcomma }} with difference · {{ home_audit.corrected|intcomma }} corrected</p>
+        {% else %}<p class="dash-muted">No audit results reviewed yet.</p>{% endif %}
+        {% for row in home_audit.by_location %}
+        <div class="dash-audit-row">
+          <span class="dash-audit-label"><strong>{{ row.code }}</strong> <small class="dash-muted">{% if row.accuracy is None %}{{ row.total_lines|intcomma }} audit lines{% else %}{{ row.lines|intcomma }} lines{% endif %}</small></span>
+          <div class="dash-audit-metrics">
+            <div class="dash-audit-metric">
+              <span class="dash-audit-metric-label">Accuracy</span>
+              <span class="dash-audit-bar"><i class="{% if row.accuracy is not None and row.accuracy >= 99 %}dash-good{% endif %}" style="width:{{ row.width }}%"></i></span>
+              <strong>{% if row.accuracy is not None %}<span class="{% if row.accuracy >= 99 %}dash-good{% else %}dash-bad{% endif %}">{{ row.accuracy|floatformat:1 }}%</span>{% else %}<span class="dash-muted">Pending</span>{% endif %}</strong>
+            </div>
+            <div class="dash-audit-metric">
+              <span class="dash-audit-metric-label">Progress</span>
+              <span class="dash-audit-bar" role="progressbar" aria-label="Audit progress for {{ row.code }}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{ row.progress|unlocalize }}" aria-valuetext="{{ row.processed }} of {{ row.total_lines }} records processed"><i class="dash-progress" style="width:{{ row.progress|unlocalize }}%"></i></span>
+              <strong>{{ row.processed|intcomma }}/{{ row.total_lines|intcomma }}</strong>
+            </div>
+          </div>
+        </div>
+        {% endfor %}
+      </section>
       {% endif %}
     </div>
-  </section>
-  {% endif %}
-
-  {% if home_can_view_captures %}
-  <section class="card home-captures">
-    <div class="workspace-title"><div><h2>Capture History</h2><p class="mut">Frozen Count Results, Variance Detail and KPI evidence</p></div><a href="{% url 'variance:capture_view' %}">View Capture history</a></div>
-    {% if not recent_inportant_captures and not recent_checkpoints %}
-    <p class="mut">No frozen Captures for this PI Cycle. Create a Checkpoint at any time, then create the required Baseline on PI day.</p>
+    {% if can_view_follow_up and prior_follow_up_count %}
+    <section class="dash-card"><h2>Prior PI follow-up</h2><p>{{ prior_follow_up_count }} unresolved P/N × SAP Location item{{ prior_follow_up_count|pluralize }}</p><a href="{% url 'follow_up:dashboard' %}?scope=prior">Continue prior follow-up</a></section>
     {% endif %}
-    <div class="row g-2">
-      {% for item in recent_inportant_captures %}
-      <div class="col-md-3">
-        <div class="border rounded bg-light p-2 h-100">
-          <div class="row">
-            <div class="col-md-6">
-            {% if item.processing_status == 'COMPLETE' %}<a class='btn btn-link' href="{% url 'variance:capture_detail' item.pk %}"><b>{{ item.name }}</b></a>{% else %}<b>{{ item.name }}</b>{% endif %}
-            </div>
-            <div class="col-md-6">
-            {% if item.processing_status == 'COMPLETE' %}<button class="btn btn-link text-success" type="button" aria-label="Download {{ item.name }} Excel" onclick="downloadFromBackend('{% url 'variance:capture_download' item.pk %}');">Download</button>{% else %}{{ item.processing_status|title }}{% endif %}
-            </div>
-            <div class="col-md-12">
-            {{ item.cycle.name }} · <span class='fw-bold'>{{ item.capture_type }}</span>
-            <em>{{ item.captured_at|date:"Y-m-d H:i" }}</em>
-            </div>
-          </div>
-        </div>
-      </div>
-      {% endfor %}
-    </div>
-    <div class="row g-2 mt-1">
-      {% for item in recent_checkpoints %}
-      <div class="col-md-3">
-        <div class="border rounded bg-light p-2 h-100">
-          <div class="row">
-            <div class="col-md-6">
-            {% if item.processing_status == 'COMPLETE' %}<a class='btn btn-link' href="{% url 'variance:capture_detail' item.pk %}"><b>{{ item.name }}</b></a>{% else %}<b>{{ item.name }}</b>{% endif %}
-            </div>
-            <div class="col-md-6">
-            {% if item.processing_status == 'COMPLETE' %}<button class="btn btn-link text-success" type="button" aria-label="Download {{ item.name }} Excel" onclick="downloadFromBackend('{% url 'variance:capture_download' item.pk %}');">Download</button>{% else %}{{ item.processing_status|title }}{% endif %}
-            </div>
-            <div class="col-md-12">
-            {{ item.cycle.name }} · <span{% if item.capture_type == 'BASELINE' or item.capture_type == 'FIVE_DAY_FINAL' %} class="text-dark"{% endif %}>{{ item.capture_type }}</span>
-            <em>{{ item.captured_at|date:"Y-m-d H:i" }}</em>
-            </div>
-          </div>
-        </div>
-      </div>
-      {% endfor %}
-    </div>
-  </section>
   {% endif %}
-
-  {% if can_view_follow_up and prior_follow_up_count %}
-  <section class="card home-followup-alert">
-    <div>
-      <div class="pane-title">Prior PI follow-up</div>
-      <h2>{{ prior_follow_up_count }} unresolved P/N × SAP Location item{{ prior_follow_up_count|pluralize }}</h2>
-      <p class="mut">These items remain actionable even while the current PI starts fresh.</p>
-    </div>
-    <a class="btn" href="{% url 'follow_up:dashboard' %}?scope=prior">Continue prior follow-up</a>
-  </section>
-  {% endif %}
+</div>
 {% endif %}
 {% endblock %}
-{% block scripts %}<script>
-(() => {
-  const select = document.getElementById('homeVarianceGrouping');
-  if (!select) return;
-  const refresh = () => {
-    document.querySelectorAll('.home-summary-panel').forEach(panel => {
-      panel.hidden = panel.dataset.group !== select.value;
-    });
-    const defaultInput = document.getElementById('homeVarianceDefaultValue');
-    if (defaultInput) defaultInput.value = select.value;
-  };
-  select.addEventListener('change', refresh);
-  refresh();
-})();
-</script>{% endblock %}

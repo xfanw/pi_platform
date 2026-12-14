@@ -4,6 +4,18 @@ from django.db.models.functions import Abs
 from variance.app_functions.variance import exclude_excluded_parts
 
 
+def tk_accuracies(book_value, count_value, net_variance, abs_variance):
+    if not book_value and not count_value:
+        return 100, 100
+
+    if not book_value:
+        return 0, 0
+
+    net = (1 - min(abs(net_variance), abs(book_value)) / max(abs(net_variance), abs(book_value))) * 100
+    absolute = (1 - min(abs_variance, abs(book_value)) / max(abs_variance, abs(book_value))) * 100
+    return net, absolute
+
+
 def get_live_var_context(curr_var_set):
     curr_var_set = exclude_excluded_parts(curr_var_set)
     context = {
@@ -50,17 +62,8 @@ def get_live_var_context(curr_var_set):
         context["tk_count_value"] = tk_count_value
         context["tk_count_quantity"] = tk_count_quantity
         context["tk_net_val"] = tk_net_variance
-        context["tk_net_acc"] = (
-            (1 - min(abs(tk_net_variance), abs(tk_book_value)) / max(abs(tk_net_variance), abs(tk_book_value))) * 100
-            if tk_book_value and tk_net_variance
-            else 0 if tk_count_value else 100
-        )
+        context["tk_net_acc"], context["tk_abs_acc"] = tk_accuracies(tk_book_value, tk_count_value, tk_net_variance, tk_abs_variance)
         context["tk_abs_val"] = tk_abs_variance
-        context["tk_abs_acc"] = (
-            (1 - min(tk_abs_variance, abs(tk_book_value)) / max(tk_abs_variance, abs(tk_book_value))) * 100
-            if tk_book_value and tk_abs_variance
-            else 0 if tk_abs_variance else 100
-        )
     cs_variances = curr_var_set.filter(sap_inventory_type="CONSIGNED")
     if cs_variances.exists():
         cs_values = cs_variances.aggregate(line_count=Count("id"), abs_qty=Sum(Abs("variance_quantity")))

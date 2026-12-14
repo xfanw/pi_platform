@@ -1,10 +1,10 @@
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
-from django.db.models import Sum
 from django.shortcuts import redirect, render
 
-from access_control.app_functions import check_permission
+from access_control.app_functions import check_permission, is_global_manager, is_plant_manager, my_sap_loc
 from core.context_processors import get_basic_info
+from core.home_dashboard import audit_summary, cycle_stages, variance_summary_rows
 from core.init_functions.db_init import *
 from cycles.app_models.cycle_models import PICycle
 from site_setting.models import Plant
@@ -85,55 +85,46 @@ def home(request):
         if not cycle:
             return render(request, "core/home.html", context)
 
-    curr_var_set = exclude_excluded_parts(CycleVariance.objects.filter(cycle=cycle, plant=plant))
-    if curr_var_set.exists():
-        context["variance_summary"] = True
-        context.update(get_live_var_context(curr_var_set))
+    allowed_codes = None
+    if not is_global_manager(curr_user) and not is_plant_manager(curr_user, plant):
+        allowed_codes = list(my_sap_loc(curr_user, plant))
 
-    # Location Counts
-    context["portal_sap_count"] = (
-        cycle.sap_location_scope.filter(is_active=True).distinct().count()
-        if cycle
-        else plant.sap_locations.filter(is_active=True).distinct().count() if plant else 0
-    )
-    context["portal_physical_count"] = (
-        cycle.physical_location_scope.filter(is_active=True).distinct().count()
-        if cycle
-        else plant.physical_locations.filter(is_active=True).distinct().count() if plant else 0
-    )
-    context["portal_sap_department_count"] = (
-        cycle.sap_location_scope.filter(is_active=True).distinct("sap_location__department").count()
-        if cycle
-        else plant.sap_locations.filter(is_active=True).distinct("department").count() if plant else 0
-    )
-    if cycle:
-        context["portal_part_count"] = cycle.parts.count()
-        context["portal_book_line_count"] = cycle.book_lines.count()
-        context["portal_book_qty_count"] = (
-            cycle.book_lines.aggregate(total_qty=Sum("quantity"))["total_qty"] if cycle.book_lines.exists() else 0
-        )
-        context["portal_count_record_count"] = cycle.count_records.distinct().count()
-        context["portal_count_rec_count"] = (
-            cycle.count_records.aggregate(total_qty=Sum("quantity"))["total_qty"] if cycle.count_records.exists() else 0
-        )
+    can_live, _ = check_permission(curr_user, plant, "Variance.Live Variance Report")
+    can_location, _ = check_permission(curr_user, plant, "Variance.Variance by Location")
+    can_audit, _ = check_permission(curr_user, plant, "Audit.Audit Accuracy")
+    context["home_can_live"] = can_live
+    context["home_can_location"] = can_location
+    context["home_can_audit"] = can_audit
+    context["home_stages"] = cycle_stages(cycle, allowed_codes)
+    view = request.GET.get("view", "sap")
+    context["home_view"] = view if view in ("sap", "own", "bu") else "sap"
 
-    else:
-        context["portal_part_count"] = 0
-        context["portal_book_line_count"] = 0
-        context["portal_book_qty_count"] = 0
-        context["portal_count_record_count"] = 0
-        context["portal_count_rec_count"] = 0
+    if can_live or can_location:
+        curr_var_set = exclude_excluded_parts(CycleVariance.objects.filter(cycle=cycle, plant=plant))
+        if allowed_codes is not None:
+            curr_var_set = curr_var_set.filter(sap_code__in=allowed_codes)
+        if curr_var_set.exists():
+            context["variance_summary"] = True
+            context["home_has_tk"] = curr_var_set.filter(sap_inventory_type="FII_OWNED").exists()
+            context["home_has_cs"] = curr_var_set.filter(sap_inventory_type="CONSIGNED").exists()
+            context.update(get_live_var_context(curr_var_set))
+            context["home_summary_rows"] = variance_summary_rows(curr_var_set, context["home_view"], can_live, can_location)
+
+    if can_audit:
+        context["home_audit"] = audit_summary(cycle, allowed_codes)
 
     can_view_captures, _ = check_permission(curr_user, plant, "5-Day Update.Capture History")
     context["home_can_view_captures"] = can_view_captures
     if can_view_captures:
-        context["recent_inportant_captures"] = (
-            PICapture.objects.filter(cycle=cycle, capture_type__in=("BASELINE", "FIVE_DAY_FINAL"))
-            .select_related("cycle")
-            .order_by("captured_at", "pk")
+        context["important_captures"] = (
+            PICapture.objects.filter(cycle=cycle, capture_type__in=["BASELINE", "FIVE_DAY_FINAL"])
+            .select_related("captured_by")
+            .order_by("captured_at", "-pk")
         )
-        context["recent_checkpoints"] = (
-            PICapture.objects.filter(cycle=cycle, capture_type="CHECKPOINT").select_related("cycle").order_by("captured_at", "pk")
+        context["home_captures"] = (
+            PICapture.objects.filter(cycle=cycle, capture_type="CHECKPOINT")
+            .select_related("captured_by")
+            .order_by("-captured_at", "-pk")[:4]
         )
     return render(request, "core/home.html", context)
 
