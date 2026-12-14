@@ -90,6 +90,10 @@ def counter_batch_upload(curr_file, sheet_name, *, plant, actor):
         return "error", "The onboarding file must be an .xlsx workbook."
     if getattr(curr_file, "size", 0) > MAX_FILE_BYTES:
         return "error", "The onboarding workbook cannot exceed 5 MB."
+    from core.models import PIFileSystem
+
+    file_record = PIFileSystem.save_files(curr_file, actor.get_username(), "CounterRosterUpload")
+    curr_file.seek(0)
     try:
         workbook = load_workbook(curr_file, read_only=True, data_only=True)
     except Exception as e:
@@ -106,6 +110,7 @@ def counter_batch_upload(curr_file, sheet_name, *, plant, actor):
     batch = UserOnboardingBatch.objects.create(
         plant=plant,
         source_filename=curr_file.name[:255],
+        file_record=file_record,
         created_by=actor,
         updated_by=actor,
     )

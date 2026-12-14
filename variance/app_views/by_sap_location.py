@@ -89,6 +89,8 @@ def variance_by_sap_location(request):
     if has_search:
         filtered_var_context = get_live_var_context(curr_var_set)
         context["has_search"] = True
+        context["has_tk"] = curr_var_set.filter(sap_inventory_type="FII_OWNED").exists()
+        context["has_cs"] = curr_var_set.filter(sap_inventory_type="CONSIGNED").exists()
         context["cs_abs_qty_filtered"] = filtered_var_context.get("cs_abs_qty")
         context["cs_avg_acc_filtered"] = filtered_var_context.get("cs_avg_acc")
         context["tk_abs_acc_filtered"] = filtered_var_context.get("tk_abs_acc")

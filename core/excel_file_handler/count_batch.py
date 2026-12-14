@@ -50,6 +50,10 @@ def count_batch_upload(curr_file, sheet_name, plant, note, cycle, actor, *, allo
         return "error", "The onboarding file must be an .xlsx workbook."
     if getattr(curr_file, "size", 0) > MAX_FILE_BYTES:
         return "error", "The onboarding workbook cannot exceed 5 MB."
+    from core.models import PIFileSystem
+
+    file_record = PIFileSystem.save_files(curr_file, actor.get_username(), "CountUpload")
+    curr_file.seek(0)
     try:
         workbook = load_workbook(curr_file, read_only=True, data_only=True)
     except Exception as e:
@@ -132,6 +136,7 @@ def count_batch_upload(curr_file, sheet_name, plant, note, cycle, actor, *, allo
                             plant=plant,
                             physical_location=physical_location,
                             name=sub_location_name,
+                            file_record=file_record,
                             created_by=actor,
                             updated_by=actor,
                         )
@@ -185,6 +190,7 @@ def count_batch_upload(curr_file, sheet_name, plant, note, cycle, actor, *, allo
             cycle=cycle,
             source="Count Upload",
             source_filename=curr_file.name[:255],
+            file_record=file_record,
             note=note,
             status="Preview",
             created_by=actor,

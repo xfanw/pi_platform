@@ -281,6 +281,7 @@ def counter_batch_confirm(request, batch_id):
                     sap_location=counter_detail.sap_location,
                     employee_id=counter_detail.employee_id,
                     display_name=counter_detail.display_name,
+                    file_record=batch_ref.file_record,
                     created_by=curr_user,
                     updated_by=curr_user,
                 )

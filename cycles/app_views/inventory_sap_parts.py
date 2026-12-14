@@ -334,6 +334,7 @@ def sap_part_batch_confirm(request, batch_id):
                         sap_location=detail.sap_location,
                         part=detail.part,
                         quantity=detail.quantity,
+                        file_record=batch_ref.file_record,
                         created_by=curr_user,
                         updated_by=curr_user,
                     )

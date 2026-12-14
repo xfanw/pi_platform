@@ -345,6 +345,7 @@ def tag_batch_confirm(request, batch_id):
                         tag_count=row["end_number"] - row["start_number"] + 1,
                         sap_location_id=row["sap_location_id"],
                         physical_location_id=row["physical_location_id"],
+                        file_record=batch_ref.file_record,
                         created_by=curr_user,
                         updated_by=curr_user,
                     )

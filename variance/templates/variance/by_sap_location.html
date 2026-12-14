@@ -45,14 +45,28 @@
 
 {% if has_search %}
 <div class="cards variance-kpis" id="varianceKpiCards">
+  {% if has_tk %}
   <div class="kpi"><div class="lbl">TK Book Value</div><div class="val">${{ tk_book_value_filtered|floatformat:0|intcomma }}</div></div>
   <div class="kpi green"><div class="lbl">TK Count Value</div><div class="val">${{ tk_count_value_filtered|floatformat:0|intcomma }}</div></div>
   <div class="kpi amber"><div class="lbl">TK Net Variance</div><div class="val {% if tk_net_val_filtered < 0 %}neg{% endif %}">${{ tk_net_val_filtered|floatformat:0|intcomma }}</div></div>
   <div class="kpi"><div class="lbl">TK Variance Accuracy</div><div class="val">{{ tk_net_acc_filtered|floatformat:1 }}%</div></div>
   <div class="kpi"><div class="lbl">TK Abs. Variance</div><div class="val">${{ tk_abs_val_filtered|floatformat:0|intcomma }}</div></div>
   <div class="kpi"><div class="lbl">TK Abs. Variance Accuracy</div><div class="val">{{ tk_abs_acc_filtered|floatformat:1 }}%</div></div>
+  {% else %}
+  <div class="kpi"><div class="lbl">TK Book Value</div><div class="val">-- --</div></div>
+  <div class="kpi green"><div class="lbl">TK Count Value</div><div class="val">-- --</div></div>
+  <div class="kpi amber"><div class="lbl">TK Net Variance</div><div class="val">-- --</div></div>
+  <div class="kpi"><div class="lbl">TK Variance Accuracy</div><div class="val">-- --</div></div>
+  <div class="kpi"><div class="lbl">TK Abs. Variance</div><div class="val">-- --</div></div>
+  <div class="kpi"><div class="lbl">TK Abs. Variance Accuracy</div><div class="val">-- --</div></div>
+  {% endif %}
+  {% if has_cs %}
   <div class="kpi cs-kpi"><div class="lbl">CS Avg P/N Qty Accuracy</div><div class="val">{% if cs_avg_acc_filtered is not None %}{{ cs_avg_acc_filtered|floatformat:1 }}%{% else %}—{% endif %}</div></div>
   <div class="kpi amber"><div class="lbl">CS Abs. Qty Variance</div><div class="val">{{ cs_abs_qty_filtered|floatformat:-4|intcomma }}</div></div>
+  {% else %}
+  <div class="kpi cs-kpi"><div class="lbl">CS Avg P/N Qty Accuracy</div><div class="val">-- --</div></div>
+  <div class="kpi amber"><div class="lbl">CS Abs. Qty Variance</div><div class="val">-- --</div></div>
+  {% endif %}
 </div>
 {% endif %}
 
@@ -83,7 +97,7 @@
     <td class="num">{{ row.sap_quantity|floatformat:-4|intcomma }}</td>
     <td class="num ">{{ row.count_quantity|floatformat:-4|intcomma }}</td>
     <td class="num {% if row.variance_quantity < 0 %}neg{% endif %}" data-sort="{{ row.variance_quantity_abs|default:0 }}">{{ row.variance_quantity|floatformat:-2|intcomma }}</td>
-    <td class="num {% if row.variance_value < 0 %}neg{% endif %}" data-sort="{{ row.variance_value_abs|default:0 }}">${{ row.variance_value|floatformat:2|intcomma }}</td>
+    <td class="num {% if row.variance_value < 0 %}neg{% endif %}" data-sort="{{ row.variance_value_abs|default:0 }}">{% if row.inventory_type == 'CS' %}-- --{% else %}${{ row.variance_value|floatformat:2|intcomma }}{% endif %}</td>
     <td class="num">
     {% if row.inventory_type == 'CS' %}
       {% if row.cs_qty_accuracy is None %}-- --

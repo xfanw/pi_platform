@@ -1,13 +1,13 @@
 from django.db import models
 
-from core.models import TimeStampedModel
+from core.models import FileRecordModel, TimeStampedModel, UploadBatchModel
 from django.contrib.auth.models import User
 
 from cycles.app_models.cycle_models import PICycle
 from site_setting.models import PhysicalLocation, Plant, SAPLocation
 
 
-class CycleTagRange(TimeStampedModel):
+class CycleTagRange(FileRecordModel, TimeStampedModel):
     cycle = models.ForeignKey(PICycle, on_delete=models.CASCADE, related_name="tag_ranges")
     plant = models.ForeignKey(Plant, on_delete=models.CASCADE, related_name="tag_ranges")
     sap_location = models.ForeignKey(SAPLocation, on_delete=models.CASCADE, related_name="tag_ranges")
@@ -22,7 +22,7 @@ class CycleTagRange(TimeStampedModel):
         return self.tag_details.filter(is_counted=True).count()
 
 
-class TempCycleTagMain(TimeStampedModel):
+class TempCycleTagMain(UploadBatchModel):
     plant = models.ForeignKey(Plant, on_delete=models.CASCADE)
     cycle = models.ForeignKey(PICycle, on_delete=models.CASCADE)
     source_filename = models.CharField(max_length=255)

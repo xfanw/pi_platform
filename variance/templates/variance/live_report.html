@@ -26,6 +26,14 @@
   }
 </style>
 <div class="cards variance-kpis" id="varianceKpiCards" role="region" aria-label="Variance KPIs" tabindex="0">
+  {% if selected_type == 'CONSIGNED' %}
+  <div class="kpi"><div class="lbl">TK Book Value</div><div class="val">-- --</div></div>
+  <div class="kpi green"><div class="lbl">TK Count Value</div><div class="val">-- --</div></div>
+  <div class="kpi amber"><div class="lbl">TK Net Variance</div><div class="val">-- --</div></div>
+  <div class="kpi"><div class="lbl">TK Variance Accuracy</div><div class="val">-- --</div></div>
+  <div class="kpi"><div class="lbl">TK Abs. Variance</div><div class="val">-- --</div></div>
+  <div class="kpi"><div class="lbl">TK Abs. Variance Accuracy</div><div class="val">-- --</div></div>
+  {% else %}
   <div class="kpi"><div class="lbl">TK Book Value</div>
     <div class="val">{% if has_search %}${{ tk_book_value_filtered|floatformat:0|intcomma }}{% else %}${{ tk_book_value|floatformat:0|intcomma }}{% endif %}</div>
     {% if has_search %}<div class="mut">Total: ${{ tk_book_value|floatformat:0|intcomma }}</div>{% endif %}</div>
@@ -45,12 +53,18 @@
   <div class="kpi"><div class="lbl">TK Abs. Variance Accuracy</div>
     <div class="val">{% if has_search %}{{ tk_abs_acc_filtered|floatformat:1 }}%{% else %}{{ tk_abs_acc|floatformat:1 }}%{% endif %}</div>
     {% if has_search %}<div class="mut">Total: {{ tk_abs_acc|floatformat:1 }}%</div>{% endif %}</div>
+  {% endif %}
+  {% if selected_type == 'FII_OWNED' %}
+  <div class="kpi cs-kpi"><div class="lbl">CS Avg P/N Qty Accuracy</div><div class="val">-- --</div></div>
+  <div class="kpi amber"><div class="lbl">CS Abs. Qty Variance</div><div class="val">-- --</div></div>
+  {% else %}
   <div class="kpi cs-kpi"><div class="lbl">CS Avg P/N Qty Accuracy</div>
     <div class="val">{% if has_search %}{% if cs_avg_acc_filtered is not None %}{{ cs_avg_acc_filtered|floatformat:1 }}%{% else %}—{% endif %}{% else %}{% if cs_avg_acc is not None %}{{ cs_avg_acc|floatformat:1 }}%{% else %}—{% endif %}{% endif %}</div>
     {% if has_search %}<div class="mut">Total: {% if cs_avg_acc is not None %}{{ cs_avg_acc|floatformat:1 }}%{% else %}—{% endif %}</div>{% endif %}</div>
   <div class="kpi amber"><div class="lbl">CS Abs. Qty Variance</div>
     <div class="val">{% if has_search %}{{ cs_abs_qty_filtered|floatformat:-4|intcomma }}{% else %}{{ cs_abs_qty|floatformat:-4|intcomma }}{% endif %}</div>
     {% if has_search %}<div class="mut">Total: {{ cs_abs_qty|floatformat:-4|intcomma }}</div>{% endif %}</div>
+  {% endif %}
 </div>
 
 <section class="card search-card variance-filter-card">
@@ -168,9 +182,15 @@
         </td>
       {% endfor %}
       {% if tk_locations %}
+      {% if row.has_tk %}
       <td class="num total-col {% if row.tk_var_qty < 0 %}neg{% elif row.tk_var_qty > 0 %}pos{% endif %}">{{ row.tk_var_qty|floatformat:-4 }}</td>
       <td class="num total-col {% if row.tk_var_value < 0 %}neg{% elif row.tk_var_value > 0 %}pos{% endif %}">${{ row.tk_var_value|floatformat:2|intcomma }}</td>
       <td class="num total-col">${{ row.tk_abs_var|floatformat:2|intcomma }}</td>
+      {% else %}
+      <td class="num total-col"><span class="blank">-- --</span></td>
+      <td class="num total-col"><span class="blank">-- --</span></td>
+      <td class="num total-col"><span class="blank">-- --</span></td>
+      {% endif %}
       {% endif %}
       {% for cell in row.cs_cells %}
         <td class="num">
@@ -184,9 +204,15 @@
         {% endif %}</td>
       {% endfor %}
       {% if cs_locations %}
+      {% if row.has_cs %}
       <td class="num total-col cs-total {% if row.cs_var_qty < 0 %}neg{% elif row.cs_var_qty > 0 %}pos{% endif %}">{{ row.cs_var_qty|floatformat:-4 }}</td>
       <td class="num total-col cs-total">{{ row.cs_abs_qty|floatformat:-4 }}</td>
       <td class="num total-col cs-total">{% if row.cs_accuracy is not None %}{{ row.cs_accuracy|floatformat:1 }}%{% else %}—{% endif %}</td>
+      {% else %}
+      <td class="num total-col cs-total"><span class="blank">-- --</span></td>
+      <td class="num total-col cs-total"><span class="blank">-- --</span></td>
+      <td class="num total-col cs-total"><span class="blank">-- --</span></td>
+      {% endif %}
       {% endif %}
       <td><a class="resolution-chip {{ row.resolution_class }}" href="{% url 'variance:variance_by_part' %}?part_number={{ row.part.part_number|urlencode }}">{{ row.resolution_status }}</a></td>
       <td class="comment-col"><button type="button" class="variance-comment-bubble" title="View comments" onclick='show_comments("{{ row.part.part_number }}")'>💬</button></td>

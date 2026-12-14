@@ -54,6 +54,10 @@ def sap_part_batch_upload(curr_file, sheet_name, plant, cycle, actor):
         return "error", "The file must be an .xlsx workbook."
     if getattr(curr_file, "size", 0) > MAX_FILE_BYTES:
         return "error", "The workbook cannot exceed 5 MB."
+    from core.models import PIFileSystem
+
+    file_record = PIFileSystem.save_files(curr_file, actor.get_username(), "SAPPartUpload")
+    curr_file.seek(0)
     try:
         workbook = load_workbook(curr_file, read_only=True, data_only=True)
     except Exception as e:
@@ -124,6 +128,7 @@ def sap_part_batch_upload(curr_file, sheet_name, plant, cycle, actor):
         batch = TempSAPPartMain.objects.create(
             cycle=cycle,
             source_filename=curr_file.name[:255],
+            file_record=file_record,
             status="Preview",
             row_count=len(records),
             ready_count=len(records),

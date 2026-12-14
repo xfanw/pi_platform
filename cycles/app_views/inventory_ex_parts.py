@@ -348,6 +348,7 @@ def ex_part_batch_confirm(request, batch_id):
                         sap_location_id=location_id,
                         part_id=part_id,
                         reason=reason,
+                        file_record=batch_ref.file_record,
                         created_by=curr_user,
                         updated_by=curr_user,
                     )

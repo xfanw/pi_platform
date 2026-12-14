@@ -29,9 +29,12 @@
     <button class="btn btn-sm btn-primary" type="submit">Create Frozen Capture</button>
   </form>
   <div class="capture-rule-grid">
-    <div><b>Checkpoint</b><span>May be created at any time during an open PI. Useful for comparison and monitoring.</span></div>
-    <div><b>Baseline / 5-Day Final</b><span>Neither Capture requires every P/N to have a Post / Not Post decision. The 5-Day Final is also the Close Final; unfinished update requests still block it, while undecided non-zero lines become Open Follow-up items when the PI closes.</span></div>
-    <div><b>Frozen content</b><span>Summary + complete Variance Detail + Count Results. It never follows later live changes.</span></div>
+    <div><b>Before any Capture is created</b><span>There must be no Pending Count Intake Exceptions and no Submitted Audit Corrections awaiting resolution for the PI Cycle. Each Capture name must be unique within the PI Cycle.</span></div>
+    <div><b>Baseline requirements</b><span>Only one Baseline per PI Cycle. At least one Audit Plan must exist, and every Audit Plan must have its result submitted.</span></div>
+    <div><b>5-Day Final requirements</b><span>Only one 5-Day Final per PI Cycle, and a completed Baseline must exist first. The same Audit Plan rules as Baseline apply: at least one plan, all with results submitted.</span></div>
+    <div class='mt-3'><b>Checkpoint</b><span>May be created at any time during an open PI. Useful for comparison and monitoring.</span></div>
+    <div class='mt-3'><b>Baseline / 5-Day Final</b><span>Neither Capture requires every P/N to have a Post / Not Post decision. The 5-Day Final is also the Close Final; unfinished update requests still block it, while undecided non-zero lines become Open Follow-up items when the PI closes.</span></div>
+    <div class='mt-3'><b>Frozen content</b><span>Summary + complete Variance Detail + Count Results. It never follows later live changes.</span></div>
   </div>
 </section>
 {% else %}

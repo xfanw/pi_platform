@@ -87,7 +87,7 @@ class PIFileSystem(models.Model):
             file_name=saved_path.rsplit("/", 1)[-1],
             user=user_name,
             file_dict=date_str,
-            file_type=f"{prefix}_{upload_file_type}",
+            file_type=(f"{prefix}_{upload_file_type}" if prefix else upload_file_type)[:20],
             original_file_name=uploaded_file.name,
         )
 
@@ -95,7 +95,30 @@ class PIFileSystem(models.Model):
             curr_file.save()
         except Exception:
             fs.delete(saved_path)
+            raise
         return curr_file
+
+
+class FileRecordModel(models.Model):
+    """Links a record to the stored original upload it was created from."""
+
+    file_record = models.ForeignKey(
+        PIFileSystem,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="%(app_label)s_%(class)s_records",
+    )
+
+    class Meta:
+        abstract = True
+
+
+class UploadBatchModel(FileRecordModel, TimeStampedModel):
+    """Base for upload preview batches."""
+
+    class Meta:
+        abstract = True
 
 
 class TestCeleryEnable(TimeStampedModel):

@@ -463,6 +463,7 @@ def location_batch_confirm(request, batch_id):
                         plant=batch_ref.plant,
                         name=location_detail.name,
                         sap_location=location_detail.sap_location,
+                        file_record=batch_ref.file_record,
                         created_by=curr_user,
                         updated_by=curr_user,
                     )
@@ -833,7 +834,7 @@ def sub_location_batch_confirm(request, batch_id):
                         plant=plant,
                         sap_location=sap_locations[sap_id],
                         name=location_name,
-                        defaults={"created_by": curr_user, "updated_by": curr_user},
+                        defaults={"created_by": curr_user, "updated_by": curr_user, "file_record": batch_ref.file_record},
                     )
                     locations[key] = location
                     if created_location and cycle and sap_id in cycle_sap_ids:
@@ -846,7 +847,7 @@ def sub_location_batch_confirm(request, batch_id):
                         plant=plant,
                         physical_location=location,
                         name=row.name,
-                        defaults={"created_by": curr_user, "updated_by": curr_user},
+                        defaults={"created_by": curr_user, "updated_by": curr_user, "file_record": batch_ref.file_record},
                     )
                     if created_sub_location and cycle and location.is_active and location.pk in cycle_location_ids:
                         add_sub_location_to_cycle(cycle, sub_location, curr_user)

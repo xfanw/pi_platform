@@ -1,6 +1,6 @@
 from django.db import models
 
-from core.models import ActiveModel, TimeStampedModel
+from core.models import ActiveModel, FileRecordModel, UploadBatchModel
 from django.contrib.auth.models import User
 
 
@@ -20,7 +20,7 @@ class Plant(ActiveModel):
         return f"{self.code} - {self.name}"
 
 
-class SAPLocation(ActiveModel):
+class SAPLocation(FileRecordModel, ActiveModel):
     plant = models.ForeignKey(Plant, on_delete=models.CASCADE, related_name="sap_locations")
     department = models.CharField(max_length=63, blank=True)
     code = models.CharField(max_length=16)
@@ -69,7 +69,7 @@ class SAPLocation(ActiveModel):
         return f"{self.plant.code} / {self.code}"
 
 
-class PhysicalLocation(ActiveModel):
+class PhysicalLocation(FileRecordModel, ActiveModel):
     plant = models.ForeignKey(Plant, on_delete=models.CASCADE, related_name="physical_locations")
     sap_location = models.ForeignKey(SAPLocation, on_delete=models.CASCADE, related_name="physical_locations")
     name = models.CharField(max_length=160)
@@ -90,7 +90,7 @@ class PhysicalLocation(ActiveModel):
         return self.sub_locations.filter(is_active=True).count()
 
 
-class SubLocation(ActiveModel):
+class SubLocation(FileRecordModel, ActiveModel):
     plant = models.ForeignKey(Plant, on_delete=models.CASCADE, related_name="sub_locations")
     physical_location = models.ForeignKey(PhysicalLocation, on_delete=models.CASCADE, related_name="sub_locations")
     name = models.CharField(max_length=160)
@@ -133,7 +133,7 @@ class SystemSetting(models.Model):
     update_date = models.DateTimeField(auto_now=True)
 
 
-class TempLocationMain(TimeStampedModel):
+class TempLocationMain(UploadBatchModel):
     """Immutable upload preview followed by one atomic additive import."""
 
     plant = models.ForeignKey(Plant, on_delete=models.CASCADE)
@@ -158,7 +158,7 @@ class TempLocationDetail(models.Model):
     is_valid = models.BooleanField(default=False)
 
 
-class TempSubLocationMain(TimeStampedModel):
+class TempSubLocationMain(UploadBatchModel):
     """Immutable upload preview followed by one atomic additive import."""
 
     plant = models.ForeignKey(Plant, on_delete=models.CASCADE)
@@ -185,7 +185,7 @@ class TempSubLocationDetail(models.Model):
     is_valid = models.BooleanField(default=False)
 
 
-class TempSAPLocationMain(TimeStampedModel):
+class TempSAPLocationMain(UploadBatchModel):
     plant = models.ForeignKey(Plant, on_delete=models.CASCADE)
     source_filename = models.CharField(max_length=255)
     status = models.CharField(max_length=16)

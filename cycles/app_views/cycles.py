@@ -1,6 +1,18 @@
 from core._imports_for_views import *
+from django.db import transaction
+
+from count.models import CountLoadBatch
 from cycles.app_functions.cycle import gen_cycle_name
-from cycles.models import CyclePhysicalLocation, CycleSAPLocation, CycleSubLocation, PICycle
+from cycles.models import (
+    CyclePhysicalLocation,
+    CycleSAPLocation,
+    CycleSubLocation,
+    PICycle,
+    TempCycleTagMain,
+    TempExPartMain,
+    TempPartMain,
+    TempSAPPartMain,
+)
 from site_setting.models import PhysicalLocation, SAPLocation, SubLocation
 from variance.app_models.capture_models import PICapture
 
@@ -211,23 +223,26 @@ def close_cycle(request, cycle_id):
         messages.error(request, mark_safe(f"You do NOT have permission to view PI Cycles. {msg}"))
         return redirect("core:home")
 
-    cycle = PICycle.objects.filter(pk=cycle_id, plant=plant, status="OPEN").first()
-    if not cycle:
-        messages.error(request, "Open PI Cycle not found for this plant.")
-        return redirect("cycles:cycles")
-    if not PICapture.objects.filter(cycle=cycle, capture_type="FIVE_DAY_FINAL", processing_status="COMPLETE").exists():
-        messages.error(request, "A completed 5-Day Final capture is required before closing the cycle.")
-        return redirect("cycles:cycles")
+    with transaction.atomic():
+        cycle = PICycle.objects.select_for_update().filter(pk=cycle_id, plant=plant, status="OPEN").first()
+        if not cycle:
+            messages.error(request, "Open PI Cycle not found for this plant.")
+            return redirect("cycles:cycles")
+        if not PICapture.objects.filter(cycle=cycle, capture_type="FIVE_DAY_FINAL", processing_status="COMPLETE").exists():
+            messages.error(request, "A completed 5-Day Final capture is required before closing the cycle.")
+            return redirect("cycles:cycles")
 
-    curr_time = datetime.now().astimezone()
+        for batch_model in (CountLoadBatch, TempCycleTagMain, TempPartMain, TempSAPPartMain, TempExPartMain):
+            batch_model.objects.filter(cycle=cycle, status__in=["Error", "Preview"]).delete()
 
-    PICycle.objects.filter(pk=cycle.pk).update(
-        status="CLOSED",
-        closed_at=curr_time,
-        closed_by=curr_user,
-        updated_at=curr_time,
-        updated_by=curr_user,
-    )
+        curr_time = datetime.now().astimezone()
+        PICycle.objects.filter(pk=cycle.pk).update(
+            status="CLOSED",
+            closed_at=curr_time,
+            closed_by=curr_user,
+            updated_at=curr_time,
+            updated_by=curr_user,
+        )
 
     messages.success(request, f"Cycle closed successfully.")
     return redirect("cycles:cycles")

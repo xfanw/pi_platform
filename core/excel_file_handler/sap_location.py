@@ -7,8 +7,8 @@ from openpyxl.workbook.defined_name import DefinedName
 from openpyxl.worksheet.datavalidation import DataValidation
 
 from core.excel_file_handler._excel_helper_function import text_val
+from core.models import PIFileSystem
 from site_setting.models import SAPLocation, TempSAPLocationDetail
-
 
 SAP_LOCATION_HEADERS = ("Ownership", "SAP Location", "Address / Building", "Inventory Type")
 
@@ -67,7 +67,9 @@ def sap_location_excel_bytes(departments, inventory_types, entry_methods):
     return output.getvalue()
 
 
-def sap_location_upload_rows(uploaded_file, plant, departments, inventory_types, entry_methods):
+def sap_location_upload_rows(uploaded_file, plant, actor, departments, inventory_types, entry_methods):
+    file_record = PIFileSystem.save_files(uploaded_file, actor.get_username(), "SAPLocationUpload", prefix="Upload")
+    uploaded_file.seek(0)
     workbook = load_workbook(uploaded_file, read_only=True, data_only=True)
     try:
         if "SAP Locations" not in workbook.sheetnames:
@@ -75,7 +77,7 @@ def sap_location_upload_rows(uploaded_file, plant, departments, inventory_types,
         values = workbook["SAP Locations"].iter_rows(values_only=True)
         headers = tuple(text_val(value) for value in next(values, ()))
         expected_headers = (*SAP_LOCATION_HEADERS, *entry_methods)
-        if headers[:len(expected_headers)] != expected_headers or any(headers[len(expected_headers):]):
+        if headers[: len(expected_headers)] != expected_headers or any(headers[len(expected_headers) :]):
             raise ValueError("The column headers do not match the current template. Download it again.")
 
         known_codes = {code.casefold() for code in SAPLocation.objects.filter(plant=plant).values_list("code", flat=True)}
@@ -86,14 +88,14 @@ def sap_location_upload_rows(uploaded_file, plant, departments, inventory_types,
             if not any(cells):
                 continue
             cells += [""] * max(0, len(expected_headers) - len(cells))
-            department, code, address, inventory_type = cells[:len(SAP_LOCATION_HEADERS)]
+            department, code, address, inventory_type = cells[: len(SAP_LOCATION_HEADERS)]
             code = code.upper()
-            method_values = cells[len(SAP_LOCATION_HEADERS):len(expected_headers)]
+            method_values = cells[len(SAP_LOCATION_HEADERS) : len(expected_headers)]
             methods = [method for method, value in zip(entry_methods, method_values) if value.casefold() == "true"]
             errors = []
             if not code or len(code) > 16:
                 errors.append("SAP Location is required and must be at most 16 characters.")
-            if any(cells[len(expected_headers):]):
+            if any(cells[len(expected_headers) :]):
                 errors.append("Unexpected data after the count method columns.")
             for method, value in zip(entry_methods, method_values):
                 if value.casefold() not in ("true", "false"):
@@ -110,19 +112,21 @@ def sap_location_upload_rows(uploaded_file, plant, departments, inventory_types,
                     errors.append("Select a valid Inventory Type from the Choices sheet.")
                 if len(str(methods)) > 255:
                     errors.append("Count Methods are too long.")
-            details.append(TempSAPLocationDetail(
-                row_number=row_number,
-                code=code,
-                department=department,
-                address=address,
-                inventory_type=inventory_type,
-                count_methods=methods,
-                validation_errors=errors,
-                is_valid=not errors,
-                is_skipped=duplicate and not errors,
-            ))
+            details.append(
+                TempSAPLocationDetail(
+                    row_number=row_number,
+                    code=code,
+                    department=department,
+                    address=address,
+                    inventory_type=inventory_type,
+                    count_methods=methods,
+                    validation_errors=errors,
+                    is_valid=not errors,
+                    is_skipped=duplicate and not errors,
+                )
+            )
         if not details:
             raise ValueError("The workbook contains no SAP Location rows.")
-        return details
+        return details, file_record
     finally:
         workbook.close()

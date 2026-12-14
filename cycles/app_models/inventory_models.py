@@ -1,13 +1,13 @@
 from django.db import models
 
 from core.constants import PRICE_DECIMAL_PLACES, PRICE_MAX_DIGITS, QUANTITY_DECIMAL_PLACES, QUANTITY_MAX_DIGITS
-from core.models import TimeStampedModel
+from core.models import FileRecordModel, TimeStampedModel, UploadBatchModel
 from cycles.app_models.cycle_models import PICycle
 from site_setting.models import SAPLocation
 from django.contrib.auth.models import User
 
 
-class PartMaster(TimeStampedModel):
+class PartMaster(FileRecordModel, TimeStampedModel):
     cycle = models.ForeignKey(PICycle, on_delete=models.CASCADE, related_name="parts")
     part_number = models.CharField(max_length=80)
     description = models.CharField(max_length=500, blank=True)
@@ -28,7 +28,7 @@ class PartMaster(TimeStampedModel):
         return f"{self.cycle} / {self.part_number}"
 
 
-class TempPartMain(TimeStampedModel):
+class TempPartMain(UploadBatchModel):
     cycle = models.ForeignKey(PICycle, on_delete=models.CASCADE)
     source_filename = models.CharField(max_length=255)
     status = models.CharField(max_length=16)
@@ -53,7 +53,7 @@ class TempPartDetail(TimeStampedModel):
     is_valid = models.BooleanField(default=False)
 
 
-class BookInventoryLine(TimeStampedModel):
+class BookInventoryLine(FileRecordModel, TimeStampedModel):
     cycle = models.ForeignKey(PICycle, on_delete=models.CASCADE, related_name="book_lines")
     sap_location = models.ForeignKey(SAPLocation, on_delete=models.CASCADE, related_name="book_lines")
     part = models.ForeignKey(PartMaster, on_delete=models.CASCADE, related_name="book_lines")
@@ -78,7 +78,7 @@ class BookInventoryLine(TimeStampedModel):
         ]
 
 
-class TempSAPPartMain(TimeStampedModel):
+class TempSAPPartMain(UploadBatchModel):
     cycle = models.ForeignKey(PICycle, on_delete=models.CASCADE)
     source_filename = models.CharField(max_length=255)
     status = models.CharField(max_length=16)
@@ -102,7 +102,7 @@ class TempSAPPartDetail(TimeStampedModel):
     is_valid = models.BooleanField(default=False)
 
 
-class ExcludedPart(TimeStampedModel):
+class ExcludedPart(FileRecordModel, TimeStampedModel):
     cycle = models.ForeignKey(PICycle, on_delete=models.CASCADE, related_name="excluded_parts")
     sap_location = models.ForeignKey(SAPLocation, null=True, blank=True, on_delete=models.CASCADE, related_name="excluded_parts")
     part = models.ForeignKey(PartMaster, on_delete=models.CASCADE, related_name="exclusions")
@@ -118,7 +118,7 @@ class ExcludedPart(TimeStampedModel):
         ]
 
 
-class TempExPartMain(TimeStampedModel):
+class TempExPartMain(UploadBatchModel):
     cycle = models.ForeignKey(PICycle, on_delete=models.CASCADE)
     source_filename = models.CharField(max_length=255)
     status = models.CharField(max_length=16)

@@ -67,7 +67,7 @@ def sap_location_file_upload(request):
         messages.error(request, "The workbook cannot exceed 5 MB.")
         return redirect("site_setting:plant_setup")
     try:
-        rows = sap_location_upload_rows(uploaded_file, context["plant_ref"], *_choices())
+        rows, file_record = sap_location_upload_rows(uploaded_file, context["plant_ref"], request.user, *_choices())
     except ValueError as exc:
         messages.error(request, str(exc))
         return redirect("site_setting:plant_setup")
@@ -80,6 +80,7 @@ def sap_location_file_upload(request):
         batch = TempSAPLocationMain.objects.create(
             plant=context["plant_ref"],
             source_filename=uploaded_file.name[:255],
+            file_record=file_record,
             status="Preview",
             row_count=len(rows),
             ready_count=sum(row.is_valid and not row.is_skipped for row in rows),
@@ -146,6 +147,7 @@ def sap_location_batch_confirm(request, batch_id):
                         "address": row.address,
                         "inventory_type": row.inventory_type,
                         "allowed_entry_methods": str(row.count_methods),
+                        "file_record": batch.file_record,
                         "created_by": request.user,
                         "updated_by": request.user,
                     },
@@ -166,7 +168,9 @@ def sap_location_batch_confirm(request, batch_id):
             batch.confirmed_at = timezone.now()
             batch.confirmed_by = request.user
             batch.updated_by = request.user
-            batch.save(update_fields=["status", "imported_count", "skipped_row", "confirmed_at", "confirmed_by", "updated_by", "updated_at"])
+            batch.save(
+                update_fields=["status", "imported_count", "skipped_row", "confirmed_at", "confirmed_by", "updated_by", "updated_at"]
+            )
     except DatabaseError:
         logger.exception("SAP Location import failed for batch %s", batch_id)
         messages.error(request, "The import failed; no locations were added. Please try again.")

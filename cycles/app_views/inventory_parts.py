@@ -309,6 +309,7 @@ def part_batch_confirm(request, batch_id):
                     description=part_detail.description,
                     business_unit=part_detail.business_unit,
                     price=part_detail.price,
+                    file_record=batch_ref.file_record,
                     created_by=curr_user,
                     updated_by=curr_user,
                 )

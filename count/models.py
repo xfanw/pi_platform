@@ -3,13 +3,13 @@ from django.db.models import Q
 
 
 from core.constants import QUANTITY_DECIMAL_PLACES, QUANTITY_MAX_DIGITS
-from core.models import TimeStampedModel
+from core.models import FileRecordModel, TimeStampedModel, UploadBatchModel
 from cycles.models import PartMaster, PICycle, CycleTagRange
 from site_setting.models import PhysicalLocation, SAPLocation, SubLocation
 from django.contrib.auth.models import User
 
 
-class CountLoadBatch(TimeStampedModel):
+class CountLoadBatch(UploadBatchModel):
     cycle = models.ForeignKey(PICycle, on_delete=models.CASCADE, related_name="count_batches")
     source = models.CharField(max_length=16)
     source_filename = models.CharField(max_length=255, blank=True)
@@ -50,7 +50,7 @@ class TempCountLoadDetail(TimeStampedModel):
     serial_number = models.CharField(max_length=80, blank=True)
 
 
-class CountRecord(models.Model):
+class CountRecord(FileRecordModel):
     part = models.ForeignKey(PartMaster, on_delete=models.CASCADE, related_name="count_records")
     cycle = models.ForeignKey(PICycle, on_delete=models.CASCADE, related_name="count_records")
     batch = models.ForeignKey(CountLoadBatch, null=True, blank=True, on_delete=models.SET_NULL)
@@ -91,7 +91,7 @@ class CountRecord(models.Model):
         ]
 
 
-class CountIntakeException(TimeStampedModel):
+class CountIntakeException(FileRecordModel, TimeStampedModel):
     cycle = models.ForeignKey(PICycle, on_delete=models.CASCADE, related_name="count_exceptions")
     batch = models.ForeignKey(CountLoadBatch, null=True, blank=True, on_delete=models.CASCADE, related_name="exceptions")
     source = models.CharField(max_length=16)  # COUNT_SOURCE

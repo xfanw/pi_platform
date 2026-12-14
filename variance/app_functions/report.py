@@ -168,6 +168,8 @@ def get_part_sap_matrix(curr_var_set, tk_locations, cs_locations):
                 "inventory_type": "/".join(inventory_type) if inventory_type else "-- --",
                 "resolution_status": resolution_status,
                 "resolution_class": resolution_class,
+                "has_tk": "TK" in inventory_type,
+                "has_cs": "CS" in inventory_type,
                 "tk_cells": [part_sap_matrix.get((part, tk_loc["code"]), "-- --") for tk_loc in tk_locations],
                 "tk_var_qty": tk_var_qty,
                 "tk_var_value": tk_var_val,

@@ -320,6 +320,7 @@ def count_batch_confirm_tag(request, batch_id):
                             part=count_detail.part,
                             cycle=active_cycle_ref,
                             batch=batch_ref,
+                            file_record=batch_ref.file_record,
                             source=batch_ref.source,
                             source_record_key=str(count_detail.id),
                             sap_location=count_detail.sap_location,
@@ -340,6 +341,7 @@ def count_batch_confirm_tag(request, batch_id):
                     new_ex_records.append(
                         CountIntakeException(
                             batch=batch_ref,
+                            file_record=batch_ref.file_record,
                             cycle=active_cycle_ref,
                             raw_part_number=count_detail.raw_part_number,
                             source=batch_ref.source,

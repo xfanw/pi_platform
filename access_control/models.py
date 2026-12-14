@@ -1,6 +1,6 @@
 from django.db import models
 
-from core.models import ActiveModel, TimeStampedModel
+from core.models import ActiveModel, FileRecordModel, TimeStampedModel, UploadBatchModel
 from django.db.models import Q
 from site_setting.models import Plant, SAPLocation
 
@@ -118,7 +118,7 @@ class RoleAssignment(TimeStampedModel):
         )
 
 
-class UserOnboardingBatch(TimeStampedModel):
+class UserOnboardingBatch(UploadBatchModel):
     """Immutable upload preview followed by one atomic additive import."""
 
     plant = models.ForeignKey(
@@ -164,7 +164,7 @@ class CounterOnboardingRow(models.Model):
     is_valid = models.BooleanField(default=False)
 
 
-class CounterRoster(ActiveModel):
+class CounterRoster(FileRecordModel, ActiveModel):
     """Plant roster identity used for count attribution; it is not a login role."""
 
     plant = models.ForeignKey(Plant, on_delete=models.CASCADE, related_name="counter_roster")

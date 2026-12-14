@@ -540,8 +540,9 @@ def _create_details_sheet(workbook, curr_var_set, tk_locations, cs_locations):
             col += 1
 
         # TK totals
+        has_tk = line.get("has_tk", True)
         for tk_total in [line.get("tk_var_qty"), line.get("tk_var_value"), line.get("tk_abs_var")]:
-            cell = ws.cell(row=row, column=col, value=tk_total)
+            cell = ws.cell(row=row, column=col, value=tk_total if has_tk else "-- --")
             cell.border = border
             cell.alignment = right_align
             col += 1
@@ -555,8 +556,9 @@ def _create_details_sheet(workbook, curr_var_set, tk_locations, cs_locations):
 
         # CS totals
         cs_accuracy = line.get("cs_accuracy", 0)
+        has_cs = line.get("has_cs", True)
         for cs_total in [line.get("cs_var_qty"), line.get("cs_abs_qty"), round(cs_accuracy, 2) if cs_accuracy else 0]:
-            cell = ws.cell(row=row, column=col, value=cs_total)
+            cell = ws.cell(row=row, column=col, value=cs_total if has_cs else "-- --")
             cell.border = border
             cell.alignment = right_align
             col += 1
