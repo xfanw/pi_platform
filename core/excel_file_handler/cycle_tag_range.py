@@ -188,7 +188,7 @@ def tag_batch_validate(batch):
         if overlaps_previous or overlaps_next:
             new_error = True
             tag.is_valid = False
-            tag.validation_errors.append("This range overlaps with other ranges in the batch. ")
+            tag.validation_errors.append("This range overlaps with other ranges in this batch. ")
 
         prefix_max_end = end if prefix_max_end is None else max(prefix_max_end, end)
         if new_error:

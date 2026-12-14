@@ -17,7 +17,7 @@
   <tr>
     <td><b>{{ batch.name }}</b>{% if batch.note %}<small>{{ batch.note }}</small>{% endif %}</td>
     <td><span class="batch-status {{ batch.status|lower }}">{{ batch.status }}</span></td>
-    <td class="num">{{ batch.lines|length }}</td>  
+    <td class="num">{{ batch.lines.all|length }}</td>  
     <td>{{ batch.created_at|date:'Y-m-d H:i' }}<small>{{ batch.created_by.username|default:'system' }}</small></td>
     <td class="mono">—</td><td>—</td><td>—</td>
     <td><a class="btn btn-sm btn-outline-primary" href="{% url 'variance:post_batches_detail' batch.id %}">{% if can_confirm %}Review{% else %}View{% endif %}</a></td>

@@ -42,7 +42,7 @@ def count_excel_bytes(plant):
 def count_batch_upload(curr_file, sheet_name, plant, note, cycle, actor, *, allowed_sap_locations):
     from count.models import CountLoadBatch, TempCountLoadDetail
     from cycles.models import CyclePhysicalLocation, CycleSAPLocation, CycleSubLocation, PartMaster
-    from site_setting.models import SAPLocation
+    from site_setting.models import SAPLocation, SubLocation
 
     if not curr_file:
         return "error", "Choose a completed .xlsx file."
@@ -127,9 +127,25 @@ def count_batch_upload(curr_file, sheet_name, plant, note, cycle, actor, *, allo
             if sub_location_name:
                 if physical_location:
                     sub_location = sub_locations.get((physical_location.id, sub_location_name))
-                if not sub_location:
+                    if not sub_location:
+                        sub_location = SubLocation.objects.create(
+                            plant=plant,
+                            physical_location=physical_location,
+                            name=sub_location_name,
+                            created_by=actor,
+                            updated_by=actor,
+                        )
+                        CycleSubLocation.objects.create(
+                            plant=plant,
+                            cycle=cycle,
+                            sub_location=sub_location,
+                            created_by=actor,
+                            updated_by=actor,
+                        )
+                        sub_locations[(physical_location.id, sub_location_name)] = sub_location
+                else:
                     is_valid = False
-                    errors.append(f"Sub Location {sub_location_name} does not exist in {sap_code} > {location_name}. ")
+                    errors.append(f"Cannot create Sub Location {sub_location_name} without a valid Location. ")
 
             quantity = Decimal(0)
             if text_val(quantity_value):
