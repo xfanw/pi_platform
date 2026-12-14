@@ -84,7 +84,7 @@ def cycle_stages(cycle, allowed_codes):
         ),
         stage(
             "Audit",
-            audit_counts["reviewed"] == audit_counts["total"],
+            plan and audit_counts["reviewed"] == audit_counts["total"],
             bool(baseline),
             f"{audit_counts['reviewed']:,} / {audit_counts['total']:,} records reviewed",
             f"{plan_event} → {baseline_event}",
