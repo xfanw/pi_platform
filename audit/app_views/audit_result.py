@@ -339,7 +339,7 @@ def audit_result_submit(request, plan_id):
         audit_plan.real_total_count = eligible_records.filter(selected=True).count()
         audit_plan.updated_by = curr_user
         audit_plan.status = "Submitted"
-        audit_plan.result_submitted_at = curr_time
+        audit_plan.results_submitted_at = curr_time
         audit_plan.save()
     messages.success(request, "Audit results submitted successfully.")
     return redirect("audit:audit_result", plan_id=audit_plan.id)

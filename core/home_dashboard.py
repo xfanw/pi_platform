@@ -1,6 +1,6 @@
 from urllib.parse import urlencode
 
-from django.db.models import Count, F, Q, Sum
+from django.db.models import Count, F, Max, Q, Sum
 from django.db.models.functions import Abs
 from django.urls import reverse
 from django.utils import timezone
@@ -9,6 +9,7 @@ from audit.app_functions.exclusions import eligible_audit_records
 from audit.models import AuditPlan, AuditRecord
 from cycles.models import BookInventoryLine, CycleSAPLocation, CycleTagRange
 from variance.app_functions.report import tk_accuracies
+from variance.app_models.vairiance_models import CycleVariance
 from variance.models import PostBatch
 from variance.app_models.capture_models import PICapture
 
@@ -24,11 +25,13 @@ def _event(label, timestamp, user):
 def cycle_stages(cycle, allowed_codes):
     tags = CycleTagRange.objects.filter(cycle=cycle)
     books = BookInventoryLine.objects.filter(cycle=cycle)
+    variance = CycleVariance.objects.filter(cycle=cycle)
     counts = cycle.count_records.all()
     plans = AuditPlan.objects.filter(cycle=cycle)
     if allowed_codes is not None:
         tags = tags.filter(sap_location__code__in=allowed_codes)
         books = books.filter(sap_location__code__in=allowed_codes)
+        variance = variance.filter(sap_location__code__in=allowed_codes)
         counts = counts.filter(sap_location__code__in=allowed_codes)
         departments = CycleSAPLocation.objects.filter(cycle=cycle, is_active=True, sap_location__code__in=allowed_codes).values_list(
             "sap_location__department", flat=True
@@ -51,6 +54,7 @@ def cycle_stages(cycle, allowed_codes):
     )
     post = PostBatch.objects.filter(cycle=cycle, status="Posted").select_related("confirmed_by").order_by("confirmed_at", "pk").first()
     plan = plans.select_related("created_by").order_by("created_at", "pk").first()
+    audit_finished_at = plans.aggregate(latest=Max("results_submitted_at"))["latest"]
     audit_records = eligible_audit_records(AuditRecord.objects.filter(plan__cycle=cycle, selected=True))
     if allowed_codes is not None:
         audit_records = audit_records.filter(sap_location__code__in=allowed_codes)
@@ -58,9 +62,21 @@ def cycle_stages(cycle, allowed_codes):
         total=Count("id"),
         reviewed=Count("id", filter=Q(result_status__in=("Correct", "Error"))),
     )
+    variance_counts = variance.aggregate(
+        total=Count("id"),
+        inputed=Count("id", filter=Q(count_quantity__gte=0)),
+    )
 
-    def stage(label, done, current, note, tooltip):
-        return {"label": label, "state": "done" if done else "cur" if current else "", "note": note, "tooltip": tooltip}
+    def stage(label, done, current, note, tooltip, started_at, finished_at, show_start=True):
+        state = "done" if done else "cur" if current else ""
+        return {
+            "label": label,
+            "state": state,
+            "note": note,
+            "tooltip": tooltip,
+            "time_label": "Finished" if done else "Started" if current and show_start else "",
+            "time": finished_at if done else started_at if current and show_start else None,
+        }
 
     opened_event = _event("PI opened", cycle.opened_at, cycle.opened_by)
     tag_event = _event("Tag range", tag.created_at, tag.created_by) if tag else "Ends when tag range is uploaded"
@@ -71,9 +87,15 @@ def cycle_stages(cycle, allowed_codes):
     final_event = _event("5-Day Final", final.captured_at, final.captured_by) if final else "Ends at 5-Day Final"
     closed_event = _event("Closed", cycle.closed_at, cycle.closed_by) if cycle.closed_at else "Ends when the PI cycle is closed"
     stages = [
-        stage("Setup", bool(tag), not tag, "", f"{opened_event} → {tag_event}"),
+        stage("Setup", bool(tag), not tag, "", f"{opened_event} → {tag_event}", cycle.opened_at, tag.created_at if tag else None),
         stage(
-            "Book loaded", bool(tag and book), bool(tag and not book), f"{books.count():,} book lines", f"{tag_event} → {book_event}"
+            "Book loaded",
+            bool(tag and book),
+            bool(tag and not book),
+            f"{books.count():,} book lines",
+            f"{tag_event} → {book_event}",
+            tag.created_at if tag else None,
+            book.created_at if book else None,
         ),
         stage(
             "Counting",
@@ -81,17 +103,46 @@ def cycle_stages(cycle, allowed_codes):
             bool(tag and book and not baseline),
             f"{counts.count():,} records",
             f"{book_event} → {baseline_event}",
+            book.created_at if book else None,
+            baseline.captured_at if baseline else None,
         ),
         stage(
             "Audit",
             plan and audit_counts["reviewed"] == audit_counts["total"],
             bool(baseline),
             f"{audit_counts['reviewed']:,} / {audit_counts['total']:,} records reviewed",
-            f"{plan_event} → {baseline_event}",
+            f"{plan_event} → Latest audit submission",
+            plan.created_at if plan else None,
+            audit_finished_at,
         ),
-        stage("Variance review", bool(post), bool(baseline and not post), "", f"{baseline_event} → {post_event}"),
-        stage("5-Day", bool(final), bool(post and not final), "", f"{post_event} → {final_event}"),
-        stage("Closed", cycle.status == "CLOSED", bool(final and cycle.status != "CLOSED"), "", closed_event),
+        stage(
+            "Variance review",
+            bool(post),
+            bool(baseline and not post),
+            f"{variance_counts['inputed']:,} / {variance_counts['total']:,}",
+            f"{baseline_event} → {post_event}",
+            baseline.captured_at if baseline else None,
+            post.confirmed_at if post else None,
+        ),
+        stage(
+            "5-Day",
+            bool(final),
+            bool(post and not final),
+            "",
+            f"{post_event} → {final_event}",
+            post.confirmed_at if post else None,
+            final.captured_at if final else None,
+        ),
+        stage(
+            "Closed",
+            cycle.status == "CLOSED",
+            bool(final and cycle.status != "CLOSED"),
+            "",
+            closed_event,
+            None,
+            cycle.closed_at,
+            show_start=False,
+        ),
     ]
     return stages
 

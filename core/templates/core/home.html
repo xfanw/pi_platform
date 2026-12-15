@@ -12,11 +12,12 @@
   .dash-strip{display:flex;align-items:center;gap:24px;flex-wrap:wrap}
   .dash-cycle strong,.dash-cycle span{display:block}.dash-cycle strong{color:#173367}.dash-cycle span{font-size:12px;color:#5b6575}
   .dash-stages{display:flex;flex:1;min-width:560px}
-  .dash-stage{position:relative;display:flex;flex:1;align-items:center;flex-direction:column;gap:5px;text-align:center;color:#94a3b8;font-size:11px}
+  .dash-stage{position:relative;display:flex;flex:1;min-width:0;align-items:center;flex-direction:column;gap:5px;text-align:center;color:#94a3b8;font-size:11px}
   .dash-stage:before{content:"";position:absolute;top:7px;right:50%;width:100%;height:2px;background:#dce3ee}
   .dash-stage:first-child:before{display:none}.dash-stage i{z-index:1;width:16px;height:16px;background:#fff;border:2px solid #c9d3e3;border-radius:50%}
   .dash-stage.done{color:#5b6575}.dash-stage.done i{background:#15803d;border-color:#15803d}.dash-stage.done:before{background:#15803d}
   .dash-stage.cur{color:#173367;font-weight:700}.dash-stage.cur i{border:5px solid #2f6fd6}.dash-stage em{font-size:10px;font-style:normal;color:#2f6fd6}
+  .dash-stage-time{font-size:10px;font-weight:400;color:#5b6575}
   .dash-kpis{display:grid;grid-template-columns:1fr 1fr;gap:16px}.dash-kgrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
   .dash-k{background:#f6f8fc;border-radius:10px;padding:10px;min-width:0}.dash-k span{display:block;min-height:28px;color:#5b6575;font-size:11px;font-weight:600}
   .dash-k strong{display:block;font-size:clamp(14px,1.2vw,20px);overflow-wrap:anywhere}.dash-good{color:#15803d}.dash-bad{color:#c0273d}
@@ -50,7 +51,7 @@
     <section class="dash-card dash-strip">
       <div class="dash-cycle"><strong>{{ cycle_ref.name }}</strong><span>Status: {{ cycle_ref.status|title }}</span></div>
       <div class="dash-stages" aria-label="PI stages">
-        {% for stage in home_stages %}<div class="dash-stage {{ stage.state }}" title="{{ stage.tooltip }}"><i></i>{{ stage.label }}{% if stage.note %}<em>{{ stage.note }}</em>{% endif %}</div>{% endfor %}
+        {% for stage in home_stages %}<div class="dash-stage {{ stage.state }}" title="{{ stage.tooltip }}"><i></i>{{ stage.label }}{% if stage.time_label %}<span class="dash-stage-time">{% if stage.time %}{{ stage.time|date:"Y-m-d H:i" }}{% else %}unavailable{% endif %}</span>{% endif %}{% if stage.note %}<em>{{ stage.note }}</em>{% endif %}</div>{% endfor %}
       </div>
     </section>
 
