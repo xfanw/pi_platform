@@ -26,7 +26,7 @@
   .dash-table th{background:#f6f8fc;color:#5b6575;font-size:11px}.dash-table .numeric{text-align:right}
   .dash-accuracy{border-radius:6px;padding:3px 6px;font-weight:700}.dash-accuracy.dash-good{background:#e8f5ec}.dash-accuracy.dash-bad{background:#fdecee}
   .dash-audit-total{font-size:32px;font-weight:700}.dash-audit-row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:7px 0;border-bottom:1px solid #f0f2f7}
-  .dash-audit-label{min-width:100px}.dash-audit-metrics{flex:1;min-width:0}.dash-audit-metric{display:flex;align-items:center;gap:6px;font-size:11px}.dash-audit-metric+.dash-audit-metric{margin-top:5px}.dash-audit-metric-label{width:48px;color:#5b6575}.dash-audit-metric strong{min-width:52px;text-align:right}.dash-audit-bar{flex:1;height:6px;border-radius:4px;background:#eef1f6;overflow:hidden}.dash-audit-bar i{display:block;height:100%;background:#c0273d}.dash-audit-bar i.dash-good{background:#15803d}.dash-audit-bar i.dash-progress{background:#2f6fd6}
+  .dash-audit-label{min-width:50px}.dash-audit-metrics{flex:1;min-width:0}.dash-audit-metric{display:flex;align-items:center;gap:6px;font-size:11px}.dash-audit-metric+.dash-audit-metric{margin-top:5px}.dash-audit-metric-label{width:48px;color:#5b6575}.dash-audit-metric strong{min-width:52px;text-align:right}.dash-audit-bar{flex:1;height:6px;border-radius:4px;background:#eef1f6;overflow:hidden}.dash-audit-bar i{display:block;height:100%;background:#c0273d}.dash-audit-bar i.dash-good{background:#15803d}.dash-audit-bar i.dash-progress{background:#2f6fd6}
   .dash-captures{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:10px}
   .dash-capture{background:#f6f8fc;border-radius:10px;padding:10px 12px}.dash-capture span{display:block;color:#5b6575;font-size:12px}
   @media(max-width:1250px){.dash-columns,.dash-kpis{grid-template-columns:1fr}}
@@ -137,7 +137,7 @@
         {% else %}<p class="dash-muted">No audit results reviewed yet.</p>{% endif %}
         {% for row in home_audit.by_location %}
         <div class="dash-audit-row">
-          <span class="dash-audit-label"><strong>{{ row.code }}</strong> <small class="dash-muted">{% if row.accuracy is None %}{{ row.total_lines|intcomma }} audit lines{% else %}{{ row.lines|intcomma }} lines{% endif %}</small></span>
+          <span class="dash-audit-label"><strong>{{ row.code }}</strong></span>
           <div class="dash-audit-metrics">
             <div class="dash-audit-metric">
               <span class="dash-audit-metric-label">Accuracy</span>
@@ -147,7 +147,7 @@
             <div class="dash-audit-metric">
               <span class="dash-audit-metric-label">Progress</span>
               <span class="dash-audit-bar" role="progressbar" aria-label="Audit progress for {{ row.code }}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{ row.progress|unlocalize }}" aria-valuetext="{{ row.processed }} of {{ row.total_lines }} records processed"><i class="dash-progress" style="width:{{ row.progress|unlocalize }}%"></i></span>
-              <strong>{{ row.processed|intcomma }}/{{ row.total_lines|intcomma }}</strong>
+              <strong>{{ row.processed|intcomma }}/{{ row.total_lines|intcomma }} lines</strong>
             </div>
           </div>
         </div>

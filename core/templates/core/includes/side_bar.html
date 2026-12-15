@@ -1,10 +1,11 @@
 <nav class="side" aria-label="Primary navigation">
-    <a href="{% url 'core:home' %}" class="{% if request.resolver_match.url_name == 'home' %}on{% endif %}">Home</a>
+    <a href="{% url 'core:home' %}" class="nav-home {% if request.resolver_match.url_name == 'home' %}on{% endif %}"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>Home</a>
+    <button type="button" class="nav-all" hidden><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 9l5-5 5 5M7 15l5 5 5-5"/></svg><span class="nav-all-label">Expand all</span></button>
     {% comment %} TODO: Notification {% endcomment %}
     {% comment %} {% if plant %}<a href="{% url 'notifications:task-center' %}" class="task-center-link {% if request.resolver_match.url_name == 'task-center' or request.resolver_match.url_name == 'delivery-monitor' %}on{% endif %}">Task Center{% if task_count %}<span class="badge">{{ task_count }}</span>{% endif %}</a>{% endif %} {% endcomment %}
     
     {% if "Setting" in page_access_group %}
-    <div class="sec">Setting</div>
+    <div class="sec"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg><span class="nav-label">Setting</span></div>
     <div class="nav-items">
       {% if "Setting.Plant Setup" in page_access_list %}<a href="{% url 'site_setting:plant_setup' %}" class="{% if request.resolver_match.url_name == 'plant_setup' %}on{% endif %}">Plant Setup</a>{% endif %}
       {% if "Setting.Location" in page_access_list %}<a href="{% url 'site_setting:location_setup' %}" class="{% if request.resolver_match.url_name == 'location_setup' or request.resolver_match.url_name == 'sub_location_setup' %}on{% endif %}">Location &amp; Sub-location</a>{% endif %}
@@ -17,7 +18,7 @@
 
     {% if cycle_ref %}
       {% if "Book Inventary" in page_access_group %}
-      <div class="sec">Book Inventory</div>
+      <div class="sec"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20V3H6.5A2.5 2.5 0 0 0 4 5.5z"/><path d="M4 19.5A2.5 2.5 0 0 0 6.5 22H20v-5"/></svg><span class="nav-label">Book Inventory</span></div>
       <div class="nav-items">
         {% if "Book Inventary.PN List" in page_access_list %}<a href="{% url 'cycles:part_setup' %}" class="{% if request.resolver_match.url_name == 'part_setup' or request.resolver_match.url_name == 'part_batch' %}on{% endif %}">PN List</a>{% endif %}
         {% if "Book Inventary.SAP Inventary" in page_access_list %}<a href="{% url 'cycles:sap_part_setup' %}" class="{% if request.resolver_match.url_name == 'sap_part_setup' or request.resolver_match.url_name == 'sap_part_batch' %}on{% endif %}">SAP Inventory</a>{% endif %}
@@ -26,7 +27,7 @@
       {% endif %}
     
       {% if "Count" in page_access_group %}
-      <div class="sec">Count</div>
+      <div class="sec"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6h11M9 12h11M9 18h11"/><path d="M4 6l1 1 2-2M4 12l1 1 2-2M4 18l1 1 2-2"/></svg><span class="nav-label">Count</span></div>
       <div class="nav-items">
         {% if "Count.Manual Key-In" in page_access_list %}<a href="{% url 'count:count_manual' %}" class="{% if request.resolver_match.url_name == 'count_manual' %}on{% endif %}">Manual Key-in (No Tag)</a>{% endif %}
         {% if "Count.Tag Key-In" in page_access_list %}<a href="{% url 'count:count_tag' %}" class="{% if request.resolver_match.url_name == 'count_tag' %}on{% endif %}">Tag Key-in</a>{% endif %}
@@ -40,7 +41,7 @@
       {% endif %}
     {% endif %}
     {% if "Audit" in page_access_group %}
-    <div class="sec">Audit</div>
+    <div class="sec"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/><path d="M8 11l2 2 4-4"/></svg><span class="nav-label">Audit</span></div>
     <div class="nav-items">
       {% if "Audit.Audit Planning" in page_access_list %}<a href="{% url 'audit:audit_planning' %}" class="{% if request.resolver_match.url_name == 'audit_planning' or request.resolver_match.url_name == 'audit_plan' or request.resolver_match.url_name == 'audit_result' or request.resolver_match.url_name == 'audit_plan_detail' %}on{% endif %}">Audit Planning</a>{% endif %}
       {% if "Audit.Audit Correction" in page_access_list %}<a href="{% url 'audit:audit_correction' %}" class="{% if request.resolver_match.url_name == 'audit_correction' %}on{% endif %}">Audit Corrections{% if audit_correction_count %}<span class="badge">{{ audit_correction_count }}</span>{% endif %}</a>{% endif %}
@@ -49,7 +50,7 @@
     {% endif %}
   
     {% if "Variance" in page_access_group %}
-    <div class="sec">Variance</div>
+    <div class="sec"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3v18h18"/><path d="M7 15v3M12 9v9M17 12v6"/></svg><span class="nav-label">Variance</span></div>
     <div class="nav-items">
       {% if "Variance.Live Variance Report" in page_access_list %}<a onclick="show_loader(true)" href="{% url 'variance:variance_live_report' %}" class="{% if request.resolver_match.url_name == 'variance_live_report' %}on{% endif %}">Live Variance Report</a>{% endif %}
       {% if "Variance.Variance by PN" in page_access_list %}<a href="{% url 'variance:variance_by_part' %}" class="{% if request.resolver_match.url_name == 'variance_by_part' %}on{% endif %}">Variance by PN</a>{% endif %}
@@ -59,7 +60,7 @@
     {% endif %}
 
     {% if "5-Day Update" in page_access_group %}
-    <div class="sec">5-Day Update</div>
+    <div class="sec"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg><span class="nav-label">5-Day Update</span></div>
     <div class="nav-items">
       {% if "5-Day Update.Capture History" in page_access_list %}<a href="{% url 'variance:capture_view' %}" class="{% if request.resolver_match.url_name == 'capture' or request.resolver_match.url_name == 'capture_detail' %}on{% endif %}">Capture History</a>{% endif %}
       {% if "5-Day Update.5-Day Update" in page_access_list %}<a onclick="show_under_developing()" class="{% if request.resolver_match.namespace == 'five_day' %}on{% endif %}">5-Day Update</a>{% endif %}
@@ -68,7 +69,7 @@
     {% endif %}
 
     {% if "Admin" in page_access_group %}
-    <div class="sec">Admin</div>
+    <div class="sec"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8"/></svg><span class="nav-label">Admin</span></div>
     <div class="nav-items">
       {% if "Admin.Dropdown Management" in page_access_list %}<a href="{% url 'site_setting:sys_set' %}" class="{% if request.resolver_match.url_name == 'sys_set' or request.resolver_match.url_name == 'sys_set_detail' %}on{% endif %}">Dropdown Management</a>{% endif %}
       {% comment %} {% if user.is_superuser %}<a href="{% url 'core:home' %}" class="{% if request.resolver_match.url_name == 'routing' %}on{% endif %}">Notification Routing</a>{% endif %} {% endcomment %}
@@ -85,26 +86,69 @@
   </nav>
 
   <script>
-  $('.side > .sec').each(function () {
-    const heading = $(this);
-    const items = heading.next();
-    if (!items.hasClass('nav-items')) return;
-    const key = 'pi-nav-' + heading.text().trim().toLowerCase().replace(/[^a-z0-9]+/g, '-');
-    heading.append($('<span>').addClass('nav-arrow'));
-    heading.attr({tabindex: 0, role: 'button'});
-    const hasActive = items.find('.on').length > 0;
-    const collapsed = !hasActive && localStorage.getItem(key) === 'closed';
-    items.prop('hidden', collapsed);
-    heading.toggleClass('collapsed', collapsed).attr('aria-expanded', String(!collapsed));
-    const toggle = () => {
-      const hidden = !items.prop('hidden');
-      items.prop('hidden', hidden);
-      heading.toggleClass('collapsed', hidden).attr('aria-expanded', String(!hidden));
-      localStorage.setItem(key, hidden ? 'closed' : 'open');
-    };
-    heading.on('click', toggle);
-    heading.on('keydown', event => {
-      if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); toggle(); }
+  (() => {
+    const storageKey = 'pi-nav-selection';
+    const allButton = $('.side > .nav-all');
+    const sections = [];
+    $('.side > .sec').each(function (index) {
+      const heading = $(this);
+      const items = heading.next();
+      if (!items.hasClass('nav-items')) return;
+      const key = heading.text().trim().toLowerCase().replace(/[^a-z0-9]+/g, '-');
+      const itemsId = 'side-nav-items-' + index;
+      items.attr('id', itemsId);
+      heading.append($('<span>').addClass('nav-arrow').attr('aria-hidden', 'true'));
+      heading.attr({tabindex: 0, role: 'button', 'aria-controls': itemsId});
+      sections.push({heading, items, key});
     });
-  });
+    if (!sections.length) return;
+    allButton.attr('aria-controls', sections.map(section => section.items.attr('id')).join(' '));
+
+    const setOpen = (section, open) => {
+      section.items.prop('hidden', !open);
+      section.heading.toggleClass('collapsed', !open).attr('aria-expanded', String(open));
+    };
+    const updateButton = () => {
+      const allOpen = sections.every(section => !section.items.prop('hidden'));
+      allButton.find('.nav-all-label').text(allOpen ? 'Collapse all' : 'Expand all');
+      allButton.attr('aria-expanded', String(allOpen));
+    };
+    const save = value => {
+      try {
+        localStorage.setItem(storageKey, value);
+      } catch (error) {
+        console.warn('Could not save sidebar state.', error);
+      }
+    };
+    let saved = null;
+    try {
+      saved = localStorage.getItem(storageKey);
+    } catch (error) {
+      console.warn('Could not read sidebar state.', error);
+    }
+    const active = sections.find(section => section.items.find('.on').length > 0);
+    const selected = active || sections.find(section => section.key === saved);
+    sections.forEach(section => setOpen(section, saved === 'all' || section === selected));
+    allButton.prop('hidden', false);
+    updateButton();
+
+    sections.forEach(section => {
+      const toggle = () => {
+        const open = section.items.prop('hidden');
+        sections.forEach(item => setOpen(item, item === section && open));
+        save(open ? section.key : 'none');
+        updateButton();
+      };
+      section.heading.on('click', toggle);
+      section.heading.on('keydown', event => {
+        if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); toggle(); }
+      });
+    });
+    allButton.on('click', () => {
+      const open = sections.some(section => section.items.prop('hidden'));
+      sections.forEach(section => setOpen(section, open));
+      save(open ? 'all' : 'none');
+      updateButton();
+    });
+  })();
   </script>
