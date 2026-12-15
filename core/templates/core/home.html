@@ -105,7 +105,7 @@
               </tr>
             {% empty %}<tr><td colspan="10" class="dash-muted">No variance data yet.</td></tr>{% endfor %}</tbody>
           </table></div>
-          {% if home_can_location %}<div style="text-align:right;margin-top:10px"><a class="dash-link" href="{% url 'variance:variance_by_location' %}">Open full summary →</a></div>{% endif %}
+          {% if home_can_location %}<div style="text-align:right;margin-top:10px"><a class="dash-link" href="{% url 'variance:variance_by_sap_location' %}">Open full summary →</a></div>{% endif %}
         </section>
         {% endif %}
 
