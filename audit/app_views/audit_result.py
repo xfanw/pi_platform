@@ -174,32 +174,28 @@ def audit_result_error(request, item_id):
     audit_record.result_status = "Error"
     audit_record.save()
 
+    correction_defaults = {
+        "corrected_part": PartMaster.objects.filter(part_number=corrected_part_number).first() if corrected_part_number else None,
+        "corrected_part_snapshot": corrected_part_number if corrected_part_number else "",
+        "corrected_quantity": corrected_count if corrected_count else None,
+        "reason_code": error_type,
+        "comment": comment,
+        "status": "Submitted",
+        "submitted_by": curr_user,
+        "submitted_at": curr_time,
+        "updated_by": curr_user,
+    }
     AuditCorrection.objects.update_or_create(
         audit_record=audit_record,
-        defaults={
-            "corrected_part": PartMaster.objects.filter(part_number=corrected_part_number).first() if corrected_part_number else None,
-            "corrected_part_snapshot": corrected_part_number if corrected_part_number else "",
-            "corrected_quantity": int(corrected_count) if corrected_count else None,
-            "reason_code": error_type,
-            "comment": comment,
-            "status": "Submitted",
-            "submitted_by": curr_user,
-            "submitted_at": curr_time,
-            "updated_by": curr_user,
-        },
+        defaults=correction_defaults,
         create_defaults={
+            **correction_defaults,
             "plan": audit_record.plan,
             "count_record": audit_record.source_count_record,
             "original_part": audit_record.source_count_record.part,
             "audit_record": audit_record,
             "variance": audit_record.variance,
-            "reason_code": error_type,
-            "comment": comment,
-            "status": "Submitted",
-            "submitted_by": curr_user,
-            "submitted_at": curr_time,
             "created_by": curr_user,
-            "updated_by": curr_user,
         },
     )
     messages.success(request, "Audit record updated successfully.")
