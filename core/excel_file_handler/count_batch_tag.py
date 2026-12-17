@@ -100,15 +100,25 @@ def count_batch_upload_tag(curr_file, sheet_name, plant, note, cycle, actor, *, 
             if not any(value not in (None, "") for value in row):
                 continue
 
-            part_number, sap_code, location_name, sub_location_name, tag_number, quantity_value, counter_name = (
-                text_val(value) for value in row
-            )
+            (
+                part_number,
+                sap_code,
+                location_name,
+                sub_location_name,
+                tag_number,
+                quantity_value,
+                counter_name,
+                receive_date,
+                serial_number,
+            ) = (text_val(value) for value in row)
             part_number = part_number.strip().upper() if part_number else ""
             sap_code = sap_code.strip().upper() if sap_code else ""
             location_name = location_name.strip() if location_name else ""
             sub_location_name = sub_location_name.strip() if sub_location_name else ""
             tag_number = tag_number.strip()
             counter_name = counter_name.strip().title() if counter_name else actor.first_name
+            receive_date = receive_date.strip() if receive_date else ""
+            serial_number = serial_number.strip() if serial_number else ""
 
             part = parts.get(part_number)
 
@@ -183,6 +193,8 @@ def count_batch_upload_tag(curr_file, sheet_name, plant, note, cycle, actor, *, 
                     tag_number=tag_number,
                     quantity=quantity,
                     counter_name=counter_name,
+                    receive_date=receive_date,
+                    serial_number=serial_number,
                     validation_errors=errors,
                     is_valid=is_valid,
                     row_number=line_number,

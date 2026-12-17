@@ -210,7 +210,7 @@ def count_batch_tag(request, batch_id):
     context["total_count"] = all_rows.count()
     context["ready_count"] = all_rows.filter(is_valid=True).count()
     context["error_count"] = error_count
-    return render(request, "count/batch_detail_tag.html", context)
+    return render(request, "count/batch_tag_detail.html", context)
 
 
 @login_required
@@ -284,9 +284,7 @@ def count_batch_add_record_tag(request, batch_id):
     try:
         with transaction.atomic():
             batch_ref = (
-                CountLoadBatch.objects.select_for_update()
-                .filter(id=batch_id, cycle__plant=plant, upload_with_tag=True)
-                .first()
+                CountLoadBatch.objects.select_for_update().filter(id=batch_id, cycle__plant=plant, upload_with_tag=True).first()
             )
             if not batch_ref:
                 messages.error(request, "Batch does not exist.")
@@ -377,9 +375,7 @@ def count_batch_add_record_tag(request, batch_id):
 
             now = timezone.now()
             counter_name = counter_name.title() if counter_name else curr_user.first_name
-            row_number = (
-                TempCountLoadDetail.objects.filter(batch=batch_ref).aggregate(max_row=Max("row_number"))["max_row"] or 0
-            ) + 1
+            row_number = (TempCountLoadDetail.objects.filter(batch=batch_ref).aggregate(max_row=Max("row_number"))["max_row"] or 0) + 1
             upload_detail = TempCountLoadDetail.objects.create(
                 row_number=row_number,
                 batch=batch_ref,
@@ -428,9 +424,7 @@ def count_batch_add_record_tag(request, batch_id):
                 tag_detail.sub_location = sub_location
                 tag_detail.is_counted = True
                 tag_detail.updated_by = curr_user
-                tag_detail.save(
-                    update_fields=["count_record", "exception_record", "sub_location", "is_counted", "updated_by"]
-                )
+                tag_detail.save(update_fields=["count_record", "exception_record", "sub_location", "is_counted", "updated_by"])
 
             batch_ref.imported_count += 1
             batch_ref.updated_by = curr_user
@@ -660,26 +654,22 @@ def count_batch_edit_imported_tag(request, item_id):
             upload_record.save()
 
             if old_tag_number is not None and old_tag_number != tag_number_value:
-                old_tag_detail = CycleTagDetail.objects.select_for_update().filter(
-                    tag_number=old_tag_number, count_record=count_record
-                ).first()
+                old_tag_detail = (
+                    CycleTagDetail.objects.select_for_update().filter(tag_number=old_tag_number, count_record=count_record).first()
+                )
                 if old_tag_detail:
                     old_tag_detail.count_record = None
                     old_tag_detail.sub_location = None
                     old_tag_detail.is_counted = False
                     old_tag_detail.updated_by = curr_user
-                    old_tag_detail.save(
-                        update_fields=["count_record", "sub_location", "is_counted", "updated_by"]
-                    )
+                    old_tag_detail.save(update_fields=["count_record", "sub_location", "is_counted", "updated_by"])
             if tag_detail:
                 tag_detail.count_record = count_record
                 tag_detail.exception_record = None
                 tag_detail.sub_location = sub_location
                 tag_detail.is_counted = True
                 tag_detail.updated_by = curr_user
-                tag_detail.save(
-                    update_fields=["count_record", "exception_record", "sub_location", "is_counted", "updated_by"]
-                )
+                tag_detail.save(update_fields=["count_record", "exception_record", "sub_location", "is_counted", "updated_by"])
 
             update_variance_count(count_record)
     except (DatabaseError, ValidationError, ValueError) as e:
@@ -734,7 +724,9 @@ def count_batch_confirm_tag(request, batch_id):
             if sap_scope is not None and count_set.exclude(sap_location__code__in=sap_scope).exists():
                 messages.error(request, "The batch contains SAP Locations outside your approved scope. No records were imported.")
                 return redirect("count:count_batch_tag", batch_id=batch_ref.id)
-            requested_tags = list(count_set.exclude(tag_number="").values_list("tag_number", "sap_location_id", "physical_location_id"))
+            requested_tags = list(
+                count_set.exclude(tag_number="").values_list("tag_number", "sap_location_id", "physical_location_id")
+            )
             tag_numbers = {int(tag_number) for tag_number, _, _ in requested_tags}
             tags_by_number = (
                 CycleTagDetail.objects.select_for_update()

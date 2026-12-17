@@ -210,7 +210,6 @@ def audit_plan_finalize(request, plan_id):
         return redirect("audit:audit_planning")
 
     record_set = eligible_audit_records(AuditRecord.objects.filter(plan_id=plan_id, selected=True)).order_by(
-        "sap_location__inventory_type",
         "sap_location__department",
         "sap_location__code",
         "physical_location_snapshot",

@@ -16,6 +16,7 @@ def build_audit_workbook(plan_ref):
         eligible_audit_records(plan_ref.records.filter(selected=True)).order_by(
             "auditor_number",
             "page_number",
+            "sap_location__department",
             "sap_location_code",
             "physical_location_snapshot",
             "sub_location_snapshot",
@@ -37,7 +38,7 @@ def build_audit_workbook(plan_ref):
         "Audit Qty",
         "Remark",
     ]
-    all_widths = [15, 15, 20, 20, 20, 20, 15, 15, 15, 30]
+    all_widths = [13, 13, 18, 18, 18, 18, 18, 10, 10, 30]
     included_columns = [True, True, True, True, include_sub_location, include_tag, True, True, True, True]
     headers = [header for header, include in zip(all_headers, included_columns) if include]
     widths = [width for width, include in zip(all_widths, included_columns) if include]
@@ -88,8 +89,11 @@ def build_audit_workbook(plan_ref):
                 cell.data_type = "s"
             cell.border = Border(top=thin, bottom=thin, left=thin, right=thin)
             cell.font = Font(name="Arial Narrow", size=11)
-        ws.cell(row_number, headers.index("Count Qty") + 1).number_format = "#,##0.####;[Red]-#,##0.####"
-        ws.row_dimensions[row_number].height = 770 // plan_ref.rows_per_page
+        count_quantity = record.count_quantity_snapshot
+        ws.cell(row_number, headers.index("Count Qty") + 1).number_format = (
+            "#,##0;[Red]-#,##0" if count_quantity == count_quantity.to_integral_value() else "#,##0.####;[Red]-#,##0.####"
+        )
+        ws.row_dimensions[row_number].height = 750 // plan_ref.rows_per_page
     for index, width in enumerate(widths, start=1):
         ws.column_dimensions[get_column_letter(index)].width = width
     ws.print_title_rows = "1:4"
