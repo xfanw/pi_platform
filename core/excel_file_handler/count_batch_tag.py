@@ -24,11 +24,11 @@ def count_excel_bytes_tag(plant):
         cell.fill = fill
         cell.font = Font(bold=True, color="103B6D")
         cell.alignment = Alignment(horizontal="center")
-    widths = [20, 30, 30, 30, 20, 10, 30]
+    widths = [20, 30, 30, 30, 20, 10, 30, 20, 20]
     for index, width in enumerate(widths, start=1):
         sheet.column_dimensions[get_column_letter(index)].width = width
     sheet.freeze_panes = "A2"
-    sheet.auto_filter.ref = f"A1:G{sheet.max_row}"
+    sheet.auto_filter.ref = f"A1:I{sheet.max_row}"
 
     workbook.active = 0
 
@@ -149,6 +149,7 @@ def count_batch_upload_tag(curr_file, sheet_name, plant, note, cycle, actor, *, 
                     is_valid = False
                     errors.append("Tag Number must be a valid whole number. ")
                 else:
+                    tag_number = str(tag_number_value)
                     location_key = (sap_location.id, physical_location.id if physical_location else None)
                     ranges = tag_ranges.get(location_key, ())
                     if not any(start <= tag_number_value <= end for start, end in ranges):
@@ -200,6 +201,7 @@ def count_batch_upload_tag(curr_file, sheet_name, plant, note, cycle, actor, *, 
             file_record=file_record,
             note=note,
             status="Preview",
+            upload_with_tag=True,
             created_by=actor,
             updated_by=actor,
         )
