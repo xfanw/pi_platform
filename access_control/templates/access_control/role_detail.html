@@ -62,7 +62,7 @@
           <tbody class='bg-table'>
             {% for app in available_app_list %}
             <tr>
-              <td>{{ app.app_name }}</td>
+              <td>{{ app.app_name }}{% if app.app_name == "Count.Result Upload with Tag" %} <span class='text-danger fw-bold'>(** With Caution)</span>{% endif %}</td>
               <td class='text-center'><input id='edit_{{ forloop.counter }}' type='checkbox' class='checkbox-lg'></td>
               <td class='text-center'>
                 <button type="button" class="btn btn-sm btn-primary rounded-pill"
