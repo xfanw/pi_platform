@@ -6,7 +6,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{% block title %}PI Platform{% endblock %}</title>
-  <link rel="stylesheet" href="{% static 'core/css/core.css' %}?v=1.8">
+  <link rel="stylesheet" href="{% static 'core/css/core.css' %}?v=1.11">
   <link rel="stylesheet" href="{% static 'core/css/style.css' %}?v=1.0">
   <link rel="stylesheet" href="{% static 'core/bootstrap-5.3/all.css' %}?v=1.0">
   <link rel="stylesheet" href="{% static 'core/fontawesome-7.3.1/all.css' %}?v=1.0">
@@ -37,15 +37,35 @@
   <div class="mast-right">
   {% if user.is_authenticated %}
     {% if portal_plants %}
-    <form method="post" action="{% url 'core:select_plant' %}" class="plant-switch">
+    <form id="plant-switch-form" method="post" action="{% url 'core:select_plant' %}" class="plant-switch">
       {% csrf_token %}
       <input type="hidden" name="next" value="{{ request.path }}">
+      <input id="plant-id" type="hidden">
       <span class="pl-lbl">Plant</span>
-      <select name="plant_id" onchange="this.form.submit()" aria-label="Select Plant">
-        {% for item in portal_plants %}
-          <option value="{{ item.pk }}" {% if portal_plant_code == item.code %}selected{% endif %}>{{ item.code }}</option>
-        {% endfor %}
-      </select>
+      <details class="plant-picker" id="plant-picker">
+        <summary class="plant-picker-trigger" aria-label="Select Plant">
+          <span>{{ portal_plant_code }}</span><i class="fa-solid fa-caret-down" aria-hidden="true"></i>
+        </summary>
+        <div class="plant-picker-menu">
+          <label class="visually-hidden" for="plant-search">Search plants</label>
+          <input id="plant-search" type="search" aria-label="Search plants" placeholder="Search plants" autocomplete="off">
+          <div class="plant-picker-options" id="plant-picker-options">
+            {% for item in portal_plants %}
+            <button
+              type="submit"
+              name="plant_id"
+              value="{{ item.pk }}"
+              class="plant-picker-option{% if portal_plant_code == item.code %} is-current{% endif %}"
+              data-plant-code="{{ item.code }}"
+              {% if portal_plant_code == item.code %}aria-current="true"{% endif %}
+            >
+              {{ item.code }}
+            </button>
+            {% endfor %}
+          </div>
+          <p class="plant-picker-empty" id="plant-picker-empty" hidden>No plants match your search.</p>
+        </div>
+      </details>
     </form>
     {% endif %}
     
@@ -96,13 +116,56 @@
 
 <script>
 
+(() => {
+  const plantPicker = document.getElementById("plant-picker");
+  const plantForm = document.getElementById("plant-switch-form");
+  const plantId = document.getElementById("plant-id");
+  const plantSearch = document.getElementById("plant-search");
+  const plantOptions = Array.from(document.querySelectorAll(".plant-picker-option"));
+  const emptyMessage = document.getElementById("plant-picker-empty");
+  if (plantPicker && plantForm && plantId && plantSearch) {
+    const filterPlantOptions = () => {
+      const query = plantSearch.value.trim().toLowerCase();
+      plantOptions.forEach(option => {
+        option.hidden = !option.dataset.plantCode.toLowerCase().includes(query);
+      });
+      emptyMessage.hidden = plantOptions.some(option => !option.hidden);
+    };
+    plantSearch.addEventListener("input", filterPlantOptions);
+    plantOptions.forEach(option => {
+      option.addEventListener("click", event => {
+        event.preventDefault();
+        plantId.name = "plant_id";
+        plantId.value = option.value;
+        plantForm.requestSubmit();
+      });
+    });
+    plantSearch.addEventListener("keydown", event => {
+      if (event.key === "Enter") event.preventDefault();
+      if (event.key === "Escape") {
+        plantPicker.open = false;
+        plantPicker.querySelector("summary").focus();
+      }
+    });
+    plantPicker.addEventListener("toggle", () => {
+      if (plantPicker.open) {
+        plantSearch.value = "";
+        filterPlantOptions();
+        window.requestAnimationFrame(() => plantSearch.focus());
+      } else {
+        plantSearch.value = "";
+        filterPlantOptions();
+      }
+    });
+  }
+})();
 
 function setChecks(name, checked) {
   document.querySelectorAll('input[name="' + name + '"]').forEach(input => input.checked = checked);
 }
 
 document.addEventListener('click', event => {
-  document.querySelectorAll('details.user-menu[open]').forEach(menu => {
+  document.querySelectorAll('details.user-menu[open], details.plant-picker[open]').forEach(menu => {
     if (!menu.contains(event.target)) menu.removeAttribute('open');
   });
 });
