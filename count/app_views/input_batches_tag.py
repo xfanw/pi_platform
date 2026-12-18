@@ -143,6 +143,8 @@ def count_batch_tag(request, batch_id):
         messages.error(request, mark_safe(f"You do NOT have permission to view counter roster. {msg}"))
         return redirect("count:count_upload_tag")
 
+    sap_scope = _count_sap_scope(curr_user, plant)
+    context["my_sap_loc"] = sorted(sap_scope) if sap_scope is not None else None
     batch_ref = CountLoadBatch.objects.filter(id=batch_id, cycle__plant=plant, upload_with_tag=True).first()
     if not batch_ref:
         messages.error(request, "Batch does not exist.")
@@ -196,9 +198,7 @@ def count_batch_tag(request, batch_id):
             )
         )
         records_by_row = {record.source_record_key: record for record in records if not record.has_audits}
-        sap_codes = None
-        if not is_global_manager(curr_user) and not is_plant_manager(curr_user, plant):
-            sap_codes = my_sap_loc(curr_user, plant)
+        sap_codes = sap_scope
         for row in page.object_list:
             record = records_by_row.get(str(row.id))
             if record and (sap_codes is None or record.sap_location.code in sap_codes):
@@ -855,6 +855,9 @@ def count_batch_revoke_tag(request, batch_id):
     if not active_cycle_ref:
         messages.error(request, "No active cycle is available.")
         return redirect("core:home")
+    if not context["active_cycle_can_modify_counts"]:
+        messages.error(request, "Count records cannot be modified for the active cycle.")
+        return redirect("count:count_upload_tag")
 
     can_act, msg = check_permission(curr_user, plant, PERMISSION, True)
     if not can_act:
@@ -869,6 +872,13 @@ def count_batch_revoke_tag(request, batch_id):
         )
         if not batch_ref:
             messages.error(request, "Batch not found in the active cycle.")
+            return redirect("count:count_upload_tag")
+        if batch_ref.status != "Imported":
+            messages.error(request, "Only imported batches can be reversed.")
+            return redirect("count:count_upload_tag")
+        sap_scope = _count_sap_scope(curr_user, plant)
+        if sap_scope is not None and not batch_ref.sap_locations.issubset(sap_scope):
+            messages.error(request, "This batch contains SAP Locations outside your approved scope.")
             return redirect("count:count_upload_tag")
 
         count_records = CountRecord.objects.filter(batch=batch_ref)

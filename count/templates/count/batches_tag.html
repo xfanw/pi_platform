@@ -58,18 +58,14 @@
           {% if item.status == 'REVERSED' %}
             <span>Reversed by {{ item.updated_by.username }} at {{ item.updated_at|date:'Y-m-d H:i' }}</span>
           {% else %}
-            {% if item.created_by == request.user %}
               <a class="btn btn-sm btn-outline-primary" href="{% url 'count:count_batch_tag' item.id %}">Open Detail</a>
               {% if item.status == 'Imported' %}
-                {% if active_cycle_can_modify_counts %}
+                {% if active_cycle_can_modify_counts and item.sap_locations|is_sub_set:my_sap_loc %}
                   <button class="btn btn-sm btn-outline-danger" onclick='confirm_reverse({{ item.id }})'>Reverse</button>
                 {% else %}
                   <span class="mut">Locked</span>
                 {% endif %}
               {% endif %}
-            {% else %}
-              <span class="mut">Only the batch creator can open or reverse this batch.</span>
-            {% endif %}
           {% endif %}
         </div>
       </td>

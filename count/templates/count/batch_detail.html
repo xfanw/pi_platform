@@ -1,5 +1,6 @@
 {% extends "core/base.html" %}
 {% load static %}
+{% load list_tag %}
 {% block title %}Batch Preview | PI Platform{% endblock %}
 {% block body %}
 <div class="page-head">
@@ -15,7 +16,7 @@
       {% csrf_token %}<button class='btn btn-primary' type="submit">Confirm Import</button>
     </form>
     {% endif %}
-    {% if batch.status == 'Imported' and active_cycle_can_modify_counts and batch.created_by_id == request.user.id %}
+    {% if batch.status == 'Imported' and active_cycle_can_modify_counts and batch.sap_locations|is_sub_set:my_sap_loc %}
       <button class='btn btn-sm btn-primary' type='button' onclick="add_count_record('{% url 'count:count_batch_add_record' batch.id %}')">Add Record</button>
     {% endif %}
   </div>
@@ -82,19 +83,19 @@
         <td>{% if row.is_valid %}<span class="positive"><b>Ready</b></span>{% else %}<span class="negative"><b>Fix required</b></span>{% for error in row.validation_errors %}<small>{{ error }}</small>{% endfor %}{% endif %}</td>
         {% if batch.status == 'Imported' %}
         <td>
-        {% if active_cycle_can_modify_counts and row.imported_record and batch.created_by_id == request.user.id %}
+        {% if active_cycle_can_modify_counts and row.sap_location.code|in_list_non_strict:my_sap_loc %}
         <button
           type="button"
           class="btn btn-sm btn-primary"
           onclick="edit_imported_record(this, '{% url 'count:count_batch_edit_imported' row.id %}')"
-          data-part-number="{{ row.imported_record.part.part_number }}"
-          data-sap-location="{{ row.imported_record.sap_location.code }}"
-          data-location="{{ row.imported_record.physical_location.name|default:'' }}"
-          data-sub-location="{{ row.imported_record.sub_location.name|default:'' }}"
-          data-quantity="{{ row.imported_record.quantity|floatformat:-4 }}"
-          data-counter-name="{{ row.imported_record.counter_name|default:'' }}"
-          data-receive-date="{{ row.imported_record.receive_date|default:'' }}"
-          data-serial-number="{{ row.imported_record.serial_number|default:'' }}"
+          data-part-number="{{ row.part.part_number }}"
+          data-sap-location="{{ row.sap_location.code }}"
+          data-location="{{ row.physical_location.name|default:'' }}"
+          data-sub-location="{{ row.sub_location.name|default:'' }}"
+          data-quantity="{{ row.quantity|floatformat:-4 }}"
+          data-counter-name="{{ row.counter_name|default:'' }}"
+          data-receive-date="{{ row.receive_date|default:'' }}"
+          data-serial-number="{{ row.serial_number|default:'' }}"
         >Edit</button>
         {% else %}
         <span class="mut">Locked</span>

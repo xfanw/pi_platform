@@ -31,6 +31,10 @@ class CountLoadBatch(UploadBatchModel):
             )
         ]
 
+    @property
+    def sap_locations(self):
+        return set(TempCountLoadDetail.objects.filter(batch=self).values_list("sap_location__code", flat=True))
+
 
 class TempCountLoadDetail(TimeStampedModel):
     row_number = models.PositiveIntegerField()

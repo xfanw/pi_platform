@@ -100,6 +100,7 @@ def audit_plan_regenerate(request, plan_id):
             audit_plan.value_pct = value_pct
             audit_plan.map_pct = map_pct
             audit_plan.variance_pct = variance_pct
+            audit_plan.target_count = auditors * pages_per_auditor * rows_per_page
             audit_plan.save()
 
             eligible_audit_records(AuditRecord.objects.filter(plan=audit_plan)).update(selected=False)

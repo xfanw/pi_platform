@@ -60,7 +60,7 @@
       {% else %}
         <a class="btn btn-sm btn-outline-primary" href="{% url 'count:count_batch' item.id %}">Open Detail</a>
         {% if item.status == 'Imported' %}
-          {% if active_cycle_can_modify_counts %}
+          {% if active_cycle_can_modify_counts and item.sap_locations|is_sub_set:my_sap_loc %}
           <button class="btn btn-sm btn-outline-danger" onclick='confirm_reverse({{ item.id }})'>Reverse</button>
           {% else %}
           <span class="mut">Locked</span>

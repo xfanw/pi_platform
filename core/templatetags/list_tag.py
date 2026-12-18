@@ -17,3 +17,17 @@ def strf_list(my_list_str):
 @register.filter
 def in_list(value, the_list):
     return value in the_list
+
+
+@register.filter
+def in_list_non_strict(value, the_list):
+    if not value or not the_list:
+        return True
+    return value in the_list
+
+
+@register.filter
+def is_sub_set(set1, set2):
+    if not set1 or not set2:
+        return True
+    return set(set1).issubset(set(set2))
