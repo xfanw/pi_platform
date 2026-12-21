@@ -62,7 +62,7 @@ function show_comments(part_number, selectedIndex = 0) {
                       <tr>
                         <td class='text-center'>${escapeHtml(row.sap_code)}</td>
                         <td class='text-center ${row.variance_quantity < 0 ? "neg" : row.variance_quantity > 0 ? "pos" : ""}'>${escapeHtml(row.variance_quantity)}</td>
-                        <td class='text-center ${row.variance_value < 0 ? "neg" : row.variance_value > 0 ? "pos" : ""}'>${row.sap_inventory === "CONSIGNED" ? "—" : "$" + escapeHtml(row.variance_value)}</td>
+                        <td class='text-center ${row.variance_value < 0 ? "neg" : row.variance_value > 0 ? "pos" : ""}'>${row.is_cs ? "—" : "$" + escapeHtml(row.variance_value)}</td>
                         <td class='text-center resolution-chip ${statusClass}'>${escapeHtml(status)}</td>
                         <td class='text-center'>${escapeHtml(resolution.sap_document_number || "-- --")}</td>
                       </tr>

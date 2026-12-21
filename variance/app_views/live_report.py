@@ -36,10 +36,15 @@ def _apply_report_filters(variances, filters):
         ("department", "sap_department__icontains"),
         ("sap_location", "sap_code__icontains"),
         ("business_unit", "part__business_unit__icontains"),
-        ("inventory_type", "sap_inventory_type__icontains"),
     ):
         if filters[key]:
             variances = variances.filter(**{lookup: filters[key]})
+    if filters["inventory_type"] == "FII_OWNED":
+        variances = variances.filter(is_cs=False)
+    elif filters["inventory_type"] == "CONSIGNED":
+        variances = variances.filter(is_cs=True)
+    elif filters["inventory_type"]:
+        variances = variances.none()
     if filters["show"] != "all":
         variances = variances.exclude(variance_quantity=0)
     return variances
@@ -61,6 +66,20 @@ def _apply_location_filters(locations, filters):
     if filters["sap_location"]:
         locations = locations.filter(sap_location__code__icontains=filters["sap_location"])
     return locations
+
+
+def _report_locations(locations, variances, selected_type):
+    def matching_locations(is_cs):
+        codes = variances.filter(is_cs=is_cs).values("sap_code")
+        return list(
+            locations.filter(sap_location__code__in=codes)
+            .values(code=F("sap_location__code"), department=F("sap_location__department"))
+            .order_by("sap_location__department", "sap_location__code")
+        )
+
+    tk_locations = matching_locations(False) if selected_type != "CONSIGNED" else []
+    cs_locations = matching_locations(True) if selected_type != "FII_OWNED" else []
+    return tk_locations, cs_locations
 
 
 @login_required
@@ -122,8 +141,6 @@ def variance_live_report(request):
     )
 
     filtered_locations = _apply_location_filters(cycle_locations, filters)
-    tk_set = filtered_locations.filter(sap_location__inventory_type="FII_OWNED")
-    cs_set = filtered_locations.filter(sap_location__inventory_type="CONSIGNED")
     curr_var_set = _apply_report_filters(curr_var_set, filters)
     if search:
         context["search"] = search
@@ -140,18 +157,8 @@ def variance_live_report(request):
     else:
         context["show_all"] = True
 
-    tk_locations = list(
-        tk_set.values(code=F("sap_location__code"), department=F("sap_location__department")).order_by(
-            "sap_location__department", "sap_location__code"
-        )
-    )
+    tk_locations, cs_locations = _report_locations(filtered_locations, curr_var_set, selected_type)
     context["tk_locations"] = tk_locations
-
-    cs_locations = list(
-        cs_set.values(code=F("sap_location__code"), department=F("sap_location__department")).order_by(
-            "sap_location__department", "sap_location__code"
-        )
-    )
     context["cs_locations"] = cs_locations
     if has_search:
         filtered_var_context = get_live_var_context(curr_var_set)
@@ -233,7 +240,7 @@ def get_comment(request):
                 "variance_id": curr_var.id,
                 "sap_code": sap_code,
                 "sap_department": curr_var.sap_department,
-                "sap_inventory": curr_var.sap_inventory_type,
+                "is_cs": curr_var.is_cs,
                 "book_count": float(curr_var.sap_quantity),
                 "count_value": float(curr_var.count_quantity),
                 "variance_quantity": float(curr_var.variance_quantity),
@@ -453,16 +460,7 @@ def variance_export(request):
 
     # Get locations for matrix
     filtered_locations = _apply_location_filters(cycle_locations, filters)
-    tk_locations = list(
-        filtered_locations.filter(sap_location__inventory_type="FII_OWNED")
-        .values(code=F("sap_location__code"), department=F("sap_location__department"))
-        .order_by("sap_location__department", "sap_location__code")
-    )
-    cs_locations = list(
-        filtered_locations.filter(sap_location__inventory_type="CONSIGNED")
-        .values(code=F("sap_location__code"), department=F("sap_location__department"))
-        .order_by("sap_location__department", "sap_location__code")
-    )
+    tk_locations, cs_locations = _report_locations(filtered_locations, curr_var_set, filters["inventory_type"])
 
     # Generate Excel file
     excel_bytes = variance_export_excel_bytes(excel_context, curr_var_set, tk_locations, cs_locations)

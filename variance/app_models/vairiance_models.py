@@ -34,21 +34,12 @@ class CycleVariance(models.Model):
         # constraints = [models.UniqueConstraint(fields=["cycle", "sap_code", "part"], name="uq_variance_cycle_sap_code_part_grain")]
 
     @property
-    def inventory_type(self):
-        return "CS" if self.sap_inventory_type == "CONSIGNED" else "TK"
-
-    @property
     def qty_accuracy(self):
         if self.sap_quantity == 0 and self.count_quantity == 0:
             return 100
         elif self.sap_quantity == 0:
             return 0
 
-        if self.inventory_type == "CS":
-            return round(
-                min(self.sap_quantity, self.count_quantity) / max(self.sap_quantity, self.count_quantity) * 100,
-                2,
-            )
         return round(min(self.count_quantity, self.sap_quantity) / max(self.count_quantity, self.sap_quantity) * 100, 2)
 
 

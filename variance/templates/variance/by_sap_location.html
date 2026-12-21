@@ -92,14 +92,14 @@
     <td>{{ row.part.business_unit }}</td>
     <td>{{ row.sap_location.department }}</td>
     <td><span class="chip">{{ row.sap_location.code }}</span></td>
-    <td>{{ row.inventory_type }}</td>
+    <td>{% if row.is_cs %}CS{% else %}TK{% endif %}</td>
     <td class="num" data-sort="{{ row.map_price|default:0 }}">${{ row.map_price|floatformat:2|intcomma }}</td>
     <td class="num">{{ row.sap_quantity|floatformat:-4|intcomma }}</td>
     <td class="num ">{{ row.count_quantity|floatformat:-4|intcomma }}</td>
     <td class="num {% if row.variance_quantity < 0 %}neg{% endif %}" data-sort="{{ row.variance_quantity_abs|default:0 }}">{{ row.variance_quantity|floatformat:-2|intcomma }}</td>
-    <td class="num {% if row.variance_value < 0 %}neg{% endif %}" data-sort="{{ row.variance_value_abs|default:0 }}">{% if row.inventory_type == 'CS' %}-- --{% else %}${{ row.variance_value|floatformat:2|intcomma }}{% endif %}</td>
+    <td class="num {% if row.variance_value < 0 %}neg{% endif %}" data-sort="{{ row.variance_value_abs|default:0 }}">{% if row.is_cs %}-- --{% else %}${{ row.variance_value|floatformat:2|intcomma }}{% endif %}</td>
     <td class="num">
-    {% if row.inventory_type == 'CS' %}
+    {% if row.is_cs %}
       {% if row.cs_qty_accuracy is None %}-- --
       {% else %}{{ row.cs_qty_accuracy|floatformat:-2|intcomma }}%
       {% endif %}
@@ -211,5 +211,5 @@ $(function () {
 
 
 </script>
-<script src="{% static 'variance/live_report.js' %}?v=1.0"></script> 
+<script src="{% static 'variance/live_report.js' %}?v=1.2"></script> 
 {% endblock %}

@@ -45,7 +45,7 @@ def variance_by_location(request):
 
     if selected_type in ("", "FII_OWNED"):
         tk_variance = (
-            variance_set.filter(sap_inventory_type="FII_OWNED")
+            variance_set.filter(is_cs=False)
             .values("sap_code", "sap_department")
             .annotate(
                 total_part_count=Count("part", distinct=True),
@@ -118,7 +118,7 @@ def variance_by_location(request):
 
     if selected_type in ("", "CONSIGNED"):
         cs_variance = list(
-            variance_set.filter(sap_inventory_type="CONSIGNED")
+            variance_set.filter(is_cs=True)
             .values("sap_code", "sap_department")
             .annotate(
                 part_count=Count("part", distinct=True),
@@ -129,7 +129,7 @@ def variance_by_location(request):
         accuracy_totals = defaultdict(int)
         sap_codes = [item["sap_code"] for item in cs_variance]
         if sap_codes:
-            accuracy_rows = variance_set.filter(sap_code__in=sap_codes).only(
+            accuracy_rows = variance_set.filter(sap_code__in=sap_codes, is_cs=True).only(
                 "sap_code", "sap_quantity", "count_quantity"
             )
             for variance in accuracy_rows.iterator():

@@ -113,13 +113,13 @@ def recount_export_excel_bytes(cycle, part, variances, counts):
         total_book += variance.sap_quantity
         total_count += variance.count_quantity
         total_variance += variance.variance_quantity
-        is_cs = variance.inventory_type == "CS"
+        is_cs = variance.is_cs
         if not is_cs:
             total_value += variance.variance_value
         values = (
             variance.sap_code,
             variance.sap_department,
-            variance.inventory_type,
+            "CS" if is_cs else "TK",
             variance.sap_quantity,
             variance.count_quantity,
             variance.variance_quantity,

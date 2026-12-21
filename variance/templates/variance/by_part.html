@@ -38,11 +38,11 @@
   <tr>
     <td><span class="chip">{{ item.sap_code }}</span></td>
     <td>{{ item.sap_department }}</td>
-    <td>{{ item.inventory_type }}</td>
+    <td>{% if item.is_cs %}CS{% else %}TK{% endif %}</td>
     <td class="num">{{ item.sap_quantity|floatformat:-4 }}</td>
     <td class="num">{{ item.count_quantity|floatformat:-4 }}</td>
     <td class="num {% if item.variance_quantity < 0 %}neg{% elif item.variance_quantity > 0 %}pos{% endif %}">{{ item.variance_quantity|floatformat:-4 }}</td>
-    <td class="num {% if item.variance_value < 0 %}neg{% elif item.variance_value > 0 %}pos{% endif %}">{% if item.sap_inventory_type == 'CONSIGNED' %}—{% else %}${{ item.variance_value|floatformat:2 }}{% endif %}</td>
+    <td class="num {% if item.variance_value < 0 %}neg{% elif item.variance_value > 0 %}pos{% endif %}">{% if item.is_cs %}—{% else %}${{ item.variance_value|floatformat:2 }}{% endif %}</td>
     <td class="num">{{ item.qty_accuracy|floatformat:-2 }}%</td>
   </tr>
 {% empty %}
@@ -67,9 +67,9 @@
   {% for row in review_rows %}
     <article class="variance-review-item" data-location-panel="{{ row.variance.sap_code }}" style="display:none">
       <div class="variance-review-summary">
-        <div><span>SAP Location</span><b>{{ row.variance.sap_code }}</b><small>{{ row.variance.sap_department }} · {{ row.variance.inventory_type }}</small></div>
+        <div><span>SAP Location</span><b>{{ row.variance.sap_code }}</b><small>{{ row.variance.sap_department }} · {% if row.variance.is_cs %}CS{% else %}TK{% endif %}</small></div>
         <div><span>Variance Qty</span><b class="{% if row.variance.variance_quantity < 0 %}neg{% elif row.variance.variance_quantity > 0 %}pos{% endif %}">{{ row.variance.variance_quantity|floatformat:-4 }}</b></div>
-        <div><span>Variance Value</span><b class="{% if row.variance.variance_value < 0 %}neg{% elif row.variance.variance_value > 0 %}pos{% endif %}">{% if row.variance.sap_inventory_type == 'CONSIGNED' %}—{% else %}${{ row.variance.variance_value|floatformat:2 }}{% endif %}</b></div>
+        <div><span>Variance Value</span><b class="{% if row.variance.variance_value < 0 %}neg{% elif row.variance.variance_value > 0 %}pos{% endif %}">{% if row.variance.is_cs %}—{% else %}${{ row.variance.variance_value|floatformat:2 }}{% endif %}</b></div>
         <div><span>Status</span>
         {% if row.resolution %}<b><span class="resolution-chip {% if row.resolution.status == 'Posted' %}posted{% elif row.resolution.status == 'To Post' %}to-post{% elif row.resolution.status == 'Not Post' %}not-post{% elif row.resolution.status == 'Closed Resolved' %}settled{% else %}review{% endif %}">{{ row.resolution.status }}</span></b>{% else %}<b><span class="resolution-chip review">Needs Review</span></b>{% endif %}</div>
         <div><span>SAP Document</span><b>{{ row.resolution.sap_document_number|default:'—' }}</b></div>

@@ -1,5 +1,5 @@
 from django.db import connection
-from django.db.models import CharField, Exists, OuterRef, Q, Subquery
+from django.db.models import Case, CharField, Exists, OuterRef, Q, Subquery, Value, When
 from django.db.models.functions import Cast, JSONObject
 
 from audit.models import AuditCorrection
@@ -39,13 +39,13 @@ def create_capture_details(capture, variances, counts):
                 description=item.part.description,
                 business_unit=item.part.business_unit,
                 sap_location=item.sap_code,
-                inventory_type=item.inventory_type,
+                inventory_type="CS" if item.is_cs else "TK",
                 department=item.sap_location.department if item.sap_location else "",
                 moving_average_price=item.map_price,
                 book_quantity=item.sap_quantity,
-                book_value=item.sap_quantity * item.map_price if item.inventory_type == "TK" else 0,
+                book_value=item.sap_quantity * item.map_price if not item.is_cs else 0,
                 count_quantity=item.count_quantity,
-                count_value=item.count_quantity * item.map_price if item.inventory_type == "TK" else 0,
+                count_value=item.count_quantity * item.map_price if not item.is_cs else 0,
                 variance_quantity=item.variance_quantity,
                 variance_value=item.variance_value,
                 quantity_accuracy=(
@@ -130,7 +130,9 @@ def stage_capture_details(capture, variances, counts):
             description="part__description",
             business_unit="part__business_unit",
             sap_location="sap_code",
-            inventory_type="sap_inventory_type",
+            inventory_type=Case(
+                When(is_cs=True, then=Value("CS")), default=Value("TK"), output_field=CharField()
+            ),
             department="sap_location__department",
             map_price=Cast("map_price", CharField()),
             book_quantity=Cast("sap_quantity", CharField()),

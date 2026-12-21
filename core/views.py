@@ -105,8 +105,8 @@ def home(request):
             curr_var_set = curr_var_set.filter(sap_code__in=allowed_codes)
         if curr_var_set.exists():
             context["variance_summary"] = True
-            context["home_has_tk"] = curr_var_set.filter(sap_inventory_type="FII_OWNED").exists()
-            context["home_has_cs"] = curr_var_set.filter(sap_inventory_type="CONSIGNED").exists()
+            context["home_has_tk"] = curr_var_set.filter(is_cs=False).exists()
+            context["home_has_cs"] = curr_var_set.filter(is_cs=True).exists()
             context.update(get_live_var_context(curr_var_set))
             context["home_summary_rows"] = variance_summary_rows(curr_var_set, context["home_view"], can_live, can_location)
 

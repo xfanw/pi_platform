@@ -5,6 +5,8 @@ from core.excel_file_handler.inventory_part import part_batch_upload, part_batch
 from cycles.app_functions.excel_export import build_part_export_workbook
 from cycles.app_models.inventory_models import TempPartDetail, TempPartMain
 from cycles.models import PartMaster
+from django.db import transaction
+from variance.app_functions.variance import sync_part_consignment
 
 PERMISSION = "Book Inventary.PN List"
 
@@ -143,19 +145,21 @@ def part_update(request, part_id):
         messages.error(request, "Business Unit is required.")
         return redirect("cycles:part_setup")
 
-    part_ref = PartMaster.objects.filter(id=part_id).first()
+    with transaction.atomic():
+        part_ref = PartMaster.objects.select_for_update().filter(id=part_id, cycle=active_cycle_ref).first()
 
-    if not part_ref:
-        messages.error(request, f"Part does NOT exist in current cycle.")
-        return redirect("cycles:part_setup")
+        if not part_ref:
+            messages.error(request, f"Part does NOT exist in current cycle.")
+            return redirect("cycles:part_setup")
 
-    part_ref.description = description
-    part_ref.business_unit = business_unit
-    part_ref.price = price
-    part_ref.cs_part = cs_part
-    part_ref.updated_by = curr_user
-    part_ref.updated_at = curr_time
-    part_ref.save()
+        part_ref.description = description
+        part_ref.business_unit = business_unit
+        part_ref.price = price
+        part_ref.cs_part = cs_part
+        part_ref.updated_by = curr_user
+        part_ref.updated_at = curr_time
+        part_ref.save()
+        sync_part_consignment(part_ref)
 
     messages.success(request, f"Part {part_ref.part_number} updated successfully.")
     return redirect("cycles:part_setup")

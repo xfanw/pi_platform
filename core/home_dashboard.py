@@ -108,7 +108,7 @@ def cycle_stages(cycle, allowed_codes):
         ),
         stage(
             "Audit",
-            plan and audit_counts["reviewed"] == audit_counts["total"],
+            plan and audit_counts["reviewed"] == audit_counts["total"] and audit_counts["total"] > 0,
             bool(baseline),
             f"{audit_counts['reviewed']:,} / {audit_counts['total']:,} records reviewed",
             f"{plan_event} → Latest audit submission",
@@ -149,8 +149,8 @@ def cycle_stages(cycle, allowed_codes):
 
 def variance_summary_rows(variances, view, can_live, can_location):
     group_key = {"sap": "sap_code", "own": "sap_department", "bu": "part__business_unit"}[view]
-    tk = Q(sap_inventory_type="FII_OWNED")
-    cs = Q(sap_inventory_type="CONSIGNED")
+    tk = Q(is_cs=False)
+    cs = Q(is_cs=True)
     groups = list(
         variances.order_by()
         .values(group_key)
@@ -175,7 +175,6 @@ def variance_summary_rows(variances, view, can_live, can_location):
             "sap_code",
             "sap_department",
             "part__business_unit",
-            "sap_inventory_type",
             "sap_quantity",
             "count_quantity",
             "variance_quantity",

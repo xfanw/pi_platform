@@ -39,7 +39,7 @@ def get_live_var_context(curr_var_set):
 
     context["cycle_name"] = first_variance.cycle.name
 
-    tk_variances = curr_var_set.filter(sap_inventory_type="FII_OWNED")
+    tk_variances = curr_var_set.filter(is_cs=False)
     if tk_variances.exists():
         tk_values = tk_variances.aggregate(
             book_value=Sum(F("sap_quantity") * F("map_price")),
@@ -64,7 +64,7 @@ def get_live_var_context(curr_var_set):
         context["tk_net_val"] = tk_net_variance
         context["tk_net_acc"], context["tk_abs_acc"] = tk_accuracies(tk_book_value, tk_count_value, tk_net_variance, tk_abs_variance)
         context["tk_abs_val"] = tk_abs_variance
-    cs_variances = curr_var_set.filter(sap_inventory_type="CONSIGNED")
+    cs_variances = curr_var_set.filter(is_cs=True)
     if cs_variances.exists():
         cs_values = cs_variances.aggregate(line_count=Count("id"), abs_qty=Sum(Abs("variance_quantity")))
         context["cs_line_count"] = cs_values["line_count"]
@@ -84,8 +84,8 @@ def get_part_sap_matrix(curr_var_set, tk_locations, cs_locations):
     from cycles.app_models.inventory_models import PartMaster
 
     curr_var_set = exclude_excluded_parts(curr_var_set)
-    tk_filter = Q(sap_inventory_type="FII_OWNED")
-    cs_filter = Q(sap_inventory_type="CONSIGNED")
+    tk_filter = Q(is_cs=False)
+    cs_filter = Q(is_cs=True)
     parts = list(
         curr_var_set.values("part__part_number").annotate(
             tk_count=Count("id", filter=tk_filter),
@@ -111,8 +111,10 @@ def get_part_sap_matrix(curr_var_set, tk_locations, cs_locations):
 
     lines = []
     part_sap_matrix = {}
-    for part_number, sap_code, variance_quantity in curr_var_set.values_list("part__part_number", "sap_code", "variance_quantity"):
-        part_sap_matrix[(part_number, sap_code)] = variance_quantity
+    for part_number, sap_code, is_cs, variance_quantity in curr_var_set.values_list(
+        "part__part_number", "sap_code", "is_cs", "variance_quantity"
+    ):
+        part_sap_matrix[(part_number, sap_code, is_cs)] = variance_quantity
     for part_values in parts:
         part = part_values["part__part_number"]
         inventory_type = []
@@ -173,11 +175,11 @@ def get_part_sap_matrix(curr_var_set, tk_locations, cs_locations):
                 "resolution_class": resolution_class,
                 "has_tk": "TK" in inventory_type,
                 "has_cs": "CS" in inventory_type,
-                "tk_cells": [part_sap_matrix.get((part, tk_loc["code"]), "-- --") for tk_loc in tk_locations],
+                "tk_cells": [part_sap_matrix.get((part, tk_loc["code"], False), "-- --") for tk_loc in tk_locations],
                 "tk_var_qty": tk_var_qty,
                 "tk_var_value": tk_var_val,
                 "tk_abs_var": abs(tk_var_val),
-                "cs_cells": [part_sap_matrix.get((part, cs_loc["code"]), "-- --") for cs_loc in cs_locations],
+                "cs_cells": [part_sap_matrix.get((part, cs_loc["code"], True), "-- --") for cs_loc in cs_locations],
                 "cs_var_qty": cs_var_qty,
                 "cs_abs_qty": cs_abs_qty,
                 "cs_accuracy": cs_accuracy,

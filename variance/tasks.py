@@ -14,7 +14,7 @@ def _variance_line(capture_id, row):
     book = Decimal(row["book_quantity"])
     count = Decimal(row["count_quantity"])
     price = Decimal(row["map_price"])
-    inventory_type = "CS" if row["inventory_type"] == "CONSIGNED" else "TK"
+    inventory_type = "CS" if row["inventory_type"] in ("CONSIGNED", "CS") else "TK"
     return CaptureVarianceLine(
         capture_id=capture_id,
         variance_id=row["variance_id"],

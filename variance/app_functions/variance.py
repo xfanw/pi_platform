@@ -2,6 +2,7 @@ from count.models import CountRecord
 from django.db.models import Exists, OuterRef, Q, Sum
 from decimal import Decimal
 from cycles.models import BookInventoryLine, ExcludedPart
+from site_setting.models import SAPLocation
 from variance.models import CycleVariance
 
 
@@ -11,6 +12,19 @@ def exclude_excluded_parts(queryset):
         Q(sap_location__isnull=True) | Q(sap_location_id=OuterRef("sap_location_id"))
     )
     return queryset.filter(~Exists(exclusions))
+
+
+def _is_consigned(inventory_type, part):
+    return inventory_type == "CONSIGNED" or part.cs_part
+
+
+def sync_part_consignment(part):
+    variances = CycleVariance.objects.filter(cycle_id=part.cycle_id, part_id=part.pk)
+    if part.cs_part:
+        variances.update(is_cs=True)
+    else:
+        consigned_location = SAPLocation.objects.filter(pk=OuterRef("sap_location_id"), inventory_type="CONSIGNED")
+        variances.update(is_cs=Exists(consigned_location))
 
 
 def create_variance(sap_book_ref, count_ref):
@@ -55,6 +69,7 @@ def create_variance(sap_book_ref, count_ref):
         variance_quantity=count_qty - sap_qty,
         variance_value=float(count_qty - sap_qty) * float(part.price if part else 0),
         map_price=part.price if part else 0,
+        is_cs=_is_consigned(sap_inventory_type, part),
     )
 
 
@@ -63,6 +78,7 @@ def _set_variance_sap(var_ref, sap_location, sap_quantity, variance_quantity):
     var_ref.variance_quantity = variance_quantity
     var_ref.sap_location = sap_location
     var_ref.sap_inventory_type = sap_location.inventory_type if sap_location else None
+    var_ref.is_cs = _is_consigned(var_ref.sap_inventory_type, var_ref.part)
     if sap_location and sap_location.inventory_type == "CONSIGNED":
         var_ref.variance_value = 0
     else:
@@ -80,7 +96,7 @@ def update_variance_sap(sap_ref):
         cycle=sap_ref.cycle,
         part=sap_ref.part,
         sap_code=sap_code,
-    ).first()
+    ).select_related("part").first()
 
     if var_ref:
         count_sum = (
@@ -106,7 +122,7 @@ def delete_variance_sap(sap_ref):
         cycle=sap_ref.cycle,
         part=sap_ref.part,
         sap_code=sap_code,
-    ).first()
+    ).select_related("part").first()
 
     if var_ref:
         var_qty = var_ref.count_quantity or 0
@@ -116,7 +132,7 @@ def delete_variance_sap(sap_ref):
 
 def replace_variance_sap(cycle, plant, old_lines, new_lines):
     variances = {}
-    for variance in CycleVariance.objects.filter(cycle=cycle, plant=plant).order_by("pk"):
+    for variance in CycleVariance.objects.filter(cycle=cycle, plant=plant).select_related("part").order_by("pk"):
         variances.setdefault((variance.part_id, variance.sap_code), variance)
 
     updated = {}
@@ -161,6 +177,7 @@ def replace_variance_sap(cycle, plant, old_lines, new_lines):
                 variance_quantity=-line.quantity,
                 variance_value=-line.quantity * line.part.price,
                 map_price=line.part.price,
+                is_cs=_is_consigned(location.inventory_type, line.part),
             )
             created.append(variance)
             variances[key] = variance
@@ -168,7 +185,7 @@ def replace_variance_sap(cycle, plant, old_lines, new_lines):
     if updated:
         CycleVariance.objects.bulk_update(
             updated.values(),
-            ["sap_quantity", "variance_quantity", "sap_location", "sap_inventory_type", "variance_value", "status"],
+            ["sap_quantity", "variance_quantity", "sap_location", "sap_inventory_type", "variance_value", "status", "is_cs"],
             batch_size=500,
         )
     if created:
@@ -184,7 +201,7 @@ def update_variance_count(count_ref):
         cycle=count_ref.cycle,
         part=count_ref.part,
         sap_code=sap_code,
-    ).first()
+    ).select_related("part").first()
 
     if var_ref:
         count_sum = (
@@ -203,6 +220,7 @@ def _set_variance_count(variance, quantity, inventory_type):
     variance.count_quantity = quantity
     variance.variance_quantity = quantity - (variance.sap_quantity or 0)
     variance.variance_value = 0 if inventory_type == "CONSIGNED" else variance.variance_quantity * variance.map_price
+    variance.is_cs = _is_consigned(inventory_type, variance.part)
     variance.status = "Settled" if variance.variance_quantity == 0 else "Needs Review"
 
 
@@ -233,6 +251,7 @@ def update_variance_counts(count_records, cycle, plant):
     for variance in (
         CycleVariance.objects.select_for_update()
         .filter(cycle=cycle, plant=plant, part_id__in=part_ids, sap_code__in=sap_codes)
+        .prefetch_related("part")
         .order_by("pk")
     ):
         existing.setdefault((variance.part_id, variance.sap_code), variance)
@@ -276,13 +295,14 @@ def update_variance_counts(count_records, cycle, plant):
             variance_quantity=variance_quantity,
             variance_value=variance_quantity * record.part.price,
             map_price=record.part.price,
+            is_cs=_is_consigned(location.inventory_type, record.part),
         )
         if record_count > 1:
             _set_variance_count(variance, totals[key], location.inventory_type)
         created.append(variance)
 
     if updated:
-        CycleVariance.objects.bulk_update(updated, ["count_quantity", "variance_quantity", "variance_value", "status"], batch_size=500)
+        CycleVariance.objects.bulk_update(updated, ["count_quantity", "variance_quantity", "variance_value", "status", "is_cs"], batch_size=500)
     if created:
         CycleVariance.objects.bulk_create(created, batch_size=500)
 
@@ -296,7 +316,7 @@ def delete_variance_count(count_ref):
         cycle=count_ref.cycle,
         part=count_ref.part,
         sap_code=sap_code,
-    ).first()
+    ).select_related("part").first()
 
     if var_ref:
         _subtract_variance_count(var_ref, count_ref.quantity, sap_location.inventory_type if sap_location else None)
@@ -307,6 +327,7 @@ def _subtract_variance_count(variance, quantity, inventory_type):
     variance.count_quantity -= quantity
     variance.variance_quantity -= quantity
     variance.variance_value = 0 if inventory_type == "CONSIGNED" else variance.variance_quantity * variance.map_price
+    variance.is_cs = _is_consigned(inventory_type, variance.part)
     variance.status = "Settled" if variance.variance_quantity == 0 else "Needs Review"
 
 
@@ -326,6 +347,7 @@ def delete_variance_counts(count_records, cycle, plant):
     variances = (
         CycleVariance.objects.select_for_update()
         .filter(cycle=cycle, plant=plant, part_id__in=part_ids, sap_code__in=sap_codes)
+        .prefetch_related("part")
         .order_by("pk")
     )
     updated = []
@@ -335,4 +357,4 @@ def delete_variance_counts(count_records, cycle, plant):
             _subtract_variance_count(variance, group["total_quantity"], group["sap_location__inventory_type"])
             updated.append(variance)
     if updated:
-        CycleVariance.objects.bulk_update(updated, ["count_quantity", "variance_quantity", "variance_value", "status"], batch_size=500)
+        CycleVariance.objects.bulk_update(updated, ["count_quantity", "variance_quantity", "variance_value", "status", "is_cs"], batch_size=500)
