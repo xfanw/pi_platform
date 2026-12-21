@@ -6,7 +6,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{% block title %}PI Platform{% endblock %}</title>
-  <link rel="stylesheet" href="{% static 'core/css/core.css' %}?v=1.12">
+  <link rel="stylesheet" href="{% static 'core/css/core.css' %}?v=1.16">
   <link rel="stylesheet" href="{% static 'core/css/style.css' %}?v=1.0">
   <link rel="stylesheet" href="{% static 'core/bootstrap-5.3/all.css' %}?v=1.0">
   <link rel="stylesheet" href="{% static 'core/fontawesome-7.3.1/all.css' %}?v=1.0">
@@ -16,7 +16,7 @@
 </head>
 
 <body>
-<header class="mast">
+<header class="mast" style="z-index: 1035">
   <div class="mast-txt">
     <div class="mast-context">
       <span class="eyebrow">FII USA | Physical Inventory</span>
@@ -117,6 +117,18 @@
 <script>
 
 (() => {
+  const mast = document.querySelector(".mast");
+  if (mast) {
+    const updateMastHeight = () => {
+      document.documentElement.style.setProperty("--mast-height", `${mast.getBoundingClientRect().height}px`);
+    };
+    updateMastHeight();
+    window.addEventListener("resize", updateMastHeight);
+    if (window.ResizeObserver) {
+      new ResizeObserver(updateMastHeight).observe(mast);
+    }
+  }
+
   const plantPicker = document.getElementById("plant-picker");
   const plantForm = document.getElementById("plant-switch-form");
   const plantId = document.getElementById("plant-id");

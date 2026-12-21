@@ -254,7 +254,7 @@
 {% block scripts %}<script>
 $(function () {
   const kpiCards = document.getElementById('varianceKpiCards');
-  const stickyBars = [document.querySelector('.mast'), document.querySelector('.side')].filter(Boolean);
+  const stickyBars = [document.querySelector('.mast')].filter(Boolean);
   const updateKpiOffset = function () {
     const height = stickyBars.reduce(function (offset, bar) {
       return getComputedStyle(bar).position === 'sticky' ? Math.max(offset, bar.getBoundingClientRect().height) : offset;

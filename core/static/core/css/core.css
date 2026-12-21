@@ -59,7 +59,6 @@ h2 {
 .mast {
     position: sticky;
     top: 0;
-    z-index: 50;
     background: var(--card);
     border-top: 5px solid var(--red);
     border-bottom: 1px solid var(--line);
@@ -164,7 +163,7 @@ h2 {
     position: absolute;
     top: calc(100% + 8px);
     right: 0;
-    z-index: 1200;
+    z-index: 1000;
     width: 100px;
     max-width: calc(100vw - 24px);
     padding: 12px;
@@ -302,6 +301,20 @@ h2 {
     background: var(--blue-deep);
     color: #cfe0f2;
     padding: 16px 0 30px;
+}
+@media (min-width: 851px) {
+    .side {
+        position: sticky;
+        top: var(--mast-height, 72px);
+        align-self: flex-start;
+        height: max(0px, calc(100vh - var(--mast-height, 72px)));
+        overflow-y: auto;
+        overscroll-behavior-y: contain;
+        scrollbar-width: none;
+    }
+    .side::-webkit-scrollbar {
+        display: none;
+    }
 }
 .side .nav-all {
     display: flex;
