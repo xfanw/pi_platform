@@ -3,6 +3,7 @@ from io import BytesIO
 from openpyxl import Workbook, load_workbook
 from openpyxl.styles import Alignment, Font, PatternFill
 from openpyxl.utils import get_column_letter
+from openpyxl.worksheet.datavalidation import DataValidation
 
 from django.db import transaction
 from django.db.models import Count, Q
@@ -23,17 +24,26 @@ def create_part_workbook():
         cell.fill = fill
         cell.font = Font(bold=True, color="103B6D")
         cell.alignment = Alignment(horizontal="center")
-    widths = [20, 50, 20, 30]
+    widths = [20, 50, 20, 30, 15]
     for index, width in enumerate(widths, start=1):
         sheet.column_dimensions[get_column_letter(index)].width = width
     sheet.freeze_panes = "A2"
-    sheet.auto_filter.ref = f"A1:D{sheet.max_row}"
+    sheet.auto_filter.ref = f"A1:E{sheet.max_row}"
 
     return workbook
 
 
 def part_excel_bytes(plant):
     workbook = create_part_workbook()
+    sheet = workbook.active
+    validation = DataValidation(type="list", formula1='"Yes"', allow_blank=True)
+    validation.errorTitle = "Invalid CS value"
+    validation.error = "Select Yes or leave blank."
+    validation.showErrorMessage = True
+    validation.errorStyle = "stop"
+    sheet.add_data_validation(validation)
+    validation.add("E2:E1048576")
+
     output = BytesIO()
     workbook.save(output)
     workbook.close()
@@ -83,13 +93,27 @@ def part_batch_upload(curr_file, sheet_name, plant, cycle, actor):
         row_number = 1
         for row in rows:
             row_number += 1
-            if row[0] or row[1] or row[2] or row[3]:
+            row = tuple(row) + (None,) * max(0, len(PART_HEADERS) - len(row))
+            cs_value = row[4]
+            if row[0] or row[1] or row[2] or row[3] or cs_value not in (None, "", False):
                 curr_error = []
                 curr_valid = True
                 curr_part_number = text_val(row[0]).strip().upper() if row[0] else ""
                 curr_desc = text_val(row[1]).strip() if row[1] else ""
                 curr_price = row[2] if row[2] else 0
                 curr_bu = text_val(row[3]).strip() if row[3] else ""
+                if cs_value is None or cs_value is False or text_val(cs_value) == "":
+                    curr_cs_part = False
+                elif cs_value is True:
+                    curr_cs_part = True
+                elif text_val(cs_value).upper() in ("YES", "TRUE", "1", "CS"):
+                    curr_cs_part = True
+                elif text_val(cs_value).upper() == "FALSE":
+                    curr_cs_part = False
+                else:
+                    curr_cs_part = False
+                    curr_valid = False
+                    curr_error.append("CS must be blank or Yes. ")
                 if not curr_part_number or not curr_bu:
                     curr_valid = False
                     curr_error.append("PN, BU are required. This line has empty fields. ")
@@ -106,6 +130,7 @@ def part_batch_upload(curr_file, sheet_name, plant, cycle, actor):
                         description=curr_desc,
                         business_unit=curr_bu,
                         price=curr_price,
+                        cs_part=curr_cs_part,
                         validation_errors=curr_error,
                         is_valid=curr_valid,
                         batch=batch,

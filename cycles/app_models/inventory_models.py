@@ -13,6 +13,7 @@ class PartMaster(FileRecordModel, TimeStampedModel):
     description = models.CharField(max_length=500, blank=True)
     business_unit = models.CharField(max_length=80, blank=True)
     price = models.DecimalField(max_digits=PRICE_MAX_DIGITS, decimal_places=PRICE_DECIMAL_PLACES, default=0)
+    cs_part = models.BooleanField(default=False)
 
     class Meta:
         constraints = [models.UniqueConstraint(fields=["cycle", "part_number"], name="uq_part_cycle_number")]
@@ -49,6 +50,7 @@ class TempPartDetail(TimeStampedModel):
     description = models.CharField(max_length=500, blank=True)
     business_unit = models.CharField(max_length=80, blank=True)
     price = models.DecimalField(max_digits=PRICE_MAX_DIGITS, decimal_places=PRICE_DECIMAL_PLACES, default=0)
+    cs_part = models.BooleanField(default=False)
     validation_errors = models.JSONField(default=list, blank=True)
     is_valid = models.BooleanField(default=False)
 

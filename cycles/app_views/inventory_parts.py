@@ -82,6 +82,7 @@ def part_create(request):
     description = post_data.get("description", "").strip()
     business_unit = post_data.get("business_unit", "").strip()
     price = post_data.get("price", "0")
+    cs_part = post_data.get("cs_part") == "on"
     if not part_number:
         messages.error(request, "Part Number is required.")
         return redirect("cycles:part_setup")
@@ -102,6 +103,7 @@ def part_create(request):
         description=description,
         business_unit=business_unit,
         price=price,
+        cs_part=cs_part,
         created_at=curr_time,
         created_by=curr_user,
         updated_by=curr_user,
@@ -135,6 +137,7 @@ def part_update(request, part_id):
     description = post_data.get("description", "").strip()
     business_unit = post_data.get("business_unit", "").strip()
     price = post_data.get("price", "0")
+    cs_part = post_data.get("cs_part") == "on"
 
     if not business_unit:
         messages.error(request, "Business Unit is required.")
@@ -149,6 +152,7 @@ def part_update(request, part_id):
     part_ref.description = description
     part_ref.business_unit = business_unit
     part_ref.price = price
+    part_ref.cs_part = cs_part
     part_ref.updated_by = curr_user
     part_ref.updated_at = curr_time
     part_ref.save()
@@ -309,6 +313,7 @@ def part_batch_confirm(request, batch_id):
                     description=part_detail.description,
                     business_unit=part_detail.business_unit,
                     price=part_detail.price,
+                    cs_part=part_detail.cs_part,
                     file_record=batch_ref.file_record,
                     created_by=curr_user,
                     updated_by=curr_user,

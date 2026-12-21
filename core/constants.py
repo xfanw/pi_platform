@@ -16,7 +16,7 @@ LOC_HEADERS = ("SAP Location", "Location")
 SUB_LOC_HEADERS = ("SAP Location", "Location", "Sub Location")
 
 TAG_HEADERS = ("SAP Location", "Location", "Start", "End")
-PART_HEADERS = ("PN", "Description", "MAPS$", "BU")
+PART_HEADERS = ("PN", "Description", "MAPS$", "BU", "CS")
 SAP_PART_HEADERS = ("PN", "SAP Location", "Qty")
 EX_PART_HEADERS = ("PN", "SAP Location", "Reason")
 COUNT_BATCH_HEADERS = ("PN", "SAP Location", "Location", "Sub Location", "Qty", "Counter", "Receive Date", "S/N")

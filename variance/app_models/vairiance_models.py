@@ -25,6 +25,8 @@ class CycleVariance(models.Model):
         max_length=24, default="Needs Review"
     )  # ["Needs Review", "To Post", "Not Post", "Posted", "Closed - Resolved"]
 
+    is_cs = models.BooleanField(default=False)
+
     class Meta:
         indexes = [
             models.Index(fields=["cycle", "plant"], name="cycle_variance_cycle_plant_idx"),

@@ -7114,3 +7114,10 @@ button:disabled:hover {
         overflow-wrap: anywhere;
     }
 }
+
+.large-checkbox {
+    width: 1.4rem;
+    height: 1.4rem;
+    margin: auto;
+    accent-color: var(--blue);
+}
