@@ -15,7 +15,7 @@
 
 {% if part %}
 <section class="workspace-band pn-heading">
-  <div><span>P/N</span><b>{{ part.part_number }}</b></div>
+  <div><span>P/N</span><b>{{ part.part_number }}</b>{% if part.cs_part %}<span class="text-danger">Consigned Part</span>{% endif %}</div>
   <div><span>Description</span><b>{{ part.description }}</b></div>
   <div><span>BU</span><b>{{ part.business_unit|default:'—' }}</b></div>
   <div><span>MAP$</span><b>${{ part.price|floatformat:2 }}</b></div>
@@ -38,7 +38,7 @@
   <tr>
     <td><span class="chip">{{ item.sap_code }}</span></td>
     <td>{{ item.sap_department }}</td>
-    <td>{% if item.is_cs %}CS{% else %}TK{% endif %}</td>
+    <td>{% if item.sap_location.inventory_type == 'CONSIGNED' %}CS{% else %}TK {% if item.is_cs %}<span class="text-danger">(CS Part)</span>{% endif %}{% endif %}</td>
     <td class="num">{{ item.sap_quantity|floatformat:-4 }}</td>
     <td class="num">{{ item.count_quantity|floatformat:-4 }}</td>
     <td class="num {% if item.variance_quantity < 0 %}neg{% elif item.variance_quantity > 0 %}pos{% endif %}">{{ item.variance_quantity|floatformat:-4 }}</td>
@@ -67,7 +67,7 @@
   {% for row in review_rows %}
     <article class="variance-review-item" data-location-panel="{{ row.variance.sap_code }}" style="display:none">
       <div class="variance-review-summary">
-        <div><span>SAP Location</span><b>{{ row.variance.sap_code }}</b><small>{{ row.variance.sap_department }} · {% if row.variance.is_cs %}CS{% else %}TK{% endif %}</small></div>
+        <div><span>SAP Location</span><b>{{ row.variance.sap_code }}</b><small>{{ row.variance.sap_department }} · {% if row.variance.sap_location.inventory_type == 'CONSIGNED' %}CS{% else %}TK{% endif %}</small></div>
         <div><span>Variance Qty</span><b class="{% if row.variance.variance_quantity < 0 %}neg{% elif row.variance.variance_quantity > 0 %}pos{% endif %}">{{ row.variance.variance_quantity|floatformat:-4 }}</b></div>
         <div><span>Variance Value</span><b class="{% if row.variance.variance_value < 0 %}neg{% elif row.variance.variance_value > 0 %}pos{% endif %}">{% if row.variance.is_cs %}—{% else %}${{ row.variance.variance_value|floatformat:2 }}{% endif %}</b></div>
         <div><span>Status</span>

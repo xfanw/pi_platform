@@ -13,8 +13,8 @@
   <div class="kpi"><div class="lbl">TK Variance · Later</div><div class="val {% if right_summary.tk_variance_value < 0 %}neg{% endif %}">${{ right_summary.tk_variance_value|floatformat:2|intcomma }}</div></div>
   <div class="kpi"><div class="lbl">TK Abs Var · Earlier</div><div class="val">${{ left_summary.tk_absolute_variance|floatformat:2|intcomma }}</div></div>
   <div class="kpi"><div class="lbl">TK Abs Var · Later</div><div class="val">${{ right_summary.tk_absolute_variance|floatformat:2|intcomma }}</div></div>
-  <div class="kpi cs-kpi"><div class="lbl">CS Abs Qty · Earlier</div><div class="val">{{ left_summary.cs_absolute_quantity_variance|floatformat:4|intcomma }}</div></div>
-  <div class="kpi cs-kpi"><div class="lbl">CS Abs Qty · Later</div><div class="val">{{ right_summary.cs_absolute_quantity_variance|floatformat:4|intcomma }}</div></div>
+  <div class="kpi cs-kpi"><div class="lbl">CS Abs Qty · Earlier</div><div class="val">{{ left_summary.cs_absolute_quantity_variance|floatformat:-4|intcomma }}</div></div>
+  <div class="kpi cs-kpi"><div class="lbl">CS Abs Qty · Later</div><div class="val">{{ right_summary.cs_absolute_quantity_variance|floatformat:-4|intcomma }}</div></div>
 </div>
 <section class="card capture-table-card">
   <div class="table-section-head"><div><h2>Variance Movement</h2><p class="mut">Every P/N × SAP Location grain present in either Capture</p></div></div>

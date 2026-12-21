@@ -16,7 +16,7 @@
   <div class="kpi"><div class="lbl">TK Abs. Variance</div><div class="val">${{ capture.tk_absolute_variance|floatformat:2|intcomma }}</div></div>
   <div class="kpi"><div class="lbl">TK Abs. Accuracy</div><div class="val">{{ capture.tk_absolute_variance_accuracy|floatformat:2 }}%</div></div>
   <div class="kpi cs-kpi"><div class="lbl">CS Avg P/N Qty Accuracy</div><div class="val">{% if capture.cs_average_pn_quantity_accuracy is None %}—{% else %}{{ capture.cs_average_pn_quantity_accuracy|floatformat:2 }}%{% endif %}</div></div>
-  <div class="kpi cs-kpi"><div class="lbl">CS Abs Qty Variance</div><div class="val">{{ capture.cs_absolute_quantity_variance|floatformat:4 }}</div></div>
+  <div class="kpi cs-kpi"><div class="lbl">CS Abs Qty Variance</div><div class="val">{{ capture.cs_absolute_quantity_variance|floatformat:-4 }}</div></div>
 </div>
 
 <section class="card capture-table-card">
