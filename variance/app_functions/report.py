@@ -158,7 +158,7 @@ def get_part_sap_matrix(curr_var_set, tk_locations, cs_locations):
 
         cs_accuracy = 0
         if "CS" in inventory_type:
-            if cs_var_qty >= cs_book_qty:
+            if cs_book_qty == 0 or cs_var_qty >= cs_book_qty:
                 cs_accuracy = 0
             else:
                 if cs_var_qty == 0:
