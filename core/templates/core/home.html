@@ -60,10 +60,10 @@
       <section class="dash-card">
         <div class="dash-head"><h2>Value</h2>{% if home_can_live %}<a href="{% url 'variance:variance_live_report' %}">Open Live Variance Report →</a>{% endif %}</div>
         <div class="dash-kgrid">
-          <div class="dash-k"><span>TK Book Value</span><strong>{% if home_has_tk %}${{ tk_book_value|floatformat:0|intcomma }}{% else %}-- --{% endif %}</strong></div>
-          <div class="dash-k"><span>TK Count Value</span><strong>{% if home_has_tk %}${{ tk_count_value|floatformat:0|intcomma }}{% else %}-- --{% endif %}</strong></div>
-          <div class="dash-k"><span>TK Net Variance</span><strong class="{% if home_has_tk and tk_net_val < 0 %}dash-bad{% endif %}">{% if home_has_tk %}${{ tk_net_val|floatformat:0|intcomma }}{% else %}-- --{% endif %}</strong></div>
-          <div class="dash-k"><span>TK Abs. Variance</span><strong>{% if home_has_tk %}${{ tk_abs_val|floatformat:0|intcomma }}{% else %}-- --{% endif %}</strong></div>
+          <div class="dash-k"><span>TK Book Value</span><strong>{% if home_has_tk %}${{ tk_book_value|floatformat:-2|intcomma }}{% else %}-- --{% endif %}</strong></div>
+          <div class="dash-k"><span>TK Count Value</span><strong>{% if home_has_tk %}${{ tk_count_value|floatformat:-2|intcomma }}{% else %}-- --{% endif %}</strong></div>
+          <div class="dash-k"><span>TK Net Variance</span><strong class="{% if home_has_tk and tk_net_val < 0 %}dash-bad{% endif %}">{% if home_has_tk %}${{ tk_net_val|floatformat:-2|intcomma }}{% else %}-- --{% endif %}</strong></div>
+          <div class="dash-k"><span>TK Abs. Variance</span><strong>{% if home_has_tk %}${{ tk_abs_val|floatformat:-2|intcomma }}{% else %}-- --{% endif %}</strong></div>
         </div>
       </section>
       <section class="dash-card">
@@ -96,8 +96,8 @@
             <thead><tr><th>{% if home_view == 'own' %}Ownership{% elif home_view == 'bu' %}BU{% else %}SAP Location{% endif %}</th><th>Types</th><th class="numeric">P/Ns</th><th class="numeric">Var. P/Ns</th><th class="numeric">TK Book</th><th class="numeric">TK Net Var.</th><th class="numeric">TK Acc.</th><th class="numeric">TK Abs Acc.</th><th class="numeric">CS Abs Qty</th><th class="numeric">CS Qty Acc.</th></tr></thead>
             <tbody>{% for row in home_summary_rows %}
               <tr><td>{% if row.url %}<a href="{{ row.url }}">{{ row.group }}</a>{% else %}{{ row.group }}{% endif %}</td><td>{{ row.types }}</td><td class="numeric">{{ row.pns|intcomma }}</td><td class="numeric">{{ row.var_pns|intcomma }}</td>
-                <td class="numeric">{% if row.tk_count %}${{ row.tk_book|floatformat:0|intcomma }}{% else %}-- --{% endif %}</td>
-                <td class="numeric">{% if row.tk_count %}${{ row.tk_net|floatformat:0|intcomma }}{% else %}-- --{% endif %}</td>
+                <td class="numeric">{% if row.tk_count %}${{ row.tk_book|floatformat:-2|intcomma }}{% else %}-- --{% endif %}</td>
+                <td class="numeric">{% if row.tk_count %}${{ row.tk_net|floatformat:-2|intcomma }}{% else %}-- --{% endif %}</td>
                 <td class="numeric">{% if row.tk_acc is not None %}<span class="dash-accuracy {% if row.tk_acc >= 99 %}dash-good{% else %}dash-bad{% endif %}">{{ row.tk_acc|floatformat:1 }}%</span>{% else %}-- --{% endif %}</td>
                 <td class="numeric">{% if row.tk_abs_acc is not None %}<span class="dash-accuracy {% if row.tk_abs_acc >= 99 %}dash-good{% else %}dash-bad{% endif %}">{{ row.tk_abs_acc|floatformat:1 }}%</span>{% else %}-- --{% endif %}</td>
                 <td class="numeric">{% if row.cs_count %}{{ row.cs_abs_qty|floatformat:-4|intcomma }}{% else %}-- --{% endif %}</td>

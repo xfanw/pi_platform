@@ -35,21 +35,21 @@
   <div class="kpi"><div class="lbl">TK Abs. Variance Accuracy</div><div class="val">-- --</div></div>
   {% else %}
   <div class="kpi"><div class="lbl">TK Book Value</div>
-    <div class="val">{% if has_search %}${{ tk_book_value_filtered|floatformat:0|intcomma }}{% else %}${{ tk_book_value|floatformat:0|intcomma }}{% endif %}</div>
-    {% if has_search %}<div class="mut">Total: ${{ tk_book_value|floatformat:0|intcomma }}</div>{% endif %}</div>
+    <div class="val">{% if has_search %}${{ tk_book_value_filtered|floatformat:-2|intcomma }}{% else %}${{ tk_book_value|floatformat:-2|intcomma }}{% endif %}</div>
+    {% if has_search %}<div class="mut">Total: ${{ tk_book_value|floatformat:-2|intcomma }}</div>{% endif %}</div>
   <div class="kpi green"><div class="lbl">TK Count Value</div>
-    <div class="val">{% if has_search %}${{ tk_count_value_filtered|floatformat:0|intcomma }}{% else %}${{ tk_count_value|floatformat:0|intcomma }}{% endif %}</div>
-    {% if has_search %}<div class="mut">Total: ${{ tk_count_value|floatformat:0|intcomma }}</div>{% endif %}</div>
+    <div class="val">{% if has_search %}${{ tk_count_value_filtered|floatformat:-2|intcomma }}{% else %}${{ tk_count_value|floatformat:-2|intcomma }}{% endif %}</div>
+    {% if has_search %}<div class="mut">Total: ${{ tk_count_value|floatformat:-2|intcomma }}</div>{% endif %}</div>
   <div class="kpi amber"><div class="lbl">TK Net Variance</div>
-    {% if has_search %}<div class="val {% if tk_net_val_filtered < 0 %}neg{% endif %}">${{ tk_net_val_filtered|floatformat:0|intcomma }}</div>
-    <div class="mut">Total: ${{ tk_net_val|floatformat:0|intcomma }}</div>
-    {% else %}<div class="val {% if tk_net_val < 0 %}neg{% endif %}">${{ tk_net_val|floatformat:0|intcomma }}</div>{% endif %}</div>
+    {% if has_search %}<div class="val {% if tk_net_val_filtered < 0 %}neg{% endif %}">${{ tk_net_val_filtered|floatformat:-2|intcomma }}</div>
+    <div class="mut">Total: ${{ tk_net_val|floatformat:-2|intcomma }}</div>
+    {% else %}<div class="val {% if tk_net_val < 0 %}neg{% endif %}">${{ tk_net_val|floatformat:-2|intcomma }}</div>{% endif %}</div>
   <div class="kpi"><div class="lbl">TK Variance Accuracy</div>
     <div class="val">{% if has_search %}{{ tk_net_acc_filtered|floatformat:1 }}%{% else %}{{ tk_net_acc|floatformat:1 }}%{% endif %}</div>
     {% if has_search %}<div class="mut">Total: {{ tk_net_acc|floatformat:1 }}%</div>{% endif %}</div>
   <div class="kpi"><div class="lbl">TK Abs. Variance</div>
-    <div class="val">{% if has_search %}${{ tk_abs_val_filtered|floatformat:0|intcomma }}{% else %}${{ tk_abs_val|floatformat:0|intcomma }}{% endif %}</div>
-    {% if has_search %}<div class="mut">Total: ${{ tk_abs_val|floatformat:0|intcomma }}</div>{% endif %}</div>
+    <div class="val">{% if has_search %}${{ tk_abs_val_filtered|floatformat:-2|intcomma }}{% else %}${{ tk_abs_val|floatformat:-2|intcomma }}{% endif %}</div>
+    {% if has_search %}<div class="mut">Total: ${{ tk_abs_val|floatformat:-2|intcomma }}</div>{% endif %}</div>
   <div class="kpi"><div class="lbl">TK Abs. Variance Accuracy</div>
     <div class="val">{% if has_search %}{{ tk_abs_acc_filtered|floatformat:1 }}%{% else %}{{ tk_abs_acc|floatformat:1 }}%{% endif %}</div>
     {% if has_search %}<div class="mut">Total: {{ tk_abs_acc|floatformat:1 }}%</div>{% endif %}</div>

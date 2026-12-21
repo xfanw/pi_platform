@@ -40,10 +40,10 @@
     <td><span class="chip">TK</span></td>
     <td class="num">{{ row.total_part_count|intcomma }}</td>
     <td class="num">{{ row.var_part_count|intcomma }}</td>
-    <td class="num">${{ row.book_value|floatformat:0|intcomma }}</td>
-    <td class="num {% if row.net_variance < 0 %}neg{% elif row.net_variance > 0 %}pos{% endif %}">${{ row.net_variance|floatformat:0|intcomma }}</td>
+    <td class="num">${{ row.book_value|floatformat:-2|intcomma }}</td>
+    <td class="num {% if row.net_variance < 0 %}neg{% elif row.net_variance > 0 %}pos{% endif %}">${{ row.net_variance|floatformat:-2|intcomma }}</td>
     <td class="num"><span class="accuracy-target {% if row.net_var_percent >= 99 %}met{% else %}missed{% endif %}">{{ row.net_var_percent|floatformat:1 }}%</span></td>
-    <td class="num">${{ row.abs_variance|floatformat:0|intcomma }}    </td>
+    <td class="num">${{ row.abs_variance|floatformat:-2|intcomma }}    </td>
     <td class="num"><span class="accuracy-target {% if row.abs_var_percent >= 99 %}met{% else %}missed{% endif %}">{{ row.abs_var_percent|floatformat:1 }}%</span></td>
     <td class="num">-- --</td>
     <td class="num">-- --</td>
@@ -65,7 +65,7 @@
   <td class="num">-- --</td>
   <td class="num">-- --</td>
   <td class="num">-- --</td>
-  <td class="num">{{ row.abs_count_variance|floatformat:0|intcomma }}</td>
+  <td class="num">{{ row.abs_count_variance|floatformat:-2|intcomma }}</td>
   <td class="num"><span class="accuracy-target {% if row.acc_avg >= 99 %}met{% else %}missed{% endif %}">{{ row.acc_avg|floatformat:1 }}%</span></td>
 </tr>
 {% endfor %}
