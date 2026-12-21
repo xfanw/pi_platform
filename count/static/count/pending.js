@@ -25,6 +25,12 @@ function add_part(item_id, raw_part_no) {
                 </div>
                 <div class='row col-md-12 mt-2'>
                   <div class='input-group'>
+                      <label class='input-group-text' style='min-width:11em' for='pending-cs-part'>Consigned</label>
+                      <input id="pending-cs-part" class="large-checkbox" type="checkbox" name="cs_part" autocomplete="off">
+                  </div>
+                </div>
+                <div class='row col-md-12 mt-2'>
+                  <div class='input-group'>
                       <div class='input-group-text' style='min-width:11em'>Note &nbsp;<small class='mut'> (Optional)</small></div>
                       <input name="note" placeholder="Review Note" autocomplete="off">
                   </div>

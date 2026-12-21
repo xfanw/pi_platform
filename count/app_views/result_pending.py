@@ -141,6 +141,7 @@ def pending_part_create(request):
     description = post_data.get("description", "").strip()
     price = post_data.get("price", "").strip()
     business_unit = post_data.get("business_unit", "").strip()
+    cs_part = post_data.get("cs_part") == "on"
     note = post_data.get("note", "").strip()
 
     if not raw_part_no or not description or not price or not business_unit:
@@ -168,6 +169,7 @@ def pending_part_create(request):
                 description=description,
                 business_unit=business_unit,
                 price=price,
+                cs_part=cs_part,
                 created_at=curr_time,
                 created_by=curr_user,
                 updated_by=curr_user,
