@@ -76,7 +76,6 @@ def sap_part_batch_upload(curr_file, sheet_name, plant, cycle, actor):
         parts = {part.part_number: part for part in PartMaster.objects.filter(cycle=cycle)}
         locations = {loc.code: loc for loc in SAPLocation.objects.filter(plant=plant)}
 
-        curr_valid = True
         seen = set()
         records = []
         line_no = 1
@@ -87,6 +86,7 @@ def sap_part_batch_upload(curr_file, sheet_name, plant, cycle, actor):
                 continue
             part_number = text_val(row[0]).upper()
             location_code = text_val(row[1]).upper() if row[1] else ""
+            curr_valid = True
             line_errors = []
 
             part = parts.get(part_number)
