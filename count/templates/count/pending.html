@@ -56,7 +56,7 @@
       {% if may_review %}
       <td>
         <button class="btn btn-sm btn-primary" onclick='add_part("{{ item.id }}", "{{ item.raw_part_number }}")'>Add</button>
-        <button class="btn btn-sm btn-success" onclick='map_part("{{ item.id }}", "{{ item.raw_part_number }}")'>Map</button>
+        {% comment %} <button class="btn btn-sm btn-success" onclick='map_part("{{ item.id }}", "{{ item.raw_part_number }}")'>Map</button> {% endcomment %}
         <button class="btn btn-sm btn-danger" onclick='reject_part("{{ item.id }}", "{{ item.raw_part_number }}")'>Reject</button>
       </td>{% endif %}
     </tr>{% endfor %}

@@ -106,13 +106,13 @@ def variance_live_report(request):
     can_manage, msg = check_permission(curr_user, plant, PERMISSION, True)
     context["can_decide"] = can_manage
 
-    allowed_sap_codes = _allowed_sap_codes(curr_user, plant)
+    # allowed_sap_codes = _allowed_sap_codes(curr_user, plant) # User can see all sap locations without the limit of their permissions
     cycle_locations = CycleSAPLocation.objects.filter(cycle=active_cycle, is_active=True)
     curr_var_set = exclude_excluded_parts(CycleVariance.objects.filter(cycle=active_cycle, plant=plant))
     context.update(get_live_var_context(curr_var_set))
-    if allowed_sap_codes is not None:
-        cycle_locations = cycle_locations.filter(sap_location__code__in=allowed_sap_codes)
-        curr_var_set = curr_var_set.filter(sap_location__code__in=allowed_sap_codes)
+    # if allowed_sap_codes is not None:
+    #     cycle_locations = cycle_locations.filter(sap_location__code__in=allowed_sap_codes)
+    #     curr_var_set = curr_var_set.filter(sap_location__code__in=allowed_sap_codes)
 
     cycle_sap_locations = list(
         cycle_locations.values(code=F("sap_location__code"), department=F("sap_location__department")).order_by(
@@ -131,13 +131,13 @@ def variance_live_report(request):
     search = filters["search"]
     show_var_only = filters["show"]
     has_search = bool(
-        allowed_sap_codes is not None
-        or search
+        # allowed_sap_codes is not None
+        search
         or selected_department
         or selected_sap
         or selected_bu
         or selected_type
-        or show_var_only != "all"
+        or show_var_only == "variance"
     )
 
     filtered_locations = _apply_location_filters(cycle_locations, filters)
@@ -152,7 +152,7 @@ def variance_live_report(request):
         context["selected_bu"] = selected_bu
     if selected_type:
         context["selected_type"] = selected_type
-    if show_var_only != "all":
+    if show_var_only == "variance":
         context["show_all"] = False
     else:
         context["show_all"] = True
@@ -218,9 +218,9 @@ def get_comment(request):
         return json_error("Part number is required.")
 
     var_set = exclude_excluded_parts(CycleVariance.objects.filter(cycle=active_cycle, plant=plant, part__part_number=part_number))
-    if not is_global_manager(curr_user) and not is_plant_manager(curr_user, plant):
-        my_sap_list = my_sap_loc(curr_user, plant)
-        var_set = var_set.filter(sap_location__code__in=my_sap_list)
+    # if not is_global_manager(curr_user) and not is_plant_manager(curr_user, plant):
+    #     my_sap_list = my_sap_loc(curr_user, plant)
+    #     var_set = var_set.filter(sap_location__code__in=my_sap_list)
 
     var_sap_code = list(var_set.exclude(variance_quantity=0).values_list("sap_code", flat=True).distinct())
     if not var_sap_code:
@@ -290,7 +290,9 @@ def add_live_comment(request):
     if len(comment) > 2000:
         return json_error("Comment cannot exceed 2000 characters.")
 
-    var_set = exclude_excluded_parts(CycleVariance.objects.filter(cycle=active_cycle, plant=plant, id=request.POST.get("variance_id") or 0))
+    var_set = exclude_excluded_parts(
+        CycleVariance.objects.filter(cycle=active_cycle, plant=plant, id=request.POST.get("variance_id") or 0)
+    )
     if not is_global_manager(curr_user) and not is_plant_manager(curr_user, plant):
         var_set = var_set.filter(sap_location__code__in=my_sap_loc(curr_user, plant))
     variance = var_set.first()

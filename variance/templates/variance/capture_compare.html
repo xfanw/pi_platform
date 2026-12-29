@@ -18,7 +18,7 @@
 </div>
 <section class="card capture-table-card">
   <div class="table-section-head"><div><h2>Variance Movement</h2><p class="mut">Every P/N × SAP Location grain present in either Capture</p></div></div>
-  <div class="scroll capture-table-scroll"><table class='sortable-table'><thead><tr><th>P/N</th><th>Description</th><th>SAP</th><th>Type</th><th class="num">Earlier Var Qty</th><th class="num">Later Var Qty</th><th class="num">Qty Change</th><th class="num">Earlier Var Value</th><th class="num">Later Var Value</th><th class="num">Value Change</th></tr></thead><tbody>
+  <div class="scroll capture-table-scroll"><table class='sortable-table'><thead class='thead-sticky'><tr><th>P/N</th><th>Description</th><th>SAP</th><th>Type</th><th class="num">Earlier Var Qty</th><th class="num">Later Var Qty</th><th class="num">Qty Change</th><th class="num">Earlier Var Value</th><th class="num">Later Var Value</th><th class="num">Value Change</th></tr></thead><tbody>
   {% for row in rows %}<tr><td><b>{{ row.part_number }}</b></td><td>{{ row.description }}</td><td><span class="chip">{{ row.sap_location }}</span></td><td>{{ row.inventory_type }}</td>
   <td class="num {% if row.before_qty < 0 %}neg{% endif %}" data-sort="{{ row.before_qty_abs }}">{% if row.before_qty is not None %}{{ row.before_qty|floatformat:-4|intcomma }}{% endif %}</td>
   <td class="num {% if row.after_qty < 0 %}neg{% endif %}" data-sort="{{ row.after_qty_abs }}">{% if row.after_qty is not None %}{{ row.after_qty|floatformat:-4|intcomma }}{% endif %}</td>

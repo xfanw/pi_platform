@@ -60,10 +60,10 @@
       <section class="dash-card">
         <div class="dash-head"><h2>Value</h2>{% if home_can_live %}<a href="{% url 'variance:variance_live_report' %}">Open Live Variance Report →</a>{% endif %}</div>
         <div class="dash-kgrid">
-          <div class="dash-k"><span>TK Book Value</span><strong>{% if home_has_tk %}${{ tk_book_value|floatformat:-2|intcomma }}{% else %}-- --{% endif %}</strong></div>
-          <div class="dash-k"><span>TK Count Value</span><strong>{% if home_has_tk %}${{ tk_count_value|floatformat:-2|intcomma }}{% else %}-- --{% endif %}</strong></div>
-          <div class="dash-k"><span>TK Net Variance</span><strong class="{% if home_has_tk and tk_net_val < 0 %}dash-bad{% endif %}">{% if home_has_tk %}${{ tk_net_val|floatformat:-2|intcomma }}{% else %}-- --{% endif %}</strong></div>
-          <div class="dash-k"><span>TK Abs. Variance</span><strong>{% if home_has_tk %}${{ tk_abs_val|floatformat:-2|intcomma }}{% else %}-- --{% endif %}</strong></div>
+          <div class="dash-k"><span>TK Book Value</span><strong>{% if home_has_tk %}${{ tk_book_value|floatformat:0|intcomma }}{% else %}-- --{% endif %}</strong></div>
+          <div class="dash-k"><span>TK Count Value</span><strong>{% if home_has_tk %}${{ tk_count_value|floatformat:0|intcomma }}{% else %}-- --{% endif %}</strong></div>
+          <div class="dash-k"><span>TK Net Variance</span><strong class="{% if home_has_tk and tk_net_val < 0 %}dash-bad{% endif %}">{% if home_has_tk %}${{ tk_net_val|floatformat:0|intcomma }}{% else %}-- --{% endif %}</strong></div>
+          <div class="dash-k"><span>TK Abs. Variance</span><strong>{% if home_has_tk %}${{ tk_abs_val|floatformat:0|intcomma }}{% else %}-- --{% endif %}</strong></div>
         </div>
       </section>
       <section class="dash-card">
@@ -72,7 +72,7 @@
           <div class="dash-k"><span>TK Net Accuracy</span><strong class="{% if home_has_tk %}{% if tk_net_acc >= 99 %}dash-good{% else %}dash-bad{% endif %}{% endif %}">{% if home_has_tk %}{{ tk_net_acc|floatformat:1 }}%{% else %}-- --{% endif %}</strong></div>
           <div class="dash-k"><span>TK Abs. Accuracy</span><strong class="{% if home_has_tk %}{% if tk_abs_acc >= 99 %}dash-good{% else %}dash-bad{% endif %}{% endif %}">{% if home_has_tk %}{{ tk_abs_acc|floatformat:1 }}%{% else %}-- --{% endif %}</strong></div>
           <div class="dash-k"><span>CS Avg P/N Qty Accuracy</span><strong class="{% if home_has_cs %}{% if cs_avg_acc >= 99 %}dash-good{% else %}dash-bad{% endif %}{% endif %}">{% if home_has_cs %}{{ cs_avg_acc|floatformat:1 }}%{% else %}-- --{% endif %}</strong></div>
-          <div class="dash-k"><span>CS Abs. Qty Variance</span><strong>{% if home_has_cs %}{{ cs_abs_qty|floatformat:-4|intcomma }}{% else %}-- --{% endif %}</strong></div>
+          <div class="dash-k"><span>CS Abs. Qty Variance</span><strong>{% if home_has_cs %}{{ cs_abs_qty|floatformat:0|intcomma }}{% else %}-- --{% endif %}</strong></div>
         </div>
       </section>
     </div>

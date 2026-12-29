@@ -43,9 +43,9 @@
 
 <section class="card count-results-card">
   <div class="table-section-head"><div><h2>Count Result Records</h2><span class="mut">{{ count_record_row_count }} record(s){% if count_record_row_count > 500 %} · showing first 500; Excel export contains every filtered record{% endif %}</span></div></div>
-  <div class="scroll"><table class="pending-table">
-    <thead><tr><th>P/N</th><th>Description</th><th>SAP / Ownership</th><th>Location</th><th>Sub Location</th><th>Tag</th><th class="num">Qty</th><th>Counter</th><th>Source</th><th>Entered By</th></tr></thead>
-    <tbody>{% for item in current_page_obj.object_list %}<tr>
+  <div class="scroll" style="max-height: 72vh;"><table class="pending-table sortable-table">
+    <thead class='thead-sticky'><tr><th>P/N</th><th>Description</th><th>SAP / Ownership</th><th>Location</th><th>Sub Location</th><th>Tag</th><th class="num">Qty</th><th>Counter</th><th>Source</th><th>Entered By</th></tr></thead>
+    <tbody>{% for item in count_records_ordered %}<tr>
       <td><b>{{ item.part.part_number }}</b>{% if item.has_applied_correction %}<span class="chip corrected">Corrected</span>{% endif %}</td>
       <td class="desc" title="{{ item.part.description }}">{{ item.part.description }}</td>
       <td><span class="chip">{{ item.sap_location.code }}</span> / {{ item.sap_location.department }}</td>

@@ -16,7 +16,7 @@ class RoleGroup(TimeStampedModel):
 
 
 class RoleApp(models.Model):
-    app_name = models.CharField(max_length=31, unique=True)
+    app_name = models.CharField(max_length=63, unique=True)
     app_order = models.IntegerField(default=0)
 
 
