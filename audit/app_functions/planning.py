@@ -288,7 +288,7 @@ def generate_top_variance_candidates(plan_ref, top_variance_target, curr_user):
     if not candidate_set:
         return 0
 
-    variance_count_real = sum(item.count_records for item in candidate_set)
+    variance_count_real = sum(item.unselected_count_records for item in candidate_set)
     variance_set = []
 
     # Select candidates until reaching top_variance_target
@@ -298,10 +298,10 @@ def generate_top_variance_candidates(plan_ref, top_variance_target, curr_user):
     for item in candidate_set:
         if temp_sum >= top_variance_target:
             break
-        partial_count = min(item.count_records, top_variance_target - temp_sum)
+        partial_count = min(item.unselected_count_records, top_variance_target - temp_sum)
         variance_set.append(item)
         temp_sum += partial_count
-        item.selected_records = partial_count
+        item.selected_records += partial_count
         item.coverage_pct = 100
 
         partial_selected = item
@@ -310,21 +310,22 @@ def generate_top_variance_candidates(plan_ref, top_variance_target, curr_user):
         item.updated_by = curr_user
 
     variance_count_real = temp_sum
+    variance_set.remove(partial_selected)
     AuditCandidate.objects.bulk_update(variance_set, ["selected_records", "selection_reason", "updated_by", "coverage_pct"])
     # Batch update selected records
 
     AuditRecord.objects.filter(plan=plan_ref, candidate__in=variance_set).update(selected=True)
 
-    if partial_selected:
-        partial_selected.refresh_from_db()
-        unselect_count = partial_selected.count_records - partial_count
-        partial_selected.coverage_pct = partial_count / partial_selected.count_records * 100
-        partial_selected.save()
-        if unselect_count:
-            update_set = AuditRecord.objects.filter(candidate=partial_selected).order_by("-count_quantity_snapshot")[partial_count:]
-            for record in update_set:
-                record.selected = False
-            AuditRecord.objects.bulk_update(update_set, ["selected"])
+    # Handle the last petentially partially selected candidate
+    update_set = AuditRecord.objects.filter(candidate=partial_selected, selected=False).order_by("-count_quantity_snapshot")[
+        :partial_count
+    ]
+    for record in update_set:
+        record.selected = True
+    AuditRecord.objects.bulk_update(update_set, ["selected"])
+    selected_count = AuditRecord.objects.filter(candidate=partial_selected, selected=True).count()
+    partial_selected.coverage_pct = selected_count / partial_selected.count_records * 100
+    partial_selected.save()
 
     return variance_count_real
 
@@ -339,7 +340,7 @@ def generate_top_map_candidates(plan_ref, top_map_target, curr_user):
     if not candidate_set:
         return 0
 
-    map_count_real = sum(item.count_records for item in candidate_set)
+    map_count_real = sum(item.unselected_count_records for item in candidate_set)
     map_set = []
 
     # Select candidates until reaching top_map_target
@@ -349,8 +350,8 @@ def generate_top_map_candidates(plan_ref, top_map_target, curr_user):
     for item in candidate_set:
         if temp_sum >= top_map_target:
             break
-        partial_count = min(item.count_records, top_map_target - temp_sum)
-        item.selected_records = partial_count
+        partial_count = min(item.unselected_count_records, top_map_target - temp_sum)
+        item.selected_records += partial_count
         map_set.append(item)
         temp_sum += partial_count
         partial_selected = item
@@ -359,19 +360,19 @@ def generate_top_map_candidates(plan_ref, top_map_target, curr_user):
         item.selection_reason = item.selection_reason.replace("Top 80% (Not Selected)", "")
         item.updated_by = curr_user
     map_count_real = temp_sum
-
+    map_set.remove(partial_selected)
     AuditCandidate.objects.bulk_update(map_set, ["selected_records", "selection_reason", "updated_by", "coverage_pct"])
 
     AuditRecord.objects.filter(plan=plan_ref, candidate__in=map_set).update(selected=True)
 
-    if partial_selected:
-        partial_selected.refresh_from_db()
-        unselect_count = partial_selected.count_records - partial_count
-        partial_selected.coverage_pct = partial_count / partial_selected.count_records * 100
-        partial_selected.save()
-        if unselect_count:
-            update_set = AuditRecord.objects.filter(candidate=partial_selected).order_by("-count_quantity_snapshot")[partial_count:]
-            for record in update_set:
-                record.selected = False
-            AuditRecord.objects.bulk_update(update_set, ["selected"])
+    # Handle the last petentially partially selected candidate
+    update_set = AuditRecord.objects.filter(candidate=partial_selected, selected=False).order_by("-count_quantity_snapshot")[
+        :partial_count
+    ]
+    for record in update_set:
+        record.selected = True
+    AuditRecord.objects.bulk_update(update_set, ["selected"])
+    selected_count = AuditRecord.objects.filter(candidate=partial_selected, selected=True).count()
+    partial_selected.coverage_pct = selected_count / partial_selected.count_records * 100
+    partial_selected.save()
     return map_count_real

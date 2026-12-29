@@ -35,10 +35,11 @@
       <option value="35" {% if audit_plan.rows_per_page == 35 %}selected{% endif %}>Normal (35 rows)</option>
       <option value="39" {% if audit_plan.rows_per_page == 39 %}selected{% endif %}>Compact (39 rows)</option>
     </select></div>
-    <div><label>Value %</label><input type="number" name="value_pct" min="0" max="100" step=".01" value="{{ audit_plan.value_pct }}"></div>
-    <div><label>MAP %</label><input type="number" name="map_pct" min="0" max="100" step=".01" value="{{ audit_plan.map_pct }}"></div>
-    <div><label>Variance %</label><input type="number" name="variance_pct" min="0" max="100" step=".01" value="{{ audit_plan.variance_pct }}"></div>
-    <button class='btn btn-sm btn-primary' type="submit">Regenerate</button>
+    <div><label>Value %</label><input type="number" name="value_pct" id="value-pct" min="0" max="100" step=".01" value="{{ audit_plan.value_pct }}"></div>
+    <div><label>MAP %</label><input type="number" name="map_pct" id="map-pct" min="0" max="100" step=".01" value="{{ audit_plan.map_pct }}"></div>
+    <div><label>Variance %</label><input type="number" name="variance_pct" id="variance-pct" min="0" max="100" step=".01" value="{{ audit_plan.variance_pct }}"></div>
+    <div><label>Total</label><span class="audit-target" id="mix-total">100%</span></div>
+    <button class='btn btn-sm btn-primary' type="submit" id="generate-recommendation" disabled>Regenerate</button>
   </form>
   <div class="audit-rule-note"><b>Why selected?</b><div><span>Top 80% Value</span><strong>Cumulative book-value population by SAP Location.</strong></div><div><span>High Value</span><strong>Highest remaining MAP$.</strong></div><div><span>High Abs Variance</span><strong>Largest remaining absolute variance value.</strong></div></div>
   <form method="post" action="{% url 'audit:audit_plan_finalize' audit_plan.id %}">
@@ -81,5 +82,5 @@
 {% endif %}
 {% endblock %}
 {% block scripts %}
-<script src="{% static 'audit/audit_plan_detail.js' %}?v=1.0"></script>
+<script src="{% static 'audit/audit_plan_detail.js' %}?v=1.1"></script>
 {% endblock %}

@@ -138,6 +138,7 @@ def audit_candidate_detail(request, candidate_id):
             "id",
             "selected",
             "part_number_snapshot",
+            "price_snapshot",
             "count_quantity_snapshot",
             "physical_location_snapshot",
             "sub_location_snapshot",

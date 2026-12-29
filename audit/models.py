@@ -82,6 +82,10 @@ class AuditCandidate(TimeStampedModel):
         ]
         indexes = [models.Index(fields=["plan", "selected_records"], name="audit_candidate_selected_idx")]
 
+    @property
+    def unselected_count_records(self):
+        return self.count_records - self.selected_records
+
 
 class AuditRecord(TimeStampedModel):
     plan = models.ForeignKey(AuditPlan, on_delete=models.CASCADE, related_name="records")
