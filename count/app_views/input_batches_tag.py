@@ -41,7 +41,7 @@ def count_upload_tag(request):
 
     can_act, msg = check_permission(curr_user, plant, PERMISSION)
     if not can_act:
-        messages.error(request, mark_safe(f"You do NOT have permission to view manual key-in. {msg}"))
+        messages.error(request, mark_safe(f"You do NOT have permission to view count upload with tag. {msg}"))
         return redirect("core:home")
 
     active_cycle = context["cycle_ref"]
