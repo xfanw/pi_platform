@@ -285,7 +285,7 @@ def generate_top_variance_candidates(plan_ref, top_variance_target, curr_user):
         .order_by("-abs_variance")
     )
 
-    if not candidate_set:
+    if not candidate_set or not top_variance_target:
         return 0
 
     variance_count_real = sum(item.unselected_count_records for item in candidate_set)
@@ -337,7 +337,7 @@ def generate_top_map_candidates(plan_ref, top_map_target, curr_user):
         .order_by("-map_price")
     )
 
-    if not candidate_set:
+    if not candidate_set or not top_map_target:
         return 0
 
     map_count_real = sum(item.unselected_count_records for item in candidate_set)
