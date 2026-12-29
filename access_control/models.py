@@ -18,6 +18,9 @@ class RoleGroup(TimeStampedModel):
 class RoleApp(models.Model):
     app_name = models.CharField(max_length=63, unique=True)
     app_order = models.IntegerField(default=0)
+    group_name = models.CharField(max_length=31, null=True, blank=True)
+    limited_access = models.BooleanField(default=False)
+    enabled = models.BooleanField(default=True)
 
 
 class RoleAction(models.Model):
