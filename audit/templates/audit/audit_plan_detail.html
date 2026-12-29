@@ -17,11 +17,12 @@
   <a class="btn btn-sm btn-primary" href="{% url 'audit:audit_result' audit_plan.id %}">View Audit Results</a>{% endif %}
 </div></div>
 
-<div class="cards audit-status-cards">
+<div class="cards">
   <div class="kpi"><div class="lbl">Target Capacity</div><div class="val">{{ audit_plan.target_count }}</div><div class="sub">{{ audit_plan.auditors }} auditor(s) · {{ audit_plan.pages_per_auditor }} page(s) each</div></div>
   <div class="kpi"><div class="lbl">Selected Count</div><div class="val">{{ selected }}</div><div class="sub">of {{ available }} available non-zero records</div></div>
   <div class="kpi"><div class="lbl">Difference</div><div class="val {% if difference < 0 %}neg{% endif %}">{% if difference > 0 %}+{% endif %}{{ difference }}</div><div class="sub">negative means below capacity</div></div>
-  <div class="kpi"><div class="lbl">Required Pages</div><div class="val">{{ required_pages }}</div><div class="sub">{{ audit_plan.rows_per_page }} rows per page</div></div>
+  <div class="kpi cool"><div class="lbl">Required Pages</div><div class="val">{{ required_pages }}</div><div class="sub">{{ audit_plan.rows_per_page }} rows per page</div></div>
+  <div class="kpi bad"><div class="lbl">Not Selected Top 80%</div><div class="val">{{ not_selected_top_80_count }}</div><div class="sub">records excluded from selection</div></div>
 </div>
 
 {% if audit_plan.status == 'Draft' and may_manage %}

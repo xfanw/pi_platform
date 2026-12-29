@@ -61,7 +61,9 @@ def audit_plan_detail(request, plan_id):
         candidate_set = candidate_set.filter(selected_records__lt=F("count_records")).order_by(
             "-coverage_pct", "-selection_reason", "book_value", "map_price"
         )
-
+    context["not_selected_top_80_count"] = (
+        records.exclude(selected=True).filter(candidate__selection_reason="Top 80% (Not Selected)").count()
+    )
     context["candidates"] = candidate_set
     return render(request, "audit/audit_plan_detail.html", context)
 

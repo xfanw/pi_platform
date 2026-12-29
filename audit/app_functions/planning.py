@@ -230,7 +230,7 @@ def generate_top_80_candidates(plan_ref, target_count, top_80_target, curr_user)
 
         for item in candidate_set:
             if temp_sum >= top_80_target:
-                item.selection_reason += "Top 80% (But Not Selected)"
+                item.selection_reason += "Top 80% (Not Selected)"
                 not_selected_book_set.append(item)
                 temp_sum += item.count_records
                 if temp_sum >= top_80_count_real * 80 / 100:
