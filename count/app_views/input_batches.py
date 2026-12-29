@@ -21,7 +21,7 @@ from variance.app_functions.variance import (
     update_variance_counts,
 )
 
-PERMISSION = "Count.Count Result Upload"
+PERMISSION = "Count.Excel Upload"
 
 
 def _count_sap_scope(user, plant):

@@ -12,7 +12,7 @@ from variance.app_functions.excel_export import recount_export_excel_bytes
 from variance.app_functions.variance import exclude_excluded_parts
 from variance.models import CycleVariance
 
-PERMISSION = "Variance.Variance by Location"
+PERMISSION = "Variance.Variance by SAP Location"
 
 
 @login_required

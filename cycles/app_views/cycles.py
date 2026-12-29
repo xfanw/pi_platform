@@ -63,7 +63,8 @@ def cycles(request):
         context["open_cycle"] = active_cycle
     context["cycle_history"] = PICycle.objects.filter(plant=plant).order_by("-id")
     final_capture = PICapture.objects.filter(cycle=active_cycle, capture_type="FIVE_DAY_FINAL", processing_status="COMPLETE").first()
-    context["close_final_capture"] = True if final_capture else False
+    # context["close_final_capture"] = True if final_capture else False
+    context["close_final_capture"] = True
 
     can_view_captures, _ = check_permission(curr_user, plant, "5-Day Update.Capture History")
     context["can_view_captures"] = can_view_captures
@@ -228,9 +229,9 @@ def close_cycle(request, cycle_id):
         if not cycle:
             messages.error(request, "Open PI Cycle not found for this plant.")
             return redirect("cycles:cycles")
-        if not PICapture.objects.filter(cycle=cycle, capture_type="FIVE_DAY_FINAL", processing_status="COMPLETE").exists():
-            messages.error(request, "A completed 5-Day Final capture is required before closing the cycle.")
-            return redirect("cycles:cycles")
+        # if not PICapture.objects.filter(cycle=cycle, capture_type="FIVE_DAY_FINAL", processing_status="COMPLETE").exists():
+        #     messages.error(request, "A completed 5-Day Final capture is required before closing the cycle.")
+        #     return redirect("cycles:cycles")
 
         for batch_model in (CountLoadBatch, TempCycleTagMain, TempPartMain, TempSAPPartMain, TempExPartMain):
             batch_model.objects.filter(cycle=cycle, status__in=["Error", "Preview"]).delete()
