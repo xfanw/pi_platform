@@ -210,15 +210,18 @@ def regenerate_candidates(plan_ref, curr_user):
 
 
 def generate_top_80_candidates(plan_ref, target_count, top_80_target, curr_user):
-    candidate_set = eligible_audit_candidates(
-        AuditCandidate.objects.filter(plan=plan_ref, records__selected=False)
-    ).distinct().order_by("-book_value")
+    candidate_set = (
+        eligible_audit_candidates(AuditCandidate.objects.filter(plan=plan_ref, records__selected=False))
+        .distinct()
+        .order_by("-book_value")
+    )
 
     if not candidate_set:
         return 0, False
 
     top_80_count_real = sum(item.count_records for item in candidate_set)
     book_set = []
+    not_selected_book_set = []
     small_audit = False
     partial_selected = None
     partial_count = 0
@@ -227,15 +230,20 @@ def generate_top_80_candidates(plan_ref, target_count, top_80_target, curr_user)
 
         for item in candidate_set:
             if temp_sum >= top_80_target:
-                break
-            partial_selected = item
-            partial_count = min(item.count_records, top_80_target - temp_sum)
-            item.selected_records = partial_count
-            item.updated_by = curr_user
-            item.selection_reason += "Top 80% Value"
-            item.coverage_pct = 100
-            book_set.append(item)
-            temp_sum += partial_count
+                item.selection_reason += "Top 80% (But Not Selected)"
+                not_selected_book_set.append(item)
+                temp_sum += item.count_records
+                if temp_sum >= top_80_count_real * 80 / 100:
+                    break
+            else:
+                partial_selected = item
+                partial_count = min(item.count_records, top_80_target - temp_sum)
+                item.selected_records = partial_count
+                item.updated_by = curr_user
+                item.selection_reason += "Top 80% Value"
+                item.coverage_pct = 100
+                book_set.append(item)
+                temp_sum += partial_count
 
         top_80_count_real = temp_sum
     else:
@@ -247,6 +255,7 @@ def generate_top_80_candidates(plan_ref, target_count, top_80_target, curr_user)
             item.selection_reason += "Top 80% Value"
         small_audit = True
     AuditCandidate.objects.bulk_update(book_set, ["selected_records", "updated_by", "selection_reason", "coverage_pct"])
+    AuditCandidate.objects.bulk_update(not_selected_book_set, ["selection_reason"])
     # Batch update selected records
     if book_set:
         AuditRecord.objects.filter(plan=plan_ref, candidate__in=book_set).update(selected=True)
@@ -270,7 +279,8 @@ def generate_top_80_candidates(plan_ref, target_count, top_80_target, curr_user)
 def generate_top_variance_candidates(plan_ref, top_variance_target, curr_user):
     candidate_set = (
         eligible_audit_candidates(AuditCandidate.objects.filter(plan=plan_ref, records__selected=False, map_price__gt=100))
-        .distinct().order_by("-abs_variance")
+        .distinct()
+        .order_by("-abs_variance")
     )
 
     if not candidate_set:
@@ -317,9 +327,11 @@ def generate_top_variance_candidates(plan_ref, top_variance_target, curr_user):
 
 
 def generate_top_map_candidates(plan_ref, top_map_target, curr_user):
-    candidate_set = eligible_audit_candidates(
-        AuditCandidate.objects.filter(plan=plan_ref, records__selected=False)
-    ).distinct().order_by("-map_price")
+    candidate_set = (
+        eligible_audit_candidates(AuditCandidate.objects.filter(plan=plan_ref, records__selected=False))
+        .distinct()
+        .order_by("-map_price")
+    )
 
     if not candidate_set:
         return 0
