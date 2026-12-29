@@ -1,9 +1,9 @@
 {% extends "core/base.html" %}
 {% load static %}
-{% block title %}Count Result Upload | PI Platform{% endblock %}
+{% block title %}Count Excel Upload | PI Platform{% endblock %}
 {% block body %}
 <div class="page-heading">
-  <div><h1>Count Result Upload</h1><p class="page-sub">
+  <div><h1>Count Excel Upload</h1><p class="page-sub">
   Upload a completed count workbook. Valid rows are retained while invalid rows are reported for correction.</p></div>
   <div class="page-actions">
     {% if cycle_ref and active_cycle_can_modify_counts %}
@@ -17,7 +17,7 @@
 <section class="tag-range-context disabled row">
   <div class='col-md-4'><span>Current PI only</span><h2>No Open PI Cycle for Plant {{plant_ref.code}}</h2></div>
   <div class='col-md-7'>
-    <h6 class='fw-bold text-danger'>Create or open a <a class='btn btn-sm btn-danger fw-bold' href='{% url "cycles:cycles" %}'>PI Cycle</a> to enable Count Result Upload. </h6>
+    <h6 class='fw-bold text-danger'>Create or open a <a class='btn btn-sm btn-danger fw-bold' href='{% url "cycles:cycles" %}'>PI Cycle</a> to enable Count Excel Upload. </h6>
   </div>
 </section>
 {% else %}

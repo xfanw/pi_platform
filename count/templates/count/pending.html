@@ -18,9 +18,9 @@
 <div class="cards">
   <div class="kpi"><div class="lbl">Awaiting Review</div><div class="val {% if pending_count %}neg{% endif %}">{{ pending_count }}</div><div class="sub">Current PI · your approved scope</div></div>
   <div class="kpi"><div class="lbl">Approved New Parts</div><div class="val">{{ approved_count }}</div></div>
-  <div class="kpi"><div class="lbl">Mapped to existing P/N</div><div class="val">{{ mapped_count }}</div></div>
-  <div class="kpi"><div class="lbl">Rejected</div><div class="val">{{ rejected_count }}</div></div>
-  <div class="kpi"><div class="lbl">Total</div><div class="val">{{ total_count }}</div></div>
+  {% comment %} <div class="kpi"><div class="lbl">Mapped to existing P/N</div><div class="val">{{ mapped_count }}</div></div> {% endcomment %}
+  <div class="kpi bad"><div class="lbl">Rejected</div><div class="val">{{ rejected_count }}</div></div>
+  <div class="kpi cool"><div class="lbl">Total</div><div class="val">{{ total_count }}</div></div>
 </div>
 
 <section class="card search-card">
