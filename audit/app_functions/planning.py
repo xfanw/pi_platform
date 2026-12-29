@@ -225,6 +225,7 @@ def generate_top_80_candidates(plan_ref, target_count, top_80_target, curr_user)
     small_audit = False
     partial_selected = None
     partial_count = 0
+    non_selected_sum = 0
     if top_80_count_real >= target_count:
         temp_sum = 0
 
@@ -232,8 +233,8 @@ def generate_top_80_candidates(plan_ref, target_count, top_80_target, curr_user)
             if temp_sum >= top_80_target:
                 item.selection_reason += "Top 80% (Not Selected)"
                 not_selected_book_set.append(item)
-                temp_sum += item.count_records
-                if temp_sum >= top_80_count_real * 80 / 100:
+                non_selected_sum += item.count_records
+                if non_selected_sum >= top_80_count_real * 80 / 100:
                     break
             else:
                 partial_selected = item
@@ -244,6 +245,7 @@ def generate_top_80_candidates(plan_ref, target_count, top_80_target, curr_user)
                 item.coverage_pct = 100
                 book_set.append(item)
                 temp_sum += partial_count
+                non_selected_sum = temp_sum
 
         top_80_count_real = temp_sum
     else:
@@ -254,8 +256,8 @@ def generate_top_80_candidates(plan_ref, target_count, top_80_target, curr_user)
             item.coverage_pct = 100
             item.selection_reason += "Top 80% Value"
         small_audit = True
-    AuditCandidate.objects.bulk_update(book_set, ["selected_records", "updated_by", "selection_reason", "coverage_pct"])
     AuditCandidate.objects.bulk_update(not_selected_book_set, ["selection_reason"])
+    AuditCandidate.objects.bulk_update(book_set, ["selected_records", "updated_by", "selection_reason", "coverage_pct"])
     # Batch update selected records
     if book_set:
         AuditRecord.objects.filter(plan=plan_ref, candidate__in=book_set).update(selected=True)
@@ -304,6 +306,7 @@ def generate_top_variance_candidates(plan_ref, top_variance_target, curr_user):
 
         partial_selected = item
         item.selection_reason += "High Abs Variance"
+        item.selection_reason = item.selection_reason.replace("Top 80% (Not Selected)", "")
         item.updated_by = curr_user
 
     variance_count_real = temp_sum
@@ -353,6 +356,7 @@ def generate_top_map_candidates(plan_ref, top_map_target, curr_user):
         partial_selected = item
         item.coverage_pct = 100
         item.selection_reason += "High Value"
+        item.selection_reason = item.selection_reason.replace("Top 80% (Not Selected)", "")
         item.updated_by = curr_user
     map_count_real = temp_sum
 
