@@ -30,7 +30,7 @@ urlpatterns = [
     path("count/", include("count.urls")),
     path("variance/", include("variance.urls")),
     path("audit/", include("audit.urls")),
-    # path("captures/", include("captures.urls")),
+    path("training/", include("training.urls")),
     # path("five-day/", include("five_day.urls")),
     # path("follow-up/", include("follow_up.urls")),
     # path("tasks/", include("notifications.urls")),

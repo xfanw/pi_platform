@@ -56,10 +56,10 @@ class PIFileSystem(models.Model):
     """
 
     user = models.CharField(max_length=255)
-    file_dict = models.CharField(max_length=50)
+    file_dict = models.CharField(max_length=255)
     file_name = models.CharField(max_length=255)
     original_file_name = models.CharField(max_length=255)
-    file_type = models.CharField(max_length=20, null=True, blank=True)
+    file_type = models.CharField(max_length=127, null=True, blank=True)
 
     @staticmethod
     def save_files(uploaded_file, user_name, upload_file_type, prefix=None):

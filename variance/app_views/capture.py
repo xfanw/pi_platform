@@ -319,8 +319,8 @@ def capture_download(request, capture_id):
             if capture.file_record_id:
                 file_record = capture.file_record
             else:
-                workbook = ContentFile(capture_export_excel_bytes(capture), name=f"capture_{capture.pk}.xlsx")
-                file_record = PIFileSystem.save_files(workbook, curr_user.get_username(), "Capture")
+                workbook = ContentFile(capture_export_excel_bytes(capture), name=f"{plant.code}_{capture.name}.xlsx")
+                file_record = PIFileSystem.save_files(workbook, curr_user.get_username(), f"Capture_{capture.capture_type}")
                 generated_path = f"Capture/{file_record.file_dict}/{file_record.file_name}"
                 PICapture.objects.filter(pk=capture.pk).update(file_record=file_record)
     except (DatabaseError, OSError):

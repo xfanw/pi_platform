@@ -50,6 +50,7 @@ INSTALLED_APPS = [
     "count",
     "variance",
     "audit",
+    "training",
 ]
 
 MIDDLEWARE = [

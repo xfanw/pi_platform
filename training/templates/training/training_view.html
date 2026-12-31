@@ -1,0 +1,59 @@
+{% extends "core/base.html" %}
+{% load humanize %}
+{% block title %}Training | PI Platform{% endblock %}
+{% block body %}
+
+<div class="page-heading row">
+  <h1>Training Videos and Documents
+      <span class='float-end'>
+    {% if can_manage %}
+      <button class='btn btn-sm btn-primary' type='button' onclick='create_training()'>New Training Material</button>
+    {% endif %}
+      </span>
+  </h1>
+</div>
+
+{% comment %} <section class="card search-card">
+<form method="get" class="variance-filters location-filters">
+  <div><label>Ownership</label>
+    <select name="department">
+      <option value="">All</option>
+      {% for item in active_department_list %}
+      <option value="{{ item}}" {% if selected_department == item %}selected{% endif %}>{{ item }}</option>
+      {% endfor %}
+    </select>
+  </div>
+  <div><label>Inventory Type</label>
+  <select name="inventory_type">
+  <option value="">All</option>
+  <option value="FII_OWNED" {% if selected_type == 'FII_OWNED' %}selected{% endif %}>TK · FII Owned</option>
+  <option value="CONSIGNED" {% if selected_type == 'CONSIGNED' %}selected{% endif %}>CS · Consigned</option>
+  </select>
+  </div>
+  <input type="hidden" name="show" value="all"><button class='btn btn-sm btn-primary' type="submit">Apply</button><a class="btn btn-sm btn-outline-primary" href="{% url 'variance:variance_by_location' %}">Clear</a>
+</form></section> {% endcomment %}
+<section class="card"><div class="table-section-head"><div><h2>Training Materials</h2></div></div>
+
+<div class="scroll"><table class="sortable-table"><thead><tr><th>Plant</th><th width='35%'>File</th><th>Category</th><th>Type</th><th>Created</th><th>Tags</th><th>Updated</th></tr></thead><tbody>
+
+  {% for row in tk_variance %}
+  <tr>
+    <td><a href="{% url 'variance:variance_live_report' %}?sap_location={{ row.sap_code|urlencode }}&show=all"><b>{{ row.sap_code }}</b></a></td>
+    <td>{{ row.sap_department }}</td>
+    <td><span class="chip">TK</span></td>
+    <td class="num">{{ row.total_part_count|intcomma }}</td>
+    <td class="num">{{ row.var_part_count|intcomma }}</td>
+    <td class="num">${{ row.book_value|floatformat:-2|intcomma }}</td>
+    <td class="num {% if row.net_variance < 0 %}neg{% elif row.net_variance > 0 %}pos{% endif %}">${{ row.net_variance|floatformat:-2|intcomma }}</td>
+    <td class="num"><span class="accuracy-target {% if row.net_var_percent >= 99 %}met{% else %}missed{% endif %}">{{ row.net_var_percent|floatformat:1 }}%</span></td>
+    <td class="num">${{ row.abs_variance|floatformat:-2|intcomma }}    </td>
+    <td class="num"><span class="accuracy-target {% if row.abs_var_percent >= 99 %}met{% else %}missed{% endif %}">{{ row.abs_var_percent|floatformat:1 }}%</span></td>
+    <td class="num">-- --</td>
+    <td class="num">-- --</td>
+  </tr>
+  {% endfor %}
+
+</tbody></table></div>
+
+</section>
+{% endblock %}
