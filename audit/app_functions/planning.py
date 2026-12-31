@@ -368,16 +368,17 @@ def generate_top_80_candidates(plan_ref, top_80_target, curr_user):
         record.selected = True
 
     AuditRecord.objects.bulk_update(selected_records, ["selected"])
-    # for part_number, data in list(audit_record_dict.items())[:top_80_target]:
-    #     try:
-    #         AuditCandidate.objects.filter(plan=plan_ref, part_number_snapshot=part_number).update(
-    #             selected_records=data["selected_len"],
-    #             coverage_pct=data["selected_len"] / data["record_len"] * 100,
-    #             updated_by=curr_user,
-    #             selection_reason="Top 80% Value",
-    #         )
-    #     except Exception as e:
-    #         print(f"Error updating AuditCandidate for part_number {part_number}: {e}")
+    # An error occurred in the current transaction. You can't execute queries until the end of the 'atomic' block.
+    for part_number, data in list(audit_record_dict.items())[:top_80_target]:
+        try:
+            AuditCandidate.objects.filter(plan=plan_ref, part_number_snapshot=part_number).update(
+                selected_records=data["selected_len"],
+                coverage_pct=data["selected_len"] / data["record_len"] * 100,
+                updated_by=curr_user,
+                selection_reason="Top 80% Value",
+            )
+        except Exception as e:
+            print(f"Error updating AuditCandidate for part_number {part_number}: {e}")
 
     return len(selected_records), True
 
