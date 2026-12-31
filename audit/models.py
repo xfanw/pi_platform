@@ -21,6 +21,7 @@ class AuditPlan(TimeStampedModel):
     pages_per_auditor = models.PositiveIntegerField()
     rows_per_page = models.PositiveIntegerField()
     target_count = models.PositiveIntegerField()
+    map_limit = models.DecimalField(max_digits=PRICE_MAX_DIGITS, decimal_places=PRICE_DECIMAL_PLACES, default=100)
 
     value_pct = models.DecimalField(max_digits=5, decimal_places=2, default=85)
     map_pct = models.DecimalField(max_digits=5, decimal_places=2, default=10)
@@ -67,7 +68,7 @@ class AuditCandidate(TimeStampedModel):
 
     coverage_pct = models.DecimalField(max_digits=7, decimal_places=4, default=0)
     selected_records = models.PositiveIntegerField(default=0)
-    selection_reason = models.CharField(max_length=24, blank=True)  # Top 80% Value, High Value, High Abs Variance, Manual Select
+    selection_reason = models.CharField(max_length=63, blank=True)  # Top 80% Value, High Value, High Abs Variance, Manual Select
 
     class Meta:
         constraints = [

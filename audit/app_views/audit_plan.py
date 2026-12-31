@@ -101,6 +101,9 @@ def audit_planning_create(request):
         if auditors < 1 or pages_per_auditor < 1 or density < 1:
             raise ValueError("Auditors, Pages per Auditor, and Density must be greater than 0")
 
+        map_limit = float(post_data.get("map_limit", "100"))
+        if map_limit < 0:
+            raise ValueError("MAP$ Limit must be positive")
         # Validate and extract float fields
         value_pct = float(post_data.get("value_pct", "0"))
         map_pct = float(post_data.get("map_pct", "0"))
@@ -146,7 +149,7 @@ def audit_planning_create(request):
             count_filter &= Q(sap_location__department=department_id)
 
         # Get filtered count records
-        count_records = CountRecord.objects.filter(count_filter)
+        count_records = CountRecord.objects.filter(count_filter).exclude(quantity=0)
         count_records.update(editable=False)
         total_records = count_records.count()
 
@@ -170,6 +173,7 @@ def audit_planning_create(request):
             variance_pct=variance_pct,
             created_by=curr_user,
             updated_by=curr_user,
+            map_limit=map_limit,
             status="Draft",
         )
 

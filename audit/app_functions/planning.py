@@ -1,4 +1,6 @@
-from audit.app_functions.exclusions import eligible_audit_candidates
+from django.db.models import F
+
+from audit.app_functions.exclusions import eligible_audit_candidates, eligible_audit_records
 from audit.models import AuditCandidate, AuditRecord
 from django.db import transaction
 
@@ -171,13 +173,8 @@ def init_candidates(audit_plan, curr_user):
 def regenerate_candidates(plan_ref, curr_user):
     target_count = plan_ref.target_count
     top_80_target = int(target_count * plan_ref.value_pct / 100)
-    # TODO:
-    # Top 80% is calculated separately for each SAP Location and part_number. ignore count_quantity = 0
-    # Lines are sorted by positive Book Value * book inventory, highest first.
-    # if top 80% count >= target_count, stop selecting 85% from the top 80% candidates for that SAP Location and part_number.
-    # else select all top 80% candidates
-    # after top_80 record selection, continue selecting from the remaining candidates based on High Value and High Abs Variance until target_count is reached.
-    top_80_count_real, small_audit = generate_top_80_candidates(plan_ref, target_count, top_80_target, curr_user)
+
+    top_80_count_real, small_audit = generate_top_80_candidates(plan_ref, top_80_target, curr_user)
 
     if small_audit:
         # Variance and MAP > 100
@@ -209,7 +206,7 @@ def regenerate_candidates(plan_ref, curr_user):
         plan_ref.save()
 
 
-def generate_top_80_candidates(plan_ref, target_count, top_80_target, curr_user):
+def generate_top_80_candidates_old(plan_ref, top_80_target, curr_user):
     candidate_set = (
         eligible_audit_candidates(AuditCandidate.objects.filter(plan=plan_ref, records__selected=False))
         .distinct()
@@ -226,7 +223,7 @@ def generate_top_80_candidates(plan_ref, target_count, top_80_target, curr_user)
     partial_selected = None
     partial_count = 0
     non_selected_sum = 0
-    if top_80_count_real >= target_count:
+    if top_80_count_real >= plan_ref.target_count:
         temp_sum = 0
 
         for item in candidate_set:
@@ -278,9 +275,118 @@ def generate_top_80_candidates(plan_ref, target_count, top_80_target, curr_user)
     return top_80_count_real, small_audit
 
 
+def generate_top_80_candidates(plan_ref, top_80_target, curr_user):
+    audit_record_set = (
+        eligible_audit_records(AuditRecord.objects.filter(plan=plan_ref, selected=False))
+        .distinct()
+        .annotate(book_inventory=F("count_quantity_snapshot") * F("price_snapshot"))
+        .order_by(
+            "-book_inventory",
+            "part_number_snapshot",
+            "sap_location__code",
+            "physical_location_snapshot",
+            "sub_location_snapshot",
+            "tag_number_snapshot",
+        )
+    )
+
+    if not audit_record_set:
+        return 0, False
+
+    audit_record_dict = {}
+    for record in audit_record_set:
+        if record.part_number_snapshot not in audit_record_dict:
+            audit_record_dict[record.part_number_snapshot] = {
+                "record_len": 0,
+                "selected_len": 0,
+                "map_price": float(record.price_snapshot),
+                "largest_book_inventory": float(record.book_inventory),
+                "records": [],
+            }
+        audit_record_dict[record.part_number_snapshot]["records"].append(record)
+        audit_record_dict[record.part_number_snapshot]["record_len"] += 1
+
+    # condition 0: Audit records less than plan_ref.target_count
+    # Select All parts
+    if audit_record_set.count() < plan_ref.target_count:
+        audit_record_set.update(selected=True)
+        for part_number, data in audit_record_dict.items():
+            AuditCandidate.objects.filter(plan=plan_ref, part_number_snapshot=part_number).update(
+                selected_records=data["record_len"],
+                coverage_pct=100,
+                updated_by=curr_user,
+                selection_reason="Top 80% Value",
+            )
+        return audit_record_set.count(), True
+
+    # first_round
+    selected_records = []
+    for _, data in audit_record_dict.items():
+        if data["records"]:
+            selected_records.append(data["records"].pop(0))
+            data["selected_len"] += 1
+
+    # Condition 1: After 1st round, selected records exceed top_80_target
+    if len(selected_records) >= top_80_target:
+        for record in selected_records:
+            record.selected = True
+
+        AuditRecord.objects.bulk_update(selected_records, ["selected"])
+        for part_number, data in list(audit_record_dict.items())[:top_80_target]:
+            AuditCandidate.objects.filter(plan=plan_ref, part_number_snapshot=part_number).update(
+                selected_records=data["selected_len"],
+                coverage_pct=data["selected_len"] / data["record_len"] * 100,
+                updated_by=curr_user,
+                selection_reason="Top 80% Value",
+            )
+        for part_number, data in list(audit_record_dict.items())[top_80_target:]:
+            AuditCandidate.objects.filter(plan=plan_ref, part_number_snapshot=part_number).update(
+                selected_records=data["selected_len"],
+                coverage_pct=data["selected_len"] / data["record_len"] * 100,
+                updated_by=curr_user,
+                selection_reason="Top 80% Value (Over Selected)",
+            )
+        return len(selected_records), True
+
+    # Condition 2: After 1st round, selected records are less than top_80_target, only select those map price exceeding the plan's map limit
+    remaining_capacity = top_80_target - len(selected_records)
+    # while we have remaining capacity, keep selecting records with map price exceeding the plan's map limit
+    while remaining_capacity > 0:
+        any_selected = False
+        for part_number, data in audit_record_dict.items():
+            if remaining_capacity <= 0:
+                break
+            if data["records"] and data["map_price"] > plan_ref.map_limit:
+                selected_records.append(data["records"].pop(0))
+                data["selected_len"] += 1
+                remaining_capacity -= 1
+                any_selected = True
+        if not any_selected:
+            break
+
+    for record in selected_records:
+        record.selected = True
+
+    AuditRecord.objects.bulk_update(selected_records, ["selected"])
+    # for part_number, data in list(audit_record_dict.items())[:top_80_target]:
+    #     try:
+    #         AuditCandidate.objects.filter(plan=plan_ref, part_number_snapshot=part_number).update(
+    #             selected_records=data["selected_len"],
+    #             coverage_pct=data["selected_len"] / data["record_len"] * 100,
+    #             updated_by=curr_user,
+    #             selection_reason="Top 80% Value",
+    #         )
+    #     except Exception as e:
+    #         print(f"Error updating AuditCandidate for part_number {part_number}: {e}")
+
+    return len(selected_records), True
+
+
 def generate_top_variance_candidates(plan_ref, top_variance_target, curr_user):
     candidate_set = (
-        eligible_audit_candidates(AuditCandidate.objects.filter(plan=plan_ref, records__selected=False, map_price__gt=100))
+        eligible_audit_candidates(
+            AuditCandidate.objects.filter(plan=plan_ref, records__selected=False, map_price__gt=plan_ref.map_limit)
+        )
         .distinct()
         .order_by("-abs_variance")
     )
