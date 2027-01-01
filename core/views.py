@@ -1,10 +1,12 @@
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
+from django.http import HttpResponseBadRequest, HttpResponseForbidden
 from django.shortcuts import redirect, render
 
 from access_control.app_functions import check_permission, is_global_manager, is_plant_manager, my_sap_loc
+from core.app_functions import http_excel
 from core.context_processors import get_basic_info
-from core.home_dashboard import audit_summary, cycle_stages, variance_summary_rows
+from core.home_dashboard import audit_summary, cycle_stages, variance_summary_excel_bytes, variance_summary_rows
 from core.init_functions.db_init import *
 from cycles.app_models.cycle_models import PICycle
 from site_setting.models import Plant
@@ -73,9 +75,12 @@ def signup(request):
 @login_required
 def home(request):
     curr_user = request.user
+    export_excel = request.GET.get("export") == "excel"
     context = get_basic_info(request)
     plant = context["plant_ref"]
     if not plant:
+        if export_excel:
+            return HttpResponseBadRequest("No plant is available in your approved scope.")
         return render(request, "core/home.html", context)
 
     cycle = context["cycle_ref"]
@@ -83,6 +88,8 @@ def home(request):
         cycle = PICycle.objects.filter(plant=plant, status="CLOSED").order_by("-opened_at").first()
         context["cycle_ref"] = cycle
         if not cycle:
+            if export_excel:
+                return HttpResponseBadRequest("No PI cycle is available.")
             return render(request, "core/home.html", context)
 
     allowed_codes = None
@@ -95,14 +102,22 @@ def home(request):
     context["home_can_live"] = can_live
     context["home_can_location"] = can_location
     context["home_can_audit"] = can_audit
-    context["home_stages"] = cycle_stages(cycle, allowed_codes)
     view = request.GET.get("view", "sap")
     context["home_view"] = view if view in ("sap", "own", "bu") else "sap"
+
+    if export_excel and not (can_live or can_location):
+        return HttpResponseForbidden("You do not have permission to export the variance summary.")
 
     if can_live or can_location:
         curr_var_set = exclude_excluded_parts(CycleVariance.objects.filter(cycle=cycle, plant=plant))
         if allowed_codes is not None:
             curr_var_set = curr_var_set.filter(sap_code__in=allowed_codes)
+        if export_excel:
+            rows = variance_summary_rows(curr_var_set, context["home_view"], can_live, can_location)
+            return http_excel(
+                variance_summary_excel_bytes(rows, context["home_view"]),
+                f"{cycle.name}_Variance_Summary_{context['home_view']}",
+            )
         if curr_var_set.exists():
             context["variance_summary"] = True
             context["home_has_tk"] = curr_var_set.filter(is_cs=False).exists()
@@ -110,6 +125,7 @@ def home(request):
             context.update(get_live_var_context(curr_var_set))
             context["home_summary_rows"] = variance_summary_rows(curr_var_set, context["home_view"], can_live, can_location)
 
+    context["home_stages"] = cycle_stages(cycle, allowed_codes)
     if can_audit:
         context["home_audit"] = audit_summary(cycle, allowed_codes)
 

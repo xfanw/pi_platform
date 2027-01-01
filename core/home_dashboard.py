@@ -1,9 +1,13 @@
+from io import BytesIO
 from urllib.parse import urlencode
 
 from django.db.models import Count, F, Max, Q, Sum
 from django.db.models.functions import Abs
 from django.urls import reverse
 from django.utils import timezone
+from openpyxl import Workbook
+from openpyxl.styles import Font, PatternFill
+from openpyxl.utils import get_column_letter
 
 from audit.app_functions.exclusions import eligible_audit_records
 from audit.models import AuditPlan, AuditRecord
@@ -203,6 +207,48 @@ def variance_summary_rows(variances, view, can_live, can_location):
             param = {"sap": "sap_location", "own": "department", "bu": "business_unit"}[view]
             row["url"] = reverse("variance:variance_live_report") + "?" + urlencode({param: key, "show": "all"})
     return groups
+
+
+def variance_summary_excel_bytes(rows, view):
+    workbook = Workbook()
+    sheet = workbook.active
+    group_label = {"sap": "Summary by SAP Location", "own": "Summary by Ownership", "bu": "Summary by Bussiness Unit"}[view]
+    sheet.title = group_label
+    sheet.append(
+        (group_label, "Types", "P/Ns", "Var. P/Ns", "TK Book", "TK Net Var.", "TK Acc.", "TK Abs Acc.", "CS Abs Qty", "CS Qty Acc.")
+    )
+    for cell in sheet[1]:
+        cell.font = Font(bold=True, color="103B6D")
+        cell.fill = PatternFill("solid", fgColor="DDEEFF")
+    for row_index, row in enumerate(rows, start=2):
+        sheet.append(
+            (
+                row["group"],
+                row["types"],
+                row["pns"],
+                row["var_pns"],
+                row["tk_book"] if row["tk_count"] else "-- --",
+                row["tk_net"] if row["tk_count"] else "-- --",
+                row["tk_acc"] if row["tk_acc"] is not None else "-- --",
+                row["tk_abs_acc"] if row["tk_abs_acc"] is not None else "-- --",
+                row["cs_abs_qty"] if row["cs_count"] else "-- --",
+                row["cs_qty_acc"] if row["cs_qty_acc"] is not None else "-- --",
+            )
+        )
+        sheet.cell(row=row_index, column=1).data_type = "s"
+        for column in (5, 6):
+            sheet.cell(row=row_index, column=column).number_format = '"$"#,##0.##;[Red]"$"-#,##0.##'
+        for column in (7, 8, 10):
+            sheet.cell(row=row_index, column=column).number_format = '0.0"%"'
+        sheet.cell(row=row_index, column=9).number_format = "#,##0.####"
+    for column, width in enumerate((24, 16, 14, 14, 20, 20, 14, 16, 18, 16), start=1):
+        sheet.column_dimensions[get_column_letter(column)].width = width
+    sheet.freeze_panes = "B2"
+    sheet.auto_filter.ref = sheet.dimensions
+    output = BytesIO()
+    workbook.save(output)
+    workbook.close()
+    return output.getvalue()
 
 
 def audit_summary(cycle, allowed_codes):
