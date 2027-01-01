@@ -6,7 +6,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{% block title %}PI Platform{% endblock %}</title>
-  <link rel="stylesheet" href="{% static 'core/css/core.css' %}?v=1.16">
+  <link rel="stylesheet" href="{% static 'core/css/core.css' %}?v=1.17">
   <link rel="stylesheet" href="{% static 'core/css/style.css' %}?v=1.0">
   <link rel="stylesheet" href="{% static 'core/bootstrap-5.3/all.css' %}?v=1.0">
   <link rel="stylesheet" href="{% static 'core/fontawesome-7.3.1/all.css' %}?v=1.0">
@@ -133,9 +133,9 @@
   const plantForm = document.getElementById("plant-switch-form");
   const plantId = document.getElementById("plant-id");
   const plantSearch = document.getElementById("plant-search");
-  const plantOptions = Array.from(document.querySelectorAll(".plant-picker-option"));
   const emptyMessage = document.getElementById("plant-picker-empty");
   if (plantPicker && plantForm && plantId && plantSearch) {
+    const plantOptions = Array.from(plantPicker.querySelectorAll(".plant-picker-option"));
     const filterPlantOptions = () => {
       const query = plantSearch.value.trim().toLowerCase();
       plantOptions.forEach(option => {

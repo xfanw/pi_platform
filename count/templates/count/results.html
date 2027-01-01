@@ -15,25 +15,41 @@
 <section class="tag-range-context">
   <div class='col-md-4'><span>Current PI only</span><h2>{{ cycle_ref.name }}</h2></div>
 </section>
-<section class="card search-card">
+<section class="card search-card count-results-filters">
   <div class="search-title">Filter Count Results</div>
   <form method="get" class="frow">
     <div class="field-grow"><label>Search</label><input type="search" name="search" value="{{ search }}" placeholder="P/N, description, location, tag or counter"></div>
     <div><label>SAP Location</label>
-      <select name="sap_location">
-        <option value="">All</option>
-        {% for item in sap_locations %}
-        <option value="{{ item }}" {% if sap_filter == item %}selected{% endif %}>{{ item }}</option>
-        {% endfor %}
-      </select>
+      <details class="plant-picker">
+        <summary class='text-dark fw-normal'>Select locations <i class="fa-solid fa-caret-down" aria-hidden="true"></i></summary>
+        <div class="plant-picker-menu">
+          <div class="msel-actions">
+            <button type="button" onclick="setChecks('sap_location', true)">Select all</button>
+            <button type="button" onclick="setChecks('sap_location', false)">Unselect all</button>
+          </div>
+          <div class="plant-picker-options">
+            {% for item in sap_locations %}
+            <label class="plant-picker-option"><input type="checkbox" name="sap_location" value="{{ item }}" {% if item in sap_filter %}checked{% endif %}> {{ item }}</label>
+            {% endfor %}
+          </div>
+        </div>
+      </details>
     </div>
     <div><label>Source <a href="{% url 'site_setting:sys_set_detail' %}?var_name=COUNT_SOURCE" rel='noopener noreferrer' target='_blank'><i class='text-primary fa fa-pen-to-square'></i></a></label>
-      <select name="source">
-        <option value="">All</option>
-        {% for item in source_choices %}
-        <option value="{{ item }}" {% if source_filter == item %}selected{% endif %}>{{ item }}</option>
-        {% endfor %}
-      </select>
+      <details class="plant-picker">
+        <summary class='text-dark fw-normal'>Select sources <i class="fa-solid fa-caret-down" aria-hidden="true"></i></summary>
+        <div class="plant-picker-menu">
+          <div class="msel-actions">
+            <button type="button" onclick="setChecks('source', true)">Select all</button>
+            <button type="button" onclick="setChecks('source', false)">Unselect all</button>
+          </div>
+          <div class="plant-picker-options">
+            {% for item in source_choices %}
+            <label class="plant-picker-option"><input type="checkbox" name="source" value="{{ item }}" {% if item in source_filter %}checked{% endif %}> {{ item }}</label>
+            {% endfor %}
+          </div>
+        </div>
+      </details>
     </div>
     <button class='btn btn-sm btn-primary' type="submit">Apply</button>
     <a class="btn btn-sm btn-outline-primary" href="{% url 'count:count_result' %}">Clear</a>
