@@ -27,6 +27,7 @@ def init_role():
 def init_role_actions():
     ROLE_ACTIONS = {
         "Global Admin": {
+            "Training": True,
             "Setting.Plant Setup": True,
             "Setting.PI Cycles": True,
             "Setting.Location": True,
@@ -63,6 +64,7 @@ def init_role_actions():
             "Admin.Database Administration": True,
         },
         "Plant Admin": {
+            "Training": True,
             "Setting.Plant Setup": True,
             "Setting.PI Cycles": True,
             "Setting.Location": True,
@@ -99,6 +101,7 @@ def init_role_actions():
             # "Admin.Database Administration":True,
         },
         "Data Entry": {
+            "Training": False,
             "Setting.PI Cycles": False,
             "Count.Manual Key-In": True,
             "Count.Tag Key-In": True,
@@ -109,6 +112,7 @@ def init_role_actions():
             "Count.Pending Station": True,
         },
         "Varience Viewer": {
+            "Training": False,
             "Count.Manual Key-In": True,
             "Count.Tag Key-In": True,
             "Count.Count Result Upload": True,
@@ -128,6 +132,7 @@ def init_role_actions():
             "5-Day Update.Follow-up Register": True,
         },
         "Varience Approver": {
+            "Training": False,
             "Count.Manual Key-In": True,
             "Count.Tag Key-In": True,
             "Count.Count Result Upload": True,
@@ -147,6 +152,7 @@ def init_role_actions():
             "5-Day Update.Follow-up Register": True,
         },
         "CM": {
+            "Training": False,
             "Setting.Plant Setup": True,
             "Setting.PI Cycles": True,
             "Setting.Location": True,
@@ -243,6 +249,7 @@ def init_role_group():
 def init_role_app():
     RoleApp.objects.all().delete()
     app_list = [
+        "Training",
         "Setting.Plant Setup",
         "Setting.Location",
         "Setting.PI Cycles",

@@ -90,6 +90,7 @@
                 <option value="own" {% if home_view == 'own' %}selected{% endif %}>Ownership</option>
                 <option value="bu" {% if home_view == 'bu' %}selected{% endif %}>BU</option>
               </select><noscript><button type="submit">Show</button></noscript>
+              <button type="button" class="btn btn-sm btn-outline-success" onclick="window.location.href='{% url 'core:home' %}?view={{ home_view|urlencode }}&amp;export=excel'">Download Excel</button>
             </form>
           </div>
           <div class="dash-table-wrap"><table class="dash-table">
