@@ -20,12 +20,12 @@ function show_candidate_detail(candidate_id) {
             } else {
                 let html = `<form action='/audit/audit_candidate_update/${candidate_id}' method='GET' id='audit-candidate-detail-form'>`;
                 html +=
-                    "<div class='audit-candidate-wrap'><table class='audit-candidate-table table-center'><thead><tr><th>ID</th><th>Selected</th><th>Part Number</th><th>MAP Price</th><th>Count Quantity</th><th>Physical Location</th><th>Sub Location</th><th>Tag Number</th></tr></thead><tbody>";
+                    "<div class='audit-candidate-wrap'><table class='audit-candidate-table table-center'><thead><tr><th>ID</th><th>Inventory Type</th><th>Part Number</th><th>MAP Price</th><th>Count Quantity</th><th>Physical Location</th><th>Sub Location</th><th>Tag Number</th></tr></thead><tbody>";
 
                 response.data.forEach(function (record) {
                     html += `<tr>
-                        <td><input type='checkbox' ${record.selected ? "checked" : ""} value='${record.id}' name='selected_record'></td>
-                        <td>${record.selected}</td>
+                        <td><input type='checkbox' ${record.selected ? "checked" : ""} ${record.locked ? "disabled" : ""} value='${record.id}' name='selected_record'></td>
+                        <td>${record.inventory_type_snapshot ? "CS" : "TK"}</td>
                         <td>${record.part_number_snapshot}</td>
                         <td>${formatDisplayString(record.price_snapshot)}</td>
                         <td>${formatDisplayString(record.count_quantity_snapshot)}</td>
@@ -68,12 +68,12 @@ function show_candidate_detail_readonly(candidate_id) {
                 show_top_right_error(response.message);
             } else {
                 let html =
-                    "<div class='audit-candidate-wrap'><table class='audit-candidate-table table-center'><thead><tr><th>ID</th><th>Selected</th><th>Part Number</th><th>MAP Price</th><th>Count Quantity</th><th>Physical Location</th><th>Sub Location</th><th>Tag Number</th></tr></thead><tbody>";
+                    "<div class='audit-candidate-wrap'><table class='audit-candidate-table table-center'><thead><tr><th>ID</th><th>Inventory Type</th><th>Part Number</th><th>MAP Price</th><th>Count Quantity</th><th>Physical Location</th><th>Sub Location</th><th>Tag Number</th></tr></thead><tbody>";
 
                 response.data.forEach(function (record) {
                     html += `<tr>
                         <td><input type='checkbox' ${record.selected ? "checked" : ""} disabled></td>
-                        <td>${record.selected}</td>
+                        <td>${record.inventory_type_snapshot ? "CS" : "TK"}</td>
                         <td>${record.part_number_snapshot}</td>
                         <td>${formatDisplayString(record.price_snapshot)}</td>
                         <td>${formatDisplayString(record.count_quantity_snapshot)}</td>

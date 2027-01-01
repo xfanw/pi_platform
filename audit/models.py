@@ -106,6 +106,7 @@ class AuditRecord(TimeStampedModel):
     count_quantity_snapshot = models.DecimalField(max_digits=QUANTITY_MAX_DIGITS, decimal_places=QUANTITY_DECIMAL_PLACES)
     price_snapshot = models.DecimalField(max_digits=PRICE_MAX_DIGITS, decimal_places=PRICE_DECIMAL_PLACES, default=0)
     selected = models.BooleanField(default=False)
+    locked = models.BooleanField(default=False)
 
     page_number = models.IntegerField(default=0)
     auditor_number = models.IntegerField(default=0)

@@ -22,7 +22,7 @@
   <div class="kpi"><div class="lbl">Selected Count</div><div class="val">{{ selected }}</div><div class="sub">of {{ available }} available non-zero records</div></div>
   <div class="kpi"><div class="lbl">Difference</div><div class="val {% if difference < 0 %}neg{% endif %}">{% if difference > 0 %}+{% endif %}{{ difference }}</div><div class="sub">negative means below capacity</div></div>
   <div class="kpi cool"><div class="lbl">Required Pages</div><div class="val">{{ required_pages }}</div><div class="sub">{{ audit_plan.rows_per_page }} rows per page</div></div>
-  <div class="kpi bad"><div class="lbl">Not Selected Top 80%</div><div class="val">{{ not_selected_top_80_count }}</div><div class="sub">records excluded from selection</div></div>
+  {% comment %} <div class="kpi bad"><div class="lbl">Not Selected Top 80%</div><div class="val">{{ not_selected_top_80_count }}</div><div class="sub">records excluded from selection</div></div> {% endcomment %}
 </div>
 
 {% if audit_plan.status == 'Draft' and may_manage %}
@@ -39,7 +39,7 @@
     <div><label>MAP %</label><input type="number" name="map_pct" id="map-pct" min="0" max="100" step=".01" value="{{ audit_plan.map_pct }}"></div>
     <div><label>Variance %</label><input type="number" name="variance_pct" id="variance-pct" min="0" max="100" step=".01" value="{{ audit_plan.variance_pct }}"></div>
     <div><label>Total</label><span class="audit-target" id="mix-total">100%</span></div>
-            <div><label>MAP $ Limit</label><input class='form-control' type="number" min="0" name="map_limit" id="audit-map-limit" value="100" required></div>
+    <div><label>MAP $ Limit</label><input class='form-control' type="number" min="0" name="map_limit" id="audit-map-limit" value="100" required></div>
 
     <button class='btn btn-sm btn-primary' type="submit" id="generate-recommendation" disabled>Regenerate</button>
   </form>
@@ -84,5 +84,5 @@
 {% endif %}
 {% endblock %}
 {% block scripts %}
-<script src="{% static 'audit/audit_plan_detail.js' %}?v=1.1"></script>
+<script src="{% static 'audit/audit_plan_detail.js' %}?v=1.2"></script>
 {% endblock %}
