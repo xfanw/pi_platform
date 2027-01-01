@@ -41,8 +41,8 @@ def count_result(request):
     # Search and Filter
     search_data = request.GET
     search = search_data.get("search", "").strip()
-    source_filter = search_data.get("source", "").strip()
-    sap_location_filter = search_data.get("sap_location", "").strip()
+    source_filter = [value.strip() for value in search_data.getlist("source") if value.strip()]
+    sap_location_filter = [value.strip() for value in search_data.getlist("sap_location") if value.strip()]
     has_search = False
     if search:
         has_search = True
@@ -59,11 +59,17 @@ def count_result(request):
 
     if sap_location_filter:
         has_search = True
-        count_records = count_records.filter(Q(sap_location__code__icontains=sap_location_filter))
+        location_query = Q()
+        for value in sap_location_filter:
+            location_query |= Q(sap_location__code__iexact=value)
+        count_records = count_records.filter(location_query)
 
     if source_filter:
         has_search = True
-        count_records = count_records.filter(Q(source__icontains=source_filter))
+        source_query = Q()
+        for value in source_filter:
+            source_query |= Q(source__iexact=value)
+        count_records = count_records.filter(source_query)
 
     context["search"] = search
     context["source_filter"] = source_filter

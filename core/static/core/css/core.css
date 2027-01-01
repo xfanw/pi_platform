@@ -1498,6 +1498,23 @@ td.vcell {
 .count-results-card {
     padding-bottom: 12px;
 }
+.count-results-filters {
+    position: relative;
+    z-index: 102;
+}
+.count-results-filters .plant-picker-menu {
+    left: 0;
+    right: auto;
+    width: max-content;
+    min-width: 200px;
+}
+.count-results-filters .plant-picker-options {
+    margin-top: 0;
+}
+.count-results-filters .plant-picker-option {
+    justify-content: flex-start;
+    gap: 8px;
+}
 .count-results-scroll {
     max-height: calc(100vh - 310px);
     overflow: auto;
