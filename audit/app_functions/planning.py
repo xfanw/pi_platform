@@ -295,8 +295,13 @@ def generate_top_80_candidates(plan_ref, top_80_target, curr_user):
         return 0, False
 
     audit_record_dict = {}
+    top_10_records = audit_records[:10]
+    for record in top_10_records:
+        record.locked = True
+    AuditRecord.objects.bulk_update(top_10_records, ["locked"])
 
     for record in audit_records:
+
         if record.part_number_snapshot not in audit_record_dict:
             audit_record_dict[record.part_number_snapshot] = {
                 "record_len": 0,
@@ -383,7 +388,7 @@ def generate_top_80_candidates(plan_ref, top_80_target, curr_user):
     # while we have remaining capacity, keep selecting records with map price exceeding the plan's map limit
     while remaining_capacity > 0:
         any_selected = False
-        for part_number, data in audit_record_dict.items():
+        for part_number, data in top_80_audit_record_dict.items():
             if remaining_capacity <= 0:
                 break
             if data["selected_len"] < data["record_len"] and data["map_price"] > plan_ref.map_limit:
@@ -397,6 +402,7 @@ def generate_top_80_candidates(plan_ref, top_80_target, curr_user):
     for record in selected_records:
         record.selected = True
     AuditRecord.objects.bulk_update(selected_records, ["selected"])
+    part_reasons = {}
     for part_number in list(top_80_audit_record_dict):
         part_reasons[part_number] = "Top 80% Value"
     update_candidates(part_reasons, selected_records)

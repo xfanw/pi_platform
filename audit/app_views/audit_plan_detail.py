@@ -134,6 +134,7 @@ def audit_candidate_detail(request, candidate_id):
     audit_set = (
         eligible_audit_records(AuditRecord.objects.filter(candidate_id=candidate_id))
         .order_by("-selected", "id")
+        .annotate(inventory_type_snapshot=F("candidate__variance_record__is_cs"))
         .values(
             "id",
             "selected",
@@ -143,6 +144,8 @@ def audit_candidate_detail(request, candidate_id):
             "physical_location_snapshot",
             "sub_location_snapshot",
             "tag_number_snapshot",
+            "locked",
+            "inventory_type_snapshot",
         )
     )
     if not audit_set.exists():
@@ -177,7 +180,9 @@ def audit_candidate_update(request, candidate_id):
 
     candidate_ref.selected_records = len(record_id_list)
     candidate_ref.coverage_pct = len(record_id_list) / candidate_ref.count_records * 100
-    candidate_ref.selection_reason = " Manual Select"
+    candidate_ref.selection_reason = candidate_ref.selection_reason.replace(" Manual Select", "")
+    candidate_ref.selection_reason += " Manual Select"
+    candidate_ref.selection_reason.strip("")
     candidate_ref.updated_by = curr_user
     candidate_ref.save()
 
